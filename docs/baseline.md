@@ -338,3 +338,23 @@ a chunk of unsampled channels straight into its lines (I-36, D-23). Core's decod
 (the three images summed, ms, 1 and 32 threads): PIZ 100 to 87 and 27 to 17; B44 27 to 22
 and 15.5 to 11.3; B44A 23 to 17 and 14.5 to 11.
 
+### DWA for a viewer (2026-12-25, Windows)
+
+What I-37 (D-24) gives a program that shows frames: a few channels of a file in memory read as
+halves side by side, by one thread, by a pool of 12, and by 12 readers at once each reading
+whole frames (a player filling its cache). `cargo run --release -p openexr-rs --example
+viewer_bench -- 12`, at `4c4dae0` and with I-37, the two builds run by turns; 12th Gen Intel(R) Core(TM) i9-12900KF, 16 cores.
+3072x1728, milliseconds and frames a second, before and after:
+
+| File | Read | 1 thread | 12 threads | 12 readers |
+|---|---|---|---|---|
+| RGBA, DWAB | R G B A | 114 to 60 ms | 26.6 to 11.2 ms | 69 to 144 fps |
+| RGBA, DWAA | R G B A | 174 to 64 ms | 30.6 to 16.5 ms | 42 to 68 fps |
+| 64 channels, DWAB | R G B A | 2009 to 99 ms | 514 to 16.8 ms | 3.1 to 74 fps |
+| 64 channels, DWAB | one other (deflate) | 2060 to 89 ms | 506 to 36.1 ms | 3.1 to 60 fps |
+| 21 colour layers, DWAB | R G B A | 2776 to 133 ms | 575 to 40.4 ms | 2.5 to 45 fps |
+| 21 colour layers, DWAB | the last layer | 2879 to 950 ms | 578 to 149 ms | 2.4 to 7.6 fps |
+
+The codecs it does not touch are the same within the noise (three runs each by turns, 1 thread
+and 12 readers): ZIP 51 ms and 194 fps before and after; PIZ 95.6 ms and 91 fps, 94.6 and 90;
+B44A 24.7 ms and 321 fps, 24.5 and 320.

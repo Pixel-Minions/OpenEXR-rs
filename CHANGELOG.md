@@ -17,3 +17,6 @@ reviewed the API).
 - `openexr-rs` 0.1.0+openexr.3.5.3 (library `openexr`): the safe API, reading and writing every
   kind of OpenEXR file, the C++ library's files byte for byte, threads on request
   (`docs/m4.md`).
+- DWAA and DWAB decode straight into the caller's buffers, only the channels asked for, with an
+  AVX2 kernel: the same pixels, 2 to 3 times faster on one thread for RGBA, 20 times for RGBA out
+  of a 64-channel file (`docs/improvements.md` I-37, `docs/deviations.md` D-24).
