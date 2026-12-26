@@ -358,3 +358,25 @@ viewer_bench -- 12`, at `4c4dae0` and with I-37, the two builds run by turns; 12
 The codecs it does not touch are the same within the noise (three runs each by turns, 1 thread
 and 12 readers): ZIP 51 ms and 194 fps before and after; PIZ 95.6 ms and 91 fps, 94.6 and 90;
 B44A 24.7 ms and 321 fps, 24.5 and 320.
+
+Checked at `223b625` (2026-12-26, AMD Ryzen 9 9950X3D): `cargo xtask gate --full` passes on
+Windows and `scripts/rocky9.sh cargo xtask gate --full` on Rocky Linux 9, 177 tests in the fast
+tier and 210 in the heavy one on each, none ignored. `scripts/sde.sh` at nhm, snb, ivb and hsw,
+on both platforms: `tests/dwa_direct.rs` (2 tests), `tests/heavy_decode.rs` (4) and the wide
+kernel's unit test pass, eight runs of 53 to 74 minutes. (On Linux SDE stops at an instruction
+the CPU lacks, so the CPUs before hsw do take the older kernels; on Windows that check is off.)
+
+The same benchmark there, on Windows, one run, with I-37 only (another CPU than the table above:
+not a before and after):
+
+| File | Read | 1 thread | 12 threads | 12 readers |
+|---|---|---|---|---|
+| RGBA, DWAB | R G B A | 44.1 ms | 9.6 ms | 208 fps |
+| RGBA, DWAA | R G B A | 46.2 ms | 6.6 ms | 201 fps |
+| RGBA, ZIP | R G B A | 39.1 ms | 5.7 ms | 238 fps |
+| RGBA, PIZ | R G B A | 71.8 ms | 11.0 ms | 131 fps |
+| RGBA, B44A | R G B A | 19.7 ms | 3.8 ms | 391 fps |
+| 64 channels, DWAB | R G B A | 45.4 ms | 9.9 ms | 200 fps |
+| 64 channels, DWAB | one other (deflate) | 29.6 ms | 16.1 ms | 103 fps |
+| 21 colour layers, DWAB | R G B A | 63.0 ms | 18.8 ms | 103 fps |
+| 21 colour layers, DWAB | the last layer | 481.8 ms | 96.0 ms | 18.7 fps |

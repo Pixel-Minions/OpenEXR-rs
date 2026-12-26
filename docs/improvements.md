@@ -563,8 +563,9 @@ section. An entry says:
   with the ported stages on random files, layouts and damage, and asserts which chunks take it;
   the kernel is compared with the ported kernels of both builds in
   `internal_dwa_direct.rs`' unit test; `tests/heavy_decode.rs` and `openexr-rs`' `heavy_read.rs`
-  and `heavy_fuzz.rs` compare the pixels and refusals with the wheel's, on Windows. **Not yet run
-  on Linux** (`docs/deferred.md`). Speed: `docs/baseline.md`, "DWA for a viewer".
+  and `heavy_fuzz.rs` compare the pixels and refusals with the wheel's, on Windows and on Rocky
+  Linux 9 (`dwa_direct.rs` and `heavy_decode.rs` on emulated CPUs too). Results and speed:
+  `docs/baseline.md`, "DWA for a viewer".
 
 ## Undefined behaviour the port does not copy
 
