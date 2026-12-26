@@ -397,6 +397,9 @@ pub struct Decompressor {
     sorted_syms: [u16; DEFLATE_MAX_NUM_SYMS],
     static_codes_loaded: bool,
     litlen_tablebits: u32,
+    /// How many bytes were written when the last stream ran out of room (`InsufficientSpace`;
+    /// no upstream counterpart).
+    pub(crate) reached: usize,
 }
 
 impl std::fmt::Debug for Decompressor {
@@ -427,6 +430,7 @@ impl Decompressor {
             sorted_syms: [0; DEFLATE_MAX_NUM_SYMS],
             static_codes_loaded: false,
             litlen_tablebits: 0,
+            reached: 0,
         }
     }
 
@@ -722,6 +726,10 @@ impl Decompressor {
                 safety_check!(len == !nlen);
                 let len = len as usize;
                 if len > out_end - out_next {
+                    // (as much of it as fits, for `zlib_decompress_front`)
+                    let n = (out_end - out_next).min(in_end - in_next);
+                    out[out_next..out_next + n].copy_from_slice(&input[in_next..in_next + n]);
+                    d.reached = out_next + n;
                     return LibdeflateResult::InsufficientSpace;
                 }
                 safety_check!(len <= in_end - in_next);
@@ -965,6 +973,7 @@ impl Decompressor {
                         let mut length = entry >> 16;
                         if entry & HUFFDEC_LITERAL != 0 {
                             if out_next == out_end {
+                                d.reached = out_next;
                                 return LibdeflateResult::InsufficientSpace;
                             }
                             out[out_next] = length as u8;
@@ -978,6 +987,7 @@ impl Decompressor {
                             >> u32::from((entry >> 8) as u8))
                             as u32;
                         if length as usize > out_end - out_next {
+                            d.reached = out_next;
                             return LibdeflateResult::InsufficientSpace;
                         }
 

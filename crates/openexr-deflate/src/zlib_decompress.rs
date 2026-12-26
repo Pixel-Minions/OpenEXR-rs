@@ -90,6 +90,20 @@ impl Decompressor {
         LibdeflateResult::Success
     }
 
+    /// The front of the zlib stream `input`, into `out` (no upstream counterpart: speed only):
+    /// how many bytes of `out` are the stream's, all of them or, at its end, up to 257 fewer
+    /// (a match that does not fit is not written). The whole stream when it fits, checked as
+    /// [`Self::zlib_decompress_ex`] checks it; `None` for a stream found damaged. What follows
+    /// the front is not looked at, nor the checksum then.
+    pub fn zlib_decompress_front(&mut self, input: &[u8], out: &mut [u8]) -> Option<usize> {
+        let mut n = 0;
+        match self.zlib_decompress_ex(input, out, None, Some(&mut n)) {
+            LibdeflateResult::Success => Some(n),
+            LibdeflateResult::InsufficientSpace => Some(self.reached),
+            _ => None,
+        }
+    }
+
     /// Port of `libdeflate_zlib_decompress` (external/deflate/lib/zlib_decompress.c:95-104
     /// @ libdeflate v1.26).
     pub fn zlib_decompress(

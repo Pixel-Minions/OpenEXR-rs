@@ -81,6 +81,36 @@ fn stored_blocks_round_trip() {
     }
 }
 
+/// The front of a stream, whatever its blocks: every byte said to be there is the stream's.
+#[test]
+fn the_front_of_a_stream() {
+    let mut d = Decompressor::new();
+    let mut runs = data(150_000);
+    for (i, b) in runs.iter_mut().enumerate() {
+        if (i / 700) % 3 > 0 {
+            *b = (i / 5000) as u8;
+        }
+    }
+    let mut streams = vec![(runs.clone(), zlib(&runs, &stored(&runs, 40_000)))];
+    for level in [1, 6] {
+        let mut c = openexr_deflate::Compressor::new(level).unwrap();
+        let mut z = vec![0u8; openexr_deflate::zlib_compress_bound(runs.len())];
+        let n = c.zlib_compress(&runs, &mut z);
+        streams.push((runs.clone(), z[..n].to_vec()));
+    }
+    for (payload, z) in &streams {
+        for want in [
+            0, 1, 257, 300, 39_999, 40_001, 90_000, 149_999, 150_000, 150_300,
+        ] {
+            let mut out = vec![0xCDu8; want];
+            let n = d.zlib_decompress_front(z, &mut out).unwrap();
+            assert!(n + 257 >= want.min(payload.len()), "{n} of {want}");
+            assert!(out[..n] == payload[..n], "{want}");
+        }
+        assert_eq!(d.zlib_decompress_front(&z[..1], &mut [0; 9]), None);
+    }
+}
+
 #[test]
 fn empty_static_block() {
     // BFINAL 1, BTYPE 01 (static Huffman), then the 7-bit end-of-block code 0000000
