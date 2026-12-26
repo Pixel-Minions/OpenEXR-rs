@@ -25,6 +25,20 @@ fn corrupt() -> Error {
     Error::bare(ErrorCode::CorruptChunk)
 }
 
+/// How many of a block's last rows are 0, for the zig-zag index of its last value.
+pub(crate) fn zeroed_rows(last_non_zero: i32) -> i32 {
+    match last_non_zero {
+        ..2 => 7,
+        2 => 6,
+        3..9 => 5,
+        9 => 4,
+        10..20 => 3,
+        20 => 2,
+        21..35 => 1,
+        35.. => 0,
+    }
+}
+
 /// Port of `LossyDctDecoder` (src/lib/OpenEXRCore/internal_dwa_decoder.h:13-53 @ v3.5.3),
 /// with `LossyDctDecoder_base_construct` (lines 266-295): the AC stream from where this
 /// decoder starts to its end, and the DC stream from where it starts.
@@ -186,23 +200,7 @@ impl<'a> LossyDctDecoder<'a> {
                         // If lastNonZero is less than the first item on each row, we know
                         // that the whole row is zero and can be skipped in the row-oriented
                         // part of the iDCT.
-                        let zeroed_rows = if last_non_zero < 2 {
-                            7
-                        } else if last_non_zero < 3 {
-                            6
-                        } else if last_non_zero < 9 {
-                            5
-                        } else if last_non_zero < 10 {
-                            4
-                        } else if last_non_zero < 20 {
-                            3
-                        } else if last_non_zero < 21 {
-                            2
-                        } else if last_non_zero < 35 {
-                            1
-                        } else {
-                            0
-                        };
+                        let zeroed_rows = zeroed_rows(last_non_zero);
                         funcs.dct_inverse_8x8(&mut cd.dct_data, zeroed_rows);
                     }
                 }

@@ -21,6 +21,8 @@ const MAX_BYTES: usize = 256 << 20;
 
 /// An element type the pool keeps buffers of: zero is its default.
 pub(crate) trait Pooled: Copy + Default + 'static {
+    /// What heavy-tier builds fill a [`reused`] buffer with.
+    const PATTERN: Self;
     fn with_pool<R>(f: impl FnOnce(&mut Vec<Vec<Self>>) -> R) -> Option<R>;
 }
 
@@ -32,6 +34,7 @@ thread_local! {
 }
 
 impl Pooled for u8 {
+    const PATTERN: u8 = 0xA5;
     fn with_pool<R>(f: impl FnOnce(&mut Vec<Vec<u8>>) -> R) -> Option<R> {
         // (None once the thread's storage is gone, at its exit)
         POOL_U8.try_with(|p| f(&mut p.borrow_mut())).ok()
@@ -39,18 +42,21 @@ impl Pooled for u8 {
 }
 
 impl Pooled for u16 {
+    const PATTERN: u16 = 0xA5A5;
     fn with_pool<R>(f: impl FnOnce(&mut Vec<Vec<u16>>) -> R) -> Option<R> {
         POOL_U16.try_with(|p| f(&mut p.borrow_mut())).ok()
     }
 }
 
 impl Pooled for u32 {
+    const PATTERN: u32 = 0xA5A5_A5A5;
     fn with_pool<R>(f: impl FnOnce(&mut Vec<Vec<u32>>) -> R) -> Option<R> {
         POOL_U32.try_with(|p| f(&mut p.borrow_mut())).ok()
     }
 }
 
 impl Pooled for i32 {
+    const PATTERN: i32 = 0x25A5_A5A5;
     fn with_pool<R>(f: impl FnOnce(&mut Vec<Vec<i32>>) -> R) -> Option<R> {
         POOL_I32.try_with(|p| f(&mut p.borrow_mut())).ok()
     }
@@ -64,6 +70,16 @@ pub(crate) struct Kept<T: Pooled>(Vec<T>);
 impl<T: Pooled> Kept<T> {
     pub(crate) fn zeroed(n: usize) -> Kept<T> {
         Kept(zeroed(n).unwrap_or_else(|_| vec![T::default(); n]))
+    }
+
+    /// No elements, and no buffer.
+    pub(crate) fn none() -> Kept<T> {
+        Kept(Vec::new())
+    }
+
+    /// `n` elements whose contents are unspecified ([`reused`]).
+    pub(crate) fn reused(n: usize) -> Kept<T> {
+        Kept(reused(n).unwrap_or_else(|_| vec![T::default(); n]))
     }
 }
 
@@ -120,15 +136,15 @@ pub(crate) fn zeroed<T: Pooled>(n: usize) -> Result<Vec<T>, TryReserveError> {
     Ok(v)
 }
 
-/// `n` bytes whose contents are unspecified: a kept buffer large enough (the smallest), as it
+/// `n` elements whose contents are unspecified: a kept buffer large enough (the smallest), as it
 /// was left, or new zeros. For a buffer each user writes before it reads, as upstream's
 /// `malloc`ed output buffers are: the compressed buffer of a chunk, whose bound
 /// (`exr_compress_max_buffer_size`, with the Huffman coder's spare bytes) is far larger than
 /// what a codec writes. Heavy-tier builds fill it with a pattern instead, so that any read of
-/// a byte not written first would change an output the checks against Core and the wheel
+/// an element not written first would change an output the checks against Core and the wheel
 /// compare.
-pub(crate) fn reused(n: usize) -> Result<Vec<u8>, TryReserveError> {
-    let kept = u8::with_pool(|p| {
+pub(crate) fn reused<T: Pooled>(n: usize) -> Result<Vec<T>, TryReserveError> {
+    let kept = T::with_pool(|p| {
         let best = p
             .iter()
             .enumerate()
@@ -149,10 +165,10 @@ pub(crate) fn reused(n: usize) -> Result<Vec<u8>, TryReserveError> {
     if v.len() >= n {
         v.truncate(n);
     } else {
-        v.resize(n, 0);
+        v.resize(n, T::default());
     }
     if cfg!(feature = "heavy") {
-        v.fill(0xA5);
+        v.fill(T::PATTERN);
     }
     Ok(v)
 }

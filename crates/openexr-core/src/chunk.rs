@@ -620,6 +620,37 @@ impl Context {
         }
     }
 
+    /// The bytes of chunk `cinfo`'s packed data from `at` on, as many as `buf` holds: with
+    /// [`Self::read_chunk`]'s checks of the chunk, for a decoder that needs only some of them
+    /// (docs/improvements.md, I-37).
+    pub(crate) fn read_chunk_bytes(
+        &self,
+        part_index: i32,
+        cinfo: &ChunkInfo,
+        at: u64,
+        buf: &mut [u8],
+    ) -> Result<(), Error> {
+        let invalid = || Error::bare(ErrorCode::InvalidArgument);
+        let part = self.part_read_only(part_index)?;
+        let end = at.checked_add(buf.len() as u64).ok_or_else(invalid)?;
+        let mut offset = cinfo.data_offset.checked_add(at).ok_or_else(invalid)?;
+        if end > cinfo.packed_size
+            || (self.file_size > 0 && cinfo.data_offset > self.file_size as u64)
+        {
+            return Err(invalid());
+        }
+        self.check_chunk_block_info(part, cinfo)?;
+        let (mut nread, must) = (0, ReadMode::MustReadAll);
+        dispatch_read(
+            &self.core,
+            &self.read_fn,
+            buf,
+            &mut offset,
+            &mut nread,
+            must,
+        )
+    }
+
     /// Port of `exr_read_deep_chunk` (src/lib/OpenEXRCore/chunk.c:1589-1672 @ v3.5.3): reads
     /// the sample count table into `sample_data` and the packed data into `packed_data`, each
     /// when given, both exactly as stored in the file. A buffer shorter than what it is to

@@ -8,19 +8,23 @@
 //! follows the assembly, and is checked against it through the wheel's DWA files): each
 //! emulated register is a `__m256`, `add8`/`sub8`/`mul8` are `vaddps`/`vsubps`/`vmulps`,
 //! `permil8` is `vpermilps`, `perm2f128` is `vperm2f128` and `broadcast128` is
-//! `vbroadcastf128`. Core chooses this kernel where `check_for_x86_simd` reports AVX (its GCC
+//! `vbroadcastf128`. Below them, [`blocks`]: whole blocks on the CPU's AVX2 and F16C, for
+//! either of upstream's inverse DCTs. Core chooses this kernel where `check_for_x86_simd` reports AVX (its GCC
 //! builds), and so do the callers.
 //!
 //! This file is on `cargo xtask guards`' `unsafe` allowlist (PLAN.md D8): each load and store
-//! is of eight floats inside the slice it is given, and the kernels run only after the CPU
-//! reported AVX.
+//! is of one vector inside the slice it is given, and the kernels run only after the CPU
+//! reported AVX (AVX2 and F16C for [`blocks`]).
 #![allow(unsafe_code)]
 
 use std::arch::x86_64::{
-    __m256, _mm_loadu_ps, _mm256_add_ps, _mm256_broadcast_ps, _mm256_mul_ps, _mm256_permute_ps,
-    _mm256_permute2f128_ps, _mm256_set1_ps, _mm256_setr_ps, _mm256_storeu_ps, _mm256_sub_ps,
+    __m256, _mm_cvtsi32_si128, _mm_loadu_ps, _mm_loadu_si128, _mm_storeu_si128, _mm256_add_ps,
+    _mm256_broadcast_ps, _mm256_cvtph_ps, _mm256_cvtps_ph, _mm256_cvtss_f32, _mm256_loadu_ps,
+    _mm256_mul_ps, _mm256_permute_ps, _mm256_permute2f128_ps, _mm256_set1_ps, _mm256_setr_ps,
+    _mm256_setzero_ps, _mm256_storeu_ps, _mm256_sub_ps,
 };
 
+use crate::internal_dwa_decoder::zeroed_rows;
 use crate::internal_dwa_simd::{AVX_COEF, Block};
 
 /// The AVX inverse DCT of `data` with its last `zeroed_rows` rows 0 (`dctInverse8x8_avx_<n>`);
@@ -441,5 +445,185 @@ fn avx_7(data: &mut Block) {
 
     for row in 0..8 {
         store(&mut data[8 * row..8 * row + 8], y[0]);
+    }
+}
+
+/// Whether the CPU has what [`blocks`] needs (found once).
+pub(crate) fn has_blocks() -> bool {
+    use std::sync::OnceLock;
+    static HAS: OnceLock<bool> = OnceLock::new();
+    *HAS.get_or_init(|| {
+        std::arch::is_x86_feature_detected!("avx2") && std::arch::is_x86_feature_detected!("f16c")
+    })
+}
+
+/// One 8x8 block of each of one or three channels, from halves in normal order to halves:
+/// `vcvtph2ps`, the inverse DCT (`sse2` says which of upstream's), the color conversion of
+/// three channels, `vcvtps2ph $0`. Each step does upstream's operations in upstream's order,
+/// only on more lanes at once and without a trip through memory between them, so the bits are
+/// those of `DwaFuncs`' kernels (docs/improvements.md, I-37). `last` is the zig-zag index of
+/// each block's last value. Channel `c`'s row `y` goes to `out[c * plane + y * stride + at..]`.
+/// False, having done nothing, when the CPU lacks AVX2 or F16C.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn blocks<const N: usize>(
+    halves: &[[u16; 64]; N],
+    last: &[i32; N],
+    sse2: bool,
+    out: &mut [u16],
+    plane: usize,
+    stride: usize,
+    at: usize,
+) -> bool {
+    if !has_blocks() {
+        return false;
+    }
+    // SAFETY: the CPU has AVX2 and F16C (and so AVX).
+    unsafe { blocks_avx2(halves, last, sse2, out, plane, stride, at) };
+    true
+}
+
+#[target_feature(enable = "avx2,f16c")]
+fn blocks_avx2<const N: usize>(
+    halves: &[[u16; 64]; N],
+    last: &[i32; N],
+    sse2: bool,
+    out: &mut [u16],
+    plane: usize,
+    stride: usize,
+    at: usize,
+) {
+    let mut rows = [[_mm256_setzero_ps(); 8]; N];
+    for c in 0..N {
+        rows[c] = inverse(&halves[c], last[c], sse2);
+    }
+    if let [r, g, b] = &mut rows[..] {
+        // `csc709Inverse64` (internal_dwa_simd.h:133-180 @ v3.5.3)
+        let c0 = _mm256_set1_ps(1.5747);
+        let c1 = _mm256_set1_ps(1.8556);
+        let c2 = _mm256_set1_ps(-0.1873);
+        let c3 = _mm256_set1_ps(-0.4682);
+        for y in 0..8 {
+            let (s0, s1, s2) = (r[y], g[y], b[y]);
+            r[y] = add(s0, mul(s2, c0));
+            g[y] = add(add(mul(s1, c2), s0), mul(s2, c3));
+            b[y] = add(mul(c1, s1), s0);
+        }
+    }
+    for (c, rows) in rows.iter().enumerate() {
+        for (y, &row) in rows.iter().enumerate() {
+            let to = c * plane + y * stride + at;
+            let to = &mut out[to..to + 8];
+            // SAFETY: eight halves written to `to`.
+            unsafe { _mm_storeu_si128(to.as_mut_ptr().cast(), _mm256_cvtps_ph::<0>(row)) };
+        }
+    }
+}
+
+/// The inverse DCT of a block of halves in normal order: `dctInverse8x8DcOnly` or
+/// `dctInverse8x8_<zeroed rows>`.
+#[inline]
+#[target_feature(enable = "avx2,f16c")]
+fn inverse(half: &[u16; 64], last: i32, sse2: bool) -> [__m256; 8] {
+    let mut rows = [_mm256_setzero_ps(); 8];
+    if last == 0 {
+        let dc = _mm256_cvtss_f32(_mm256_cvtph_ps(_mm_cvtsi32_si128(i32::from(half[0]))));
+        return [_mm256_set1_ps(dc * 3.535536e-01f32 * 3.535536e-01f32); 8];
+    }
+    let zeroed = zeroed_rows(last);
+    // rows two by two: a zero row transforms to itself
+    let pairs = (8 - zeroed as usize).div_ceil(2);
+    for (row, h) in rows[..2 * pairs].iter_mut().zip(half.as_chunks::<8>().0) {
+        // SAFETY: eight halves read from `h`.
+        *row = _mm256_cvtph_ps(unsafe { _mm_loadu_si128(h.as_ptr().cast()) });
+    }
+    if sse2 {
+        inverse_sse2(&mut rows, pairs);
+    } else {
+        let mut data: Block = [0.0; 64];
+        for (d, &row) in data.as_chunks_mut::<8>().0.iter_mut().zip(&rows) {
+            store(d, row);
+        }
+        if zeroed == 7 {
+            avx_7(&mut data);
+        } else {
+            avx_body(&mut data, zeroed);
+        }
+        for (row, d) in rows.iter_mut().zip(data.as_chunks::<8>().0) {
+            // SAFETY: eight floats read from `d`.
+            *row = unsafe { _mm256_loadu_ps(d.as_ptr()) };
+        }
+    }
+    rows
+}
+
+/// `dctInverse8x8_sse2` (src/lib/OpenEXRCore/internal_dwa_simd.h:1082-1313 @ v3.5.3), its
+/// operations in their order: two rows at a time, one a lane, in the first `pairs` pairs (the
+/// others are 0), then the eight columns at once. (`internal_dwa_simd::dct_inverse_8x8_sse2`
+/// is the port of it, four floats at a time.)
+#[inline]
+#[target_feature(enable = "avx2,f16c")]
+fn inverse_sse2(rows: &mut [__m256; 8], pairs: usize) {
+    let coef = |i: usize| bcast(&AVX_COEF[4 * i..4 * i + 4]);
+    let zero = _mm256_setzero_ps();
+    for p in 0..pairs {
+        let lo = p2f128::<0x20>(rows[2 * p], rows[2 * p + 1]);
+        let hi = p2f128::<0x31>(rows[2 * p], rows[2 * p + 1]);
+        let mut even = add(zero, mul(permil::<0x00>(lo), coef(0)));
+        even = add(even, mul(permil::<0xaa>(lo), coef(1)));
+        even = add(even, mul(permil::<0x00>(hi), coef(2)));
+        even = add(even, mul(permil::<0xaa>(hi), coef(3)));
+        let mut odd = add(zero, mul(permil::<0x55>(lo), coef(4)));
+        odd = add(odd, mul(permil::<0xff>(lo), coef(5)));
+        odd = add(odd, mul(permil::<0x55>(hi), coef(6)));
+        odd = add(odd, mul(permil::<0xff>(hi), coef(7)));
+        let front = add(even, odd);
+        let back = permil::<0x1b>(sub(even, odd));
+        rows[2 * p] = p2f128::<0x20>(front, back);
+        rows[2 * p + 1] = p2f128::<0x31>(front, back);
+    }
+
+    let [a, b, c, d, e, f, g] = [
+        3.535536e-01f32,
+        4.903927e-01,
+        4.619398e-01,
+        4.157349e-01,
+        2.777855e-01,
+        1.913422e-01,
+        9.754573e-02,
+    ]
+    .map(|v| _mm256_set1_ps(v));
+    let s = *rows;
+    let alpha = [mul(c, s[2]), mul(f, s[2]), mul(c, s[6]), mul(f, s[6])];
+    let beta = [
+        add(
+            add(mul(s[1], b), mul(s[3], d)),
+            add(mul(s[5], e), mul(s[7], g)),
+        ),
+        sub(
+            sub(mul(s[1], d), mul(s[3], g)),
+            add(mul(s[5], b), mul(s[7], e)),
+        ),
+        add(
+            sub(mul(s[1], e), mul(s[3], b)),
+            add(mul(s[5], g), mul(s[7], d)),
+        ),
+        add(
+            sub(mul(s[1], g), mul(s[3], e)),
+            sub(mul(s[5], d), mul(s[7], b)),
+        ),
+    ];
+    let theta0 = mul(a, add(s[0], s[4]));
+    let theta3 = mul(a, sub(s[0], s[4]));
+    let theta1 = add(alpha[0], alpha[3]);
+    let theta2 = sub(alpha[1], alpha[2]);
+    let gamma = [
+        add(theta0, theta1),
+        add(theta3, theta2),
+        sub(theta3, theta2),
+        sub(theta0, theta1),
+    ];
+    for i in 0..4 {
+        rows[i] = add(gamma[i], beta[i]);
+        rows[7 - i] = sub(gamma[i], beta[i]);
     }
 }

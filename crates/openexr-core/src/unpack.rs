@@ -258,7 +258,7 @@ fn planar(
 /// `choose_half_to_float_impl` picks it (src/lib/OpenEXRCore/unpack.c:143-155 @ v3.5.3), once
 /// per process. Only GCC and clang builds for x86-64 have the F16C kernel (`ENABLE_F16C_TEST`,
 /// lines 17-23); MSVC builds the scalar loop alone.
-fn half_to_float_buffer(out: &mut [u8], inp: &[u8]) {
+pub(crate) fn half_to_float_buffer(out: &mut [u8], inp: &[u8]) {
     static F16C: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     let f16c = *F16C.get_or_init(|| {
         cfg!(all(target_arch = "x86_64", not(target_env = "msvc")))
@@ -561,6 +561,40 @@ routine!(
     unpack_32bit, |d, o| same_size(d, o, 4)
 );
 
+/// Whether `f` is one of the routines above or `generic_unpack`: those
+/// `internal_exr_match_decode` chooses for images.
+pub(crate) fn is_default_unpack(f: DecodeFn) -> bool {
+    let all: [DecodeFn; 17] = [
+        unpack_16bit_3chan_interleave,
+        unpack_16bit_3chan_interleave_rev,
+        unpack_half_to_float_3chan_interleave,
+        unpack_half_to_float_3chan_interleave_rev,
+        unpack_16bit_3chan_planar,
+        unpack_half_to_float_3chan_planar,
+        unpack_16bit_3chan,
+        unpack_16bit_4chan_interleave,
+        unpack_16bit_4chan_interleave_rev,
+        unpack_half_to_float_4chan_interleave,
+        unpack_half_to_float_4chan_interleave_rev,
+        unpack_16bit_4chan_planar,
+        unpack_half_to_float_4chan_planar,
+        unpack_16bit_4chan,
+        unpack_16bit,
+        unpack_32bit,
+        generic_unpack,
+    ];
+    all.iter().any(|&g| std::ptr::fn_addr_eq(f, g))
+}
+
+/// Whether `f` widens halves with `half_to_float_buffer`.
+pub(crate) fn is_planar_half_to_float(f: DecodeFn) -> bool {
+    let both: [DecodeFn; 2] = [
+        unpack_half_to_float_3chan_planar,
+        unpack_half_to_float_4chan_planar,
+    ];
+    both.iter().any(|&g| std::ptr::fn_addr_eq(f, g))
+}
+
 /// The samples of [`unpack_samples`] when all of them are in bounds, `NI` bytes read each
 /// (little-endian) and `NO` stored (native order), `conv` between: its loop without the
 /// per-sample checks, which cannot fail here, and with the conversion inlined.
@@ -673,7 +707,7 @@ fn unpack_samples_fast(
 
 /// `UNPACK_SAMPLES` (src/lib/OpenEXRCore/unpack.c:1092-1237 @ v3.5.3): `samps` values of
 /// `data_type` at `inp` to `user_data_type` values `ubpc` bytes apart from `cdata`.
-fn unpack_samples(
+pub(crate) fn unpack_samples(
     outs: &mut [&mut [u8]],
     buf: usize,
     mut cdata: i64,

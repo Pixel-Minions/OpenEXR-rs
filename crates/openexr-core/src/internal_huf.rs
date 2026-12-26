@@ -1102,28 +1102,42 @@ impl FastHufDecoder {
         ctxt: Option<&Context>,
         input: &[u8],
         src: usize,
-        mut num_src_bits: u64,
+        num_src_bits: u64,
         dst: &mut [u16],
     ) -> Result<(), Error> {
+        let mut at = FastHufPosition::new(input, src, num_src_bits);
+        let all = dst.len();
+        self.decode_until(ctxt, input, &mut at, dst, all)?;
+        at.finish(ctxt)
+    }
+
+    /// The loop of `fasthuf_decode`, from `at` until `dst` holds at least `until` values (a run
+    /// may pass it, never the end of `dst`): the position is kept, so that a reader which
+    /// needs only the front of the values decodes no more of them (docs/improvements.md, I-37).
+    fn decode_until(
+        &self,
+        ctxt: Option<&Context>,
+        input: &[u8],
+        at: &mut FastHufPosition,
+        dst: &mut [u16],
+        until: usize,
+    ) -> Result<(), Error> {
         let num_dst_elems = dst.len() as u64;
-        // Current position (byte/bit) in the src data stream (after the first buffer fill)
-        let mut curr_byte = src + 2 * 8;
-
-        num_src_bits -= 8 * 2 * 8;
-
-        // 64-bit buffer holding the current bits in the stream
-        let mut buffer = read64(input, src);
-        let mut buffer_num_bits: i32 = 64;
-
-        // 64-bit buffer holding the next bits in the stream
-        let mut buffer_back = read64(input, src + 8);
-        let mut buffer_back_num_bits: i32 = 64;
-        let mut dst_idx: u64 = 0;
+        let until = (until as u64).min(num_dst_elems);
+        let FastHufPosition {
+            mut curr_byte,
+            mut num_src_bits,
+            mut buffer,
+            mut buffer_num_bits,
+            mut buffer_back,
+            mut buffer_back_num_bits,
+            mut dst_idx,
+        } = *at;
 
         let t_min = self.table_min;
         let rle_sym = self.rle_symbol as u32;
 
-        while dst_idx < num_dst_elems {
+        while dst_idx < until {
             let symbol: i32;
             let code_len: i32;
 
@@ -1244,17 +1258,134 @@ impl FastHufDecoder {
             }
         }
 
-        if num_src_bits != 0 {
+        *at = FastHufPosition {
+            curr_byte,
+            num_src_bits,
+            buffer,
+            buffer_num_bits,
+            buffer_back,
+            buffer_back_num_bits,
+            dst_idx,
+        };
+        Ok(())
+    }
+}
+
+/// Where `fasthuf_decode`'s loop is in its stream: its local variables.
+#[derive(Debug, Clone, Copy)]
+struct FastHufPosition {
+    /// Current position (byte/bit) in the src data stream (after the first buffer fill)
+    curr_byte: usize,
+    num_src_bits: u64,
+    /// 64-bit buffer holding the current bits in the stream
+    buffer: u64,
+    buffer_num_bits: i32,
+    /// 64-bit buffer holding the next bits in the stream
+    buffer_back: u64,
+    buffer_back_num_bits: i32,
+    /// How many values have been decoded.
+    dst_idx: u64,
+}
+
+impl FastHufPosition {
+    /// The start of the `num_src_bits` bits (more than 128) of `input` from `src`.
+    fn new(input: &[u8], src: usize, num_src_bits: u64) -> FastHufPosition {
+        FastHufPosition {
+            curr_byte: src + 2 * 8,
+            num_src_bits: num_src_bits - 8 * 2 * 8,
+            buffer: read64(input, src),
+            buffer_num_bits: 64,
+            buffer_back: read64(input, src + 8),
+            buffer_back_num_bits: 64,
+            dst_idx: 0,
+        }
+    }
+
+    /// The check that ends `fasthuf_decode`: every value decoded, no bit of the stream is left.
+    fn finish(&self, ctxt: Option<&Context>) -> Result<(), Error> {
+        if self.num_src_bits != 0 {
             return Err(match ctxt {
                 Some(c) => c.print_error(
                     ErrorCode::CorruptChunk,
                     "Huffman decode error (%d bits of compressed data remains after filling expected output buffer)",
-                    &[Arg::from(num_src_bits as i32)],
+                    &[Arg::from(self.num_src_bits as i32)],
                 ),
                 None => bare(ErrorCode::CorruptChunk),
             });
         }
         Ok(())
+    }
+}
+
+/// Huffman data decoded as far as it is asked for (docs/improvements.md, I-37): the same
+/// values, and the same refusals up to there, as [`internal_huf_decompress`] of all of it.
+pub(crate) struct HufValues<'a> {
+    input: &'a [u8],
+    /// The fast decoder and its place in the stream; `None` once every value is decoded.
+    fast: Option<(FastHufDecoder, FastHufPosition)>,
+    values: Kept<u16>,
+    have: usize,
+}
+
+impl<'a> HufValues<'a> {
+    /// The `n` values of `compressed`, none decoded yet; all at once where the fast decoder
+    /// cannot be used.
+    pub(crate) fn new(compressed: &'a [u8], n: usize) -> Result<HufValues<'a>, Error> {
+        let mut all = HufValues {
+            input: compressed,
+            fast: None,
+            values: Kept::reused(n),
+            have: n,
+        };
+        let head = &compressed[..compressed.len().min(20)];
+        if head.len() == 20 && fasthuf_decode_enabled() && read_uint(&head[12..]) > 128 {
+            let (im, i_m) = (read_uint(head), read_uint(&head[4..]));
+            let n_bits = u64::from(read_uint(&head[12..]));
+            if im as usize >= HUF_ENCSIZE || i_m as usize >= HUF_ENCSIZE {
+                return Err(bare(ErrorCode::CorruptChunk));
+            }
+            let (left, bytes) = (compressed.len() as u64 - 20, n_bits.div_ceil(8));
+            if bytes > left {
+                return Err(bare(ErrorCode::OutOfMemory));
+            }
+            let mut ptr = 20;
+            let mut fhd = FastHufDecoder::new();
+            fhd.initialize(None, compressed, &mut ptr, left, im, i_m, i_m as i32)?;
+            if ptr as u64 + bytes > compressed.len() as u64 {
+                return Err(bare(ErrorCode::OutOfMemory));
+            }
+            all.fast = Some((fhd, FastHufPosition::new(compressed, ptr, n_bits)));
+            all.have = 0;
+        } else {
+            let spare = internal_exr_huf_decompress_spare_bytes();
+            internal_huf_decompress(None, compressed, &mut all.values, spare)?;
+        }
+        Ok(all)
+    }
+
+    /// The values of data stored another way, all there.
+    pub(crate) fn of(values: Kept<u16>) -> HufValues<'static> {
+        HufValues {
+            input: &[],
+            fast: None,
+            have: values.len(),
+            values,
+        }
+    }
+
+    /// The values decoded so far: at least the first `n`, or all.
+    pub(crate) fn first(&mut self, n: usize) -> Result<&[u16], Error> {
+        if n > self.have
+            && let Some((fhd, at)) = &mut self.fast
+        {
+            fhd.decode_until(None, self.input, at, &mut self.values, n)?;
+            self.have = at.dst_idx as usize;
+            if self.have == self.values.len() {
+                at.finish(None)?;
+                self.fast = None;
+            }
+        }
+        Ok(&self.values[..self.have])
     }
 }
 

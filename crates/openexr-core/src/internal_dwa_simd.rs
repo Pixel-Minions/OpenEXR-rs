@@ -135,7 +135,7 @@ fn convert_float_to_half64_f16c(dst: &mut [u16; 64], src: &Block) {
 
 /// The zig-zag order of `fromHalfZigZag`: `dst[i] = src[ZIG_ZAG[i]]`
 /// (src/lib/OpenEXRCore/internal_dwa_simd.h:456-470 @ v3.5.3).
-const ZIG_ZAG: [usize; 64] = [
+pub(crate) const ZIG_ZAG: [usize; 64] = [
     0, 1, 5, 6, 14, 15, 27, 28, 2, 4, 7, 13, 16, 26, 29, 42, 3, 8, 12, 17, 25, 30, 41, 43, 9, 11,
     18, 24, 31, 40, 44, 53, 10, 19, 23, 32, 39, 45, 52, 54, 20, 22, 33, 38, 46, 51, 55, 60, 21, 34,
     37, 47, 50, 56, 59, 61, 35, 36, 48, 49, 57, 58, 62, 63,
@@ -1027,6 +1027,30 @@ impl DwaFuncs {
             from_half_zig_zag_f16c(src, dst);
         } else {
             from_half_zig_zag_scalar(src, dst);
+        }
+    }
+
+    /// The kernels of one build or another of upstream, whatever this one is: with the F16C
+    /// conversions and the AVX inverse DCT (GCC), or neither (MSVC).
+    #[cfg(test)]
+    pub(crate) fn of_build(gcc: bool) -> DwaFuncs {
+        DwaFuncs {
+            f16c: gcc,
+            inverse_dct: if gcc {
+                InverseDct::Avx
+            } else {
+                InverseDct::Sse2
+            },
+        }
+    }
+
+    /// Whether the inverse DCT is upstream's SSE2 one (`Some(false)`: its AVX one; `None`: the
+    /// scalar one).
+    pub(crate) fn sse2_inverse_dct(&self) -> Option<bool> {
+        match self.inverse_dct {
+            InverseDct::Scalar => None,
+            InverseDct::Sse2 => Some(true),
+            InverseDct::Avx => Some(false),
         }
     }
 

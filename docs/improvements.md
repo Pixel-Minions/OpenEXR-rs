@@ -533,6 +533,39 @@ section. An entry says:
   damaged files among them (`crates/openexr-core/tests/heavy_decode.rs`), on Windows and Rocky
   Linux 9. B44 decodes 22 to 35% faster on one thread (`docs/baseline.md`).
 
+### I-37. DWA decodes every channel of a chunk, a stage at a time, to read any of them
+
+- **Upstream:** `DwaCompressor_uncompress` inflates all of a chunk's unknown, AC, DC and RLE
+  data, decodes every channel into its planar buffers and copies them to the chunk's lines
+  (src/lib/OpenEXRCore/internal_dwa_compressor.h @ v3.5.3), then the unpack stage copies the
+  channels the caller gave a buffer for. The whole chunk is read from the file first.
+- **Who notices:** whoever reads a few channels of many: reading RGBA from a 64-channel frame
+  costs as much as reading all of it, and a chunk's intermediate buffers (megabytes) are
+  written and read back through memory, which many readers at once then share.
+- **A fix:** a decoder beside the ported stages, taken by `exr_decoding_run`'s port when the
+  chunk's channels are unsampled, the unpack stage is one of Core's own and the caller's layout
+  fits (`crates/openexr-core/src/internal_dwa_direct.rs`):
+  - only the wanted channels (and the others of their colour set) are decoded, a row of 8x8
+    blocks at a time from AC values to the caller's lines, within the CPU's cache;
+  - the AC values are Huffman-decoded, or inflated, as far as the last wanted channel's; the
+    DC values, the unknown data and the RLE data likewise, so what lies past them is not
+    decoded;
+  - where that leaves out some channels of a large chunk, only the front of it (its counters and
+    rules) and the sections needed are read from the file;
+  - on CPUs with AVX2 and F16C, one kernel does the inverse DCT of up to three channels'
+    blocks, the inverse colour transform and the conversion to half
+    (`internal_dwa_avx.rs`, `blocks`): the operations of the SSE2 and AVX kernels the port of
+    each wheel's build takes, in their order, without fused multiply-adds.
+
+  Anything unusual, damage included, is left to the ported stages, which start the chunk again
+  and give upstream's result or error.
+- **Status:** **fixed**, deviation D-24 (owner, 2026-12-25). `tests/dwa_direct.rs` compares it
+  with the ported stages on random files, layouts and damage, and asserts which chunks take it;
+  the kernel is compared with the ported kernels of both builds in
+  `internal_dwa_direct.rs`' unit test; `tests/heavy_decode.rs` and `openexr-rs`' `heavy_read.rs`
+  and `heavy_fuzz.rs` compare the pixels and refusals with the wheel's, on Windows. **Not yet run
+  on Linux** (`docs/deferred.md`). Speed: `docs/baseline.md`, "DWA for a viewer".
+
 ## Undefined behaviour the port does not copy
 
 ### U-1. A string created from no data has an unset terminator

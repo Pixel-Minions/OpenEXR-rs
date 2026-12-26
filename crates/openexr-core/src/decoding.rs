@@ -724,8 +724,17 @@ impl Context {
                 b"Decode pipeline has no read_fn declared",
             ));
         };
+        // DWA straight into the caller's buffers where it can be (docs/improvements.md, I-37),
+        // reading only what the channels wanted need when the reading is not the caller's
+        let reads = std::ptr::fn_addr_eq(read_fn, default_read_chunk as DecodeFn);
+        if reads && crate::internal_dwa_direct::decode_direct(decode, outs, true) {
+            return Ok(());
+        }
         if let Err(e) = read_fn(decode, outs) {
             return Err(self.report_error(e.code, b"Unable to read pixel data block from context"));
+        }
+        if !reads && crate::internal_dwa_direct::decode_direct(decode, outs, false) {
+            return Ok(());
         }
 
         if let Err(e) = update_pack_unpack_ptrs(decode) {

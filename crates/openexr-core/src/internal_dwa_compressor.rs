@@ -64,6 +64,26 @@ pub(crate) struct DwaCompressor {
     pub(crate) funcs: DwaFuncs,
 }
 
+/// What `DwaCompressor_initializeBuffers` finds each buffer may need, in bytes.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct BufferSizes {
+    /// The compressed chunk's.
+    max_out: u64,
+    pub(crate) ac_bytes: u64,
+    pub(crate) dc_bytes: u64,
+    pub(crate) rle: u64,
+    pub(crate) planar_unc: [u64; NUM_COMPRESSOR_SCHEMES],
+}
+
+/// Where a chunk's four kinds of data are in what follows its rules.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct ChunkSizes {
+    /// The offsets of the AC, DC and RLE data (the UNKNOWN data is first).
+    pub(crate) ac_at: u64,
+    pub(crate) dc_at: u64,
+    pub(crate) rle_at: u64,
+}
+
 /// The buffers go back to the thread's pool (`buffer_pool`) where upstream's
 /// `DwaCompressor_destroy` frees them.
 impl Drop for DwaCompressor {
@@ -133,6 +153,34 @@ impl DwaCompressor {
     /// (src/lib/OpenEXRCore/internal_dwa_compressor.h:1340-1563 @ v3.5.3): classifies the
     /// channels and allocates the buffers; returns the size the compressed data can reach.
     pub(crate) fn initialize_buffers(&mut self) -> Result<u64, Error> {
+        let sizes = self.buffer_sizes();
+        if sizes.ac_bytes > 0 {
+            self.packed_ac_buffer = alloc(sizes.ac_bytes.div_ceil(2))?;
+        }
+        if sizes.dc_bytes > 0 {
+            self.packed_dc_buffer = alloc(sizes.dc_bytes)?;
+        }
+        if sizes.rle > 0 {
+            self.rle_buffer = alloc(sizes.rle)?;
+        }
+        for (i, &size) in sizes.planar_unc.iter().enumerate() {
+            if size > 0 {
+                // (unspecified contents: upstream does not clear these, unlike the AC, DC
+                // and RLE buffers, which it memsets and which `alloc` zeroes)
+                let size =
+                    usize::try_from(size).map_err(|_| Error::bare(ErrorCode::OutOfMemory))?;
+                self.planar_unc_buffer[i] = Some(
+                    crate::buffer_pool::reused(size)
+                        .map_err(|_| Error::bare(ErrorCode::OutOfMemory))?,
+                );
+            }
+        }
+        Ok(sizes.max_out)
+    }
+
+    /// The first part of `DwaCompressor_initializeBuffers` (the same lines): the channels'
+    /// schemes, and the bytes each buffer may need.
+    pub(crate) fn buffer_sizes(&mut self) -> BufferSizes {
         // _outBuffer needs to be big enough to hold all our compressed data - which could
         // vary depending on what sort of channels we have.
         let mut max_out_buffer_size: u64 = 0;
@@ -207,19 +255,9 @@ impl DwaCompressor {
 
         // _packedAcBuffer holds the quantized DCT coefficients prior to Huffman encoding
         let ac_bytes = max_lossy_dct_ac_size.wrapping_mul(num_lossy_dct_chans);
-        if ac_bytes > 0 {
-            self.packed_ac_buffer = alloc(ac_bytes.div_ceil(2))?;
-        }
 
         // _packedDcBuffer holds one quantized DCT coef per 8x8 block
         let dc_bytes = max_lossy_dct_dc_size.wrapping_mul(num_lossy_dct_chans);
-        if dc_bytes > 0 {
-            self.packed_dc_buffer = alloc(dc_bytes)?;
-        }
-
-        if rle_buffer_size > 0 {
-            self.rle_buffer = alloc(rle_buffer_size)?;
-        }
 
         // The planar uncompressed buffer will hold float data for LOSSY_DCT compressed
         // values, and whatever the native type is for other channels. UNKNOWN data is going
@@ -230,20 +268,13 @@ impl DwaCompressor {
                 compress_max_buffer_size(planar_unc_buffer_size[unknown] as usize) as u64;
         }
 
-        for (i, &size) in planar_unc_buffer_size.iter().enumerate() {
-            if size > 0 {
-                // (unspecified contents: upstream does not clear these, unlike the AC, DC
-                // and RLE buffers, which it memsets and which `alloc` zeroes)
-                let size =
-                    usize::try_from(size).map_err(|_| Error::bare(ErrorCode::OutOfMemory))?;
-                self.planar_unc_buffer[i] = Some(
-                    crate::buffer_pool::reused(size)
-                        .map_err(|_| Error::bare(ErrorCode::OutOfMemory))?,
-                );
-            }
+        BufferSizes {
+            max_out: max_out_buffer_size,
+            ac_bytes,
+            dc_bytes,
+            rle: rle_buffer_size,
+            planar_unc: planar_unc_buffer_size,
         }
-
-        Ok(max_out_buffer_size)
     }
 
     /// Port of `DwaCompressor_readChannelRules`
@@ -410,22 +441,20 @@ impl DwaCompressor {
         Ok(())
     }
 
-    /// Port of `DwaCompressor_uncompress` (src/lib/OpenEXRCore/internal_dwa_compressor.h:734-1336
-    /// @ v3.5.3): the chunk `in_ptr` into `out`, the pipeline's unpacked buffer.
-    pub(crate) fn uncompress(
+    /// The front of `DwaCompressor_uncompress`: the counters of the chunk of `i_size` bytes
+    /// that starts with `in_ptr`, checked against its size and `uncompressed_size`, and its
+    /// channel rules; returns the bytes after them.
+    pub(crate) fn read_counters<'i>(
         &mut self,
-        decode: &mut DecodePipeline<'_>,
-        in_ptr: &[u8],
-        out: &mut [u8],
-    ) -> Result<(), Error> {
+        in_ptr: &'i [u8],
+        i_size: u64,
+        uncompressed_size: u64,
+    ) -> Result<([u64; NUM_SIZES_SINGLE], &'i [u8]), Error> {
         let header_size = (NUM_SIZES_SINGLE * 8) as u64;
-        let i_size = in_ptr.len() as u64;
 
-        if i_size < header_size {
+        if (in_ptr.len() as u64) < header_size {
             return Err(corrupt());
         }
-
-        out.fill(0);
 
         // Flip the counters from XDR to NATIVE
         let mut counters = [0u64; NUM_SIZES_SINGLE];
@@ -443,10 +472,8 @@ impl DwaCompressor {
         let rle_uncompressed_size = counters[RLE_UNCOMPRESSED_SIZE];
         let rle_raw_size = counters[RLE_RAW_SIZE];
 
-        let mut total_ac_uncompressed_count = counters[AC_UNCOMPRESSED_COUNT];
-        let mut total_dc_uncompressed_count = counters[DC_UNCOMPRESSED_COUNT];
-
-        let ac_compression = counters[AC_COMPRESSION];
+        let total_ac_uncompressed_count = counters[AC_UNCOMPRESSED_COUNT];
+        let total_dc_uncompressed_count = counters[DC_UNCOMPRESSED_COUNT];
 
         let compressed_size = unknown_compressed_size
             .wrapping_add(ac_compressed_size)
@@ -465,7 +492,6 @@ impl DwaCompressor {
 
         // check for overflow conditions in the unc sizes, corrupt file no need to check the
         // rleUncompressedSize, the zipped rle data will be checked below
-        let uncompressed_size = out.len() as u64;
         if unknown_uncompressed_size > uncompressed_size
             || rle_raw_size > uncompressed_size
             || unknown_uncompressed_size + rle_raw_size > uncompressed_size
@@ -497,12 +523,28 @@ impl DwaCompressor {
             self.read_channel_rules(&mut data)?;
         }
 
-        self.initialize_buffers()?;
+        Ok((counters, data))
+    }
+
+    /// Where the `data_left` bytes after the rules hold each kind of data, and the checks
+    /// upstream makes before it reads any. The channels are classified.
+    pub(crate) fn chunk_sizes(
+        &mut self,
+        counters: [u64; NUM_SIZES_SINGLE],
+        data_left: u64,
+    ) -> Result<ChunkSizes, Error> {
+        let version = counters[VERSION];
+        let unknown_uncompressed_size = counters[UNKNOWN_UNCOMPRESSED_SIZE];
+        let unknown_compressed_size = counters[UNKNOWN_COMPRESSED_SIZE];
+        let ac_compressed_size = counters[AC_COMPRESSED_SIZE];
+        let dc_compressed_size = counters[DC_COMPRESSED_SIZE];
+        let rle_compressed_size = counters[RLE_COMPRESSED_SIZE];
+        let rle_uncompressed_size = counters[RLE_UNCOMPRESSED_SIZE];
+        let rle_raw_size = counters[RLE_RAW_SIZE];
 
         // UNKNOWN data is packed first, followed by the Huffman-compressed AC, then the DC
         // values, and then the zlib compressed RLE data. (Offsets from dataPtr, which is
         // inside the chunk.)
-        let data_left = data.len() as u64;
         let compressed_ac_buf = unknown_compressed_size;
         let compressed_dc_buf = compressed_ac_buf.saturating_add(ac_compressed_size);
         let compressed_rle_buf = compressed_dc_buf.saturating_add(dc_compressed_size);
@@ -514,7 +556,6 @@ impl DwaCompressor {
         {
             return Err(corrupt());
         }
-        let span = |at: u64, len: u64| &data[at as usize..(at + len) as usize];
 
         // Sanity check that the version is something we expect. Right now, we can decode
         // version 0, 1, and 2. v1 adds 'end of block' symbols to the AC RLE. v2 adds channel
@@ -537,6 +578,41 @@ impl DwaCompressor {
             rle_raw_size,
             rle_uncompressed_size,
         )?;
+        Ok(ChunkSizes {
+            ac_at: compressed_ac_buf,
+            dc_at: compressed_dc_buf,
+            rle_at: compressed_rle_buf,
+        })
+    }
+
+    /// Port of `DwaCompressor_uncompress` (src/lib/OpenEXRCore/internal_dwa_compressor.h:734-1336
+    /// @ v3.5.3): the chunk `in_ptr` into `out`, the pipeline's unpacked buffer.
+    pub(crate) fn uncompress(
+        &mut self,
+        decode: &mut DecodePipeline<'_>,
+        in_ptr: &[u8],
+        out: &mut [u8],
+    ) -> Result<(), Error> {
+        out.fill(0);
+        let (counters, data) = self.read_counters(in_ptr, in_ptr.len() as u64, out.len() as u64)?;
+        self.initialize_buffers()?;
+        let ChunkSizes {
+            ac_at: compressed_ac_buf,
+            dc_at: compressed_dc_buf,
+            rle_at: compressed_rle_buf,
+        } = self.chunk_sizes(counters, data.len() as u64)?;
+        let span = |at: u64, len: u64| &data[at as usize..(at + len) as usize];
+
+        let unknown_uncompressed_size = counters[UNKNOWN_UNCOMPRESSED_SIZE];
+        let unknown_compressed_size = counters[UNKNOWN_COMPRESSED_SIZE];
+        let ac_compressed_size = counters[AC_COMPRESSED_SIZE];
+        let dc_compressed_size = counters[DC_COMPRESSED_SIZE];
+        let rle_compressed_size = counters[RLE_COMPRESSED_SIZE];
+        let rle_uncompressed_size = counters[RLE_UNCOMPRESSED_SIZE];
+        let rle_raw_size = counters[RLE_RAW_SIZE];
+        let mut total_ac_uncompressed_count = counters[AC_UNCOMPRESSED_COUNT];
+        let mut total_dc_uncompressed_count = counters[DC_UNCOMPRESSED_COUNT];
+        let ac_compression = counters[AC_COMPRESSION];
 
         // Uncompress the UNKNOWN data into _planarUncBuffer[UNKNOWN]
         let unknown = CompressorScheme::Unknown as usize;
