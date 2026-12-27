@@ -230,8 +230,8 @@ fn ht_undo_ctxt(
     for cs_i in 0..channel_count as u32 {
         let file_i = cs_to_file_ch[cs_i as usize].file_index as usize;
         let ch = &decode.channels[file_i];
-        let recon_h = cs.get_recon_height(cs_i).map_err(|_| corrupt())?;
-        let recon_w = cs.get_recon_width(cs_i).map_err(|_| corrupt())?;
+        let recon_h = cs.get_recon_height(cs_i);
+        let recon_w = cs.get_recon_width(cs_i);
         let ds = cs.get_downsampling(cs_i);
 
         if padded {
@@ -386,19 +386,20 @@ pub(crate) fn internal_exr_undo_ht(
     ht_undo_impl(decode, compressed, uncompressed)
 }
 
-/// `float_nlt_lut_points` (src/lib/OpenEXRCore/internal_ht.cpp:34 @ v3.5.3).
+/// `float_nlt_lut_points` (src/lib/OpenEXRCore/internal_ht.cpp:848 @ v3.5.5).
 const FLOAT_NLT_LUT_POINTS: i32 = 257;
 
 /// `HALF_MAX` (src/Imath/half.h @ Imath v3.2.3): 65504.0f.
 const HALF_MAX: f64 = 65504.0;
 
-/// `half_nlt_lut` (src/lib/OpenEXRCore/internal_ht.cpp:35 @ v3.5.3), made once.
+/// `half_nlt_lut` (src/lib/OpenEXRCore/internal_ht.cpp:876-877 @ v3.5.5), made once, on demand.
 fn half_nlt_lut() -> &'static [u16] {
     static T: OnceLock<Vec<u16>> = OnceLock::new();
     T.get_or_init(|| build_nlt_lut_16(513))
 }
 
-/// `float_nlt_lut_half_range` (src/lib/OpenEXRCore/internal_ht.cpp:36-37 @ v3.5.3), made once.
+/// `float_nlt_lut_half_range` (src/lib/OpenEXRCore/internal_ht.cpp:849-850 @ v3.5.5), made once, on
+/// demand.
 fn float_nlt_lut_half_range() -> &'static [u32] {
     static T: OnceLock<Vec<u32>> = OnceLock::new();
     T.get_or_init(|| build_nlt_lut_32(FLOAT_NLT_LUT_POINTS, HALF_MAX))
@@ -543,7 +544,7 @@ impl From<OjphError> for Apply {
     }
 }
 
-/// Port of `ht_apply_impl` (src/lib/OpenEXRCore/internal_ht.cpp:697-1065 @ v3.5.3).
+/// Port of `ht_apply_impl` (src/lib/OpenEXRCore/internal_ht.cpp:689-1068 @ v3.5.5).
 fn ht_apply_impl(encode: &mut EncodePipeline, ctxt: &Context) -> Result<(), Apply> {
     let n = encode.channel_count.max(0) as usize;
     let mut cs_channel_info = Vec::new();
@@ -687,6 +688,8 @@ fn ht_apply_impl(encode: &mut EncodePipeline, ctxt: &Context) -> Result<(), Appl
                     pts.len() as u16,
                     &pts,
                     NLT_BINARY_COMPLEMENT_PLUS_LUT,
+                    false,
+                    0,
                 )?;
             } else {
                 cs.set_nonlinear_transform_lut(
@@ -699,6 +702,8 @@ fn ht_apply_impl(encode: &mut EncodePipeline, ctxt: &Context) -> Result<(), Appl
                     float_nlt_lut.len() as u16,
                     float_nlt_lut,
                     NLT_BINARY_COMPLEMENT_PLUS_LUT,
+                    false,
+                    0,
                 )?;
             }
         }

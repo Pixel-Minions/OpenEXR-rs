@@ -291,7 +291,9 @@ section. An entry says:
   intended (the Cr step is the Y step divided by `sqrt (2.4756 / 3)`, about 1.1).
 - **A fix:** add the component's QCC when it has none, as `set_qfactor (comp_idx, ...)` does.
   It changes the LJ2K files both wheels write, so it waits for the owner.
-- **Status:** matched (`crates/openexr-openjph/src/params.rs`); listed for the owner's review.
+- **Status:** **closed**: OpenJPH 0.33.0 adds the QCC (`ojph_params.cpp:2075-2082`
+  @ OpenJPH 0.33.0), and the port has upstream's code (`crates/openexr-openjph/src/params.rs`).
+  Matched as it was until then.
 
 ### I-25. OpenJPH's 64-bit block decoder shifts its SigProp value in 32 bits
 
@@ -572,6 +574,24 @@ section. An entry says:
   Linux 9 (`dwa_direct.rs` and `heavy_decode.rs` on emulated CPUs too). Results and speed:
   `docs/baseline.md`, "DWA for a viewer".
 
+### I-38. OpenJPH reads a component with an NLT segment of type 0 as zeros
+
+- **Upstream:** an NLT segment of type 0 says a component has no nonlinearity (JPEG 2000 Part
+  2, A.3.10), as no segment does; but `tile::pull` converts a component's samples only for
+  types 2, 3 and 4 or with no segment at all, so the line it returns is never written
+  (`external/OpenJPH/src/core/codestream/ojph_tile.cpp:455-575` @ OpenJPH 0.33.0). The same
+  goes for type 3 on an unsigned component. Reported to OpenEXR (#2931, open on 2026-12-26);
+  OpenJPH has fixed it since 0.33.0 (its #421), in no release yet.
+- **Who notices:** readers of HTJ2K and LJ2K chunks that another encoder wrote with such a
+  segment: the channel reads as zeros, without an error (the line's memory is `malloc`ed and
+  never set, and the wheels give zeros). OpenEXR writes no NLT segment for a UINT channel.
+- **A fix:** treat type 0 as no segment, as OpenJPH's #421 does; it comes with the OpenEXR that
+  bundles it.
+- **Status:** matched: the port's lines start as zeros
+  (`crates/openexr-openjph/src/tile.rs`). Checked against the wheel by
+  `heavy_decode::images_decode_as_the_wheel_does` on images crafted so
+  (`oracle/craft_atk.py`, `nlt0`).
+
 ## Undefined behaviour the port does not copy
 
 ### U-1. A string created from no data has an unset terminator
@@ -783,7 +803,9 @@ section. An entry says:
   points only.
 - **The port:** refuses the segment (an OpenJPH error with code 0 and no message), which
   Core reports as `EXR_ERR_CORRUPT_CHUNK`.
-- **Status:** the port's choice, as U-9.
+- **Status:** **closed**: OpenJPH 0.33.0 checks every read (errors 0x000501E1 to 0x000501E3,
+  `ojph_params.cpp:2723-2854` @ OpenJPH 0.33.0) and reads 1-byte points one at a time; the
+  port has upstream's code and messages.
 
 ### U-16. OpenJPH follows a missing DFS segment when sizing a component
 
@@ -796,7 +818,8 @@ section. An entry says:
 - **The port:** refuses it (an OpenJPH error), which Core reports as
   `EXR_ERR_CORRUPT_CHUNK`. The resolutions' own DFS checks (codes 0x00070001/2 and
   0x00070011/2) are ported as upstream's.
-- **Status:** the port's choice, as U-9.
+- **Status:** **closed**: OpenJPH 0.33.0 keeps the plain factor when the segment is missing
+  (`ojph_params.cpp:966-981` @ OpenJPH 0.33.0), and so does the port.
 
 ### U-17. OpenJPH's block decoders write the row after an odd-height codeblock
 
@@ -809,14 +832,15 @@ section. An entry says:
 - **Who notices:** readers of crafted HTJ2K chunks; OpenEXR's codeblocks are 32 rows high.
 - **The port:** gives each codeblock's buffer a spare row, which takes the write; the samples
   pulled are the same.
-- **Status:** the port's choice, as U-9.
+- **Status:** **closed**: OpenJPH 0.33.0's buffer holds an even number of rows
+  (`ojph_codeblock.cpp:75-117` @ OpenJPH 0.33.0), and the port's is the same size.
 
 ### U-18. OpenJPH addresses a 64-bit irreversible codeblock's line as 64-bit samples
 
 - **Upstream:** `codeblock::pull_line` hands the 64-bit conversion `line->i64 + line_offset`,
   but an irreversible line holds floats, so the floats land at `2 line_offset` and the clearing
   of a zero codeblock covers `2 cb_size.w` floats
-  (`external/OpenJPH/src/core/codestream/ojph_codeblock.cpp:230-266` @ OpenJPH 0.32.0); past
+  (`external/OpenJPH/src/core/codestream/ojph_codeblock.cpp:234-271` @ OpenJPH 0.33.0); past
   the first codeblock of a row it writes outside its place, and past the line's end outside
   the line.
 - **Who notices:** readers of irreversible HTJ2K codestreams of more than 30 bit planes, which

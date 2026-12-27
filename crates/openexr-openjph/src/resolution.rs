@@ -779,7 +779,7 @@ pub(crate) fn get_num_bytes(res: &[Resolution], r: usize, resolution_num: u32) -
 }
 
 /// Port of `resolution::push_line`
-/// (external/OpenJPH/src/core/codestream/ojph_resolution.cpp:547-710 @ OpenJPH 0.32.0): the line given by `get_line`, through the wavelet analysis,
+/// (external/OpenJPH/src/core/codestream/ojph_resolution.cpp:547-710 @ OpenJPH 0.33.0): the line given by `get_line`, through the wavelet analysis,
 /// into the subbands and the resolution below (upstream analyses in both directions whatever
 /// the DFS segment says, as its encoder writes none).
 pub(crate) fn push_line(res: &mut [Resolution], r: usize) -> OjphResult<()> {

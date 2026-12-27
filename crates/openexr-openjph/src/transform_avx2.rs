@@ -3,7 +3,7 @@
 
 //! The reversible wavelet kernels upstream chooses at `X86_CPU_EXT_LEVEL_AVX2`
 //! (`avx2_rev_vert_step`, `avx2_rev_horz_ana`, `avx2_rev_horz_syn`,
-//! external/OpenJPH/src/core/transform/ojph_transform_avx2.cpp:146-1083 @ OpenJPH 0.32.0;
+//! external/OpenJPH/src/core/transform/ojph_transform_avx2.cpp:146-1083 @ OpenJPH 0.33.0;
 //! `init_wavelet_transform_functions`, ojph_transform.cpp:155-160): the generic kernels'
 //! lifting, which upstream's AVX2 loops compute lane by lane (one loop per lifting case, eight
 //! 32-bit or four 64-bit samples a step, integer adds, multiplies and arithmetic shifts),

@@ -319,6 +319,32 @@ const ATK_KERNELS: [(&str, &[&str]); 7] = [
     ("gen70", &["70,-3,3", "1,1,-1"]),
 ];
 
+/// Copies of the HTJ2K and LJ2K images among `images` with a codestream and a UINT channel,
+/// which gets an explicit NLT segment of type 0 (`oracle/craft_atk.py`, `nlt0`): the wheel
+/// reads it as zeros (docs/improvements.md, I-38).
+fn nlt0_images(scratch: &Path, images: &[PathBuf]) -> Vec<PathBuf> {
+    let dir = scratch.join("nlt0");
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut out = Vec::new();
+    for image in images {
+        let name = image.file_name().unwrap().to_string_lossy().into_owned();
+        if !name.starts_with("smooth_mixed_") || !name.contains("J2K") {
+            continue;
+        }
+        let dst = dir.join(format!("nlt0_{name}"));
+        let status = oracle_script("oracle/craft_atk.py")
+            .arg(image)
+            .arg(&dst)
+            .arg("nlt0")
+            .status()
+            .expect("uv runs the oracle");
+        assert!(status.success(), "craft_atk.py failed on {name}");
+        out.push(dst);
+    }
+    assert!(!out.is_empty(), "no HTJ2K image with a UINT channel");
+    out
+}
+
 /// Copies of the HTJ2K images among `images` that hold codestreams (the `smooth` layouts: 32-
 /// and 64-bit lines, scanlines and partial tiles), each decoding with every kernel of
 /// [`ATK_KERNELS`] (`oracle/craft_atk.py`). (LJ2K's codestreams take the irreversible
@@ -364,17 +390,20 @@ fn exr_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// The images of the decode check: [`images`] and [`atk_images`]' copies of them, the corpus (`corpus/openexr-images`, fetched
+/// The images of the decode check: [`images`], [`atk_images`]' and
+/// [`nlt0_images`]' copies of them, the corpus (`corpus/openexr-images`, fetched
 /// by `scripts/fetch-corpus.sh`, which the heavy tier needs), and damaged copies of all of
 /// them (`oracle/native_accept_messages.py`'s: cut, 16 bytes of a chunk set to 0xff, a chunk's
 /// size made huge), which the wheel decodes as far as it can. Files the C++ library wrote for
-/// another version, the corpus's, are not the encode checks' (their bytes are not 3.5.3's).
+/// another version, the corpus's, are not the encode checks' (their bytes are not 3.5.5's).
 /// Under SDE (`scripts/sde.sh`), only [`images`] and the copies: they hold every compression and layout,
 /// and an emulated CPU runs many times slower.
 fn decode_images(scratch: &Path) -> Vec<PathBuf> {
     let mut images = images(scratch);
     let atk = atk_images(scratch, &images);
+    let nlt0 = nlt0_images(scratch, &images);
     images.extend(atk);
+    images.extend(nlt0);
     if std::env::var_os("OPENEXR_RS_SDE").is_some() {
         return images;
     }

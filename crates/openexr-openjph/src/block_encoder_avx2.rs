@@ -1024,7 +1024,7 @@ struct State {
 }
 
 /// Port of `encode_x_loop`
-/// (external/OpenJPH/src/core/coding/ojph_block_encoder_avx2.cpp:1121-1235 @ OpenJPH 0.32.0):
+/// (external/OpenJPH/src/core/coding/ojph_block_encoder_avx2.cpp:1121-1236 @ OpenJPH 0.33.0):
 /// the two lines at `sp` of `buf`, `first` for the codeblock's first pair (`PASS == 1`).
 #[target_feature(enable = "avx2")]
 #[allow(clippy::too_many_arguments)]

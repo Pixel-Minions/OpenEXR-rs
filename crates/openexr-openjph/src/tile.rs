@@ -208,7 +208,7 @@ impl Tile {
         t.comps.reserve(n);
         for i in 0..t.num_comps {
             let downsamp = cs.siz.get_downsampling(i);
-            let recon_downsamp = cs.recon_downsampling(i)?;
+            let recon_downsamp = cs.recon_downsampling(i);
 
             t.line_offsets.push(
                 div_ceil(tx0, recon_downsamp.x)
@@ -307,7 +307,8 @@ impl Tile {
                 }
                 // `rev_decode_nlt` (external/OpenJPH/src/core/transform/ojph_colour.cpp:
                 // 460-479 @ OpenJPH 0.33.0) writes nothing: `read_headers` refuses the
-                // combination, and the line is left as it is
+                // combination, and the line is left as it is; so is it for type 0, "no
+                // nonlinearity" (docs/improvements.md, I-38)
                 _ => {}
             }
         } else {
@@ -584,7 +585,7 @@ impl Tile {
                     rev_convert_nlt_type3(line, lo, tc, 0, shift + 1, comp_width);
                 }
                 // `rev_encode_nlt` (external/OpenJPH/src/core/transform/ojph_colour.cpp:
-                // 444-457 @ OpenJPH 0.33.0) writes nothing: `param_nlt::check_validity`
+                // 645-660 @ OpenJPH 0.33.0) writes nothing: `param_nlt::check_validity`
                 // refuses the combination
                 _ => {}
             }
@@ -598,7 +599,7 @@ impl Tile {
                     if rec.get_type() == OJPH_NLT_LUT_STYLE_NLT
                         || rec.get_type() == OJPH_NLT_BINARY_COMPLEMENT_PLUS_LUT =>
                 {
-                    irv_convert_to_float_nlt(line, lo, tc, num_bits, comp_width, rec);
+                    irv_convert_to_float_nlt(line, lo, tc, comp_width, rec);
                 }
                 _ => {}
             }

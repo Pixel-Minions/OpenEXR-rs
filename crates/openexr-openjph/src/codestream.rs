@@ -260,7 +260,7 @@ impl Codestream {
     }
 
     /// `param_siz::get_recon_downsampling` with the SIZ's links.
-    pub(crate) fn recon_downsampling(&self, comp_num: u32) -> OjphResult<Point> {
+    pub(crate) fn recon_downsampling(&self, comp_num: u32) -> Point {
         self.siz.get_recon_downsampling(
             comp_num,
             &self.cod,
@@ -269,7 +269,7 @@ impl Codestream {
     }
 
     /// `param_siz::get_recon_size` with the SIZ's links.
-    fn recon_size(&self, comp_num: u32) -> OjphResult<Point> {
+    fn recon_size(&self, comp_num: u32) -> Point {
         self.siz.get_recon_size(
             comp_num,
             &self.cod,
@@ -278,13 +278,13 @@ impl Codestream {
     }
 
     /// `param_siz::get_recon_width`.
-    pub fn get_recon_width(&self, comp_num: u32) -> OjphResult<u32> {
-        Ok(self.recon_size(comp_num)?.x)
+    pub fn get_recon_width(&self, comp_num: u32) -> u32 {
+        self.recon_size(comp_num).x
     }
 
     /// `param_siz::get_recon_height`.
-    pub fn get_recon_height(&self, comp_num: u32) -> OjphResult<u32> {
-        Ok(self.recon_size(comp_num)?.y)
+    pub fn get_recon_height(&self, comp_num: u32) -> u32 {
+        self.recon_size(comp_num).y
     }
 
     /// `param_siz::get_image_extent`.
@@ -459,8 +459,8 @@ impl Codestream {
         let mut lines = Vec::new();
         for i in 0..self.num_comps {
             comp_size.push(Size::new(self.siz.get_width(i), self.siz.get_height(i)));
-            let cw = self.get_recon_width(i)?;
-            recon_comp_size.push(Size::new(cw, self.get_recon_height(i)?));
+            let cw = self.get_recon_width(i);
+            recon_comp_size.push(Size::new(cw, self.get_recon_height(i)));
             lines.push(LineBuf::new_i32(cw as usize, 0));
         }
         self.comp_size = comp_size;
@@ -970,8 +970,8 @@ impl Codestream {
     }
 }
 
-/// Port of `comment_exchange` (external/OpenJPH/src/core/openjph/ojph_params.h:369-385
-/// @ OpenJPH 0.32.0): a COM segment's text.
+/// Port of `comment_exchange` (external/OpenJPH/src/core/openjph/ojph_params.h:456-468
+/// @ OpenJPH 0.33.0): a COM segment's text.
 #[derive(Debug, Clone, Default)]
 pub struct CommentExchange {
     data: Vec<u8>,
@@ -993,7 +993,7 @@ impl CommentExchange {
             return Err(error(
                 0x000500C1,
                 "ojph_params.cpp",
-                484,
+                501,
                 "COM marker string length cannot be larger than 65531",
                 &[],
             ));
@@ -1005,8 +1005,8 @@ impl CommentExchange {
     }
 }
 
-/// `OpenJPH Ver 0.32.0.`, the text of the codestream's first COM segment.
-const VERSION_STR: &str = "OpenJPH Ver 0.32.0.";
+/// `OpenJPH Ver 0.33.0.`, the text of the codestream's first COM segment.
+const VERSION_STR: &str = "OpenJPH Ver 0.33.0.";
 
 impl Codestream {
     /// `param_siz::set_num_components`.
@@ -1081,12 +1081,31 @@ impl Codestream {
         self.qcd.set_delta_comp(comp_idx, delta);
     }
 
+    /// `param_qcd::set_irrev_quant (float, size_t, const float[])`: with weight coefficients
+    /// `sqrt (w_b)`, in subband order `{LH1, HL1, HH1, ..., HHN, LLN}`.
+    pub fn set_irrev_quant_weights(&mut self, delta: f32, weights: &[f32]) -> OjphResult<()> {
+        self.qcd.qcd.set_delta(delta);
+        self.qcd.qcd.set_weights(weights)
+    }
+
+    /// `param_qcd::set_irrev_quant (ui32, float, size_t, const float[])`.
+    pub fn set_irrev_quant_comp_weights(
+        &mut self,
+        comp_idx: u32,
+        delta: f32,
+        weights: &[f32],
+    ) -> OjphResult<()> {
+        self.qcd.set_delta_comp_weights(comp_idx, delta, weights)
+    }
+
     /// `param_nlt::set_nonlinear_transform (ui32, ui8)`.
     pub fn set_nonlinear_transform(&mut self, comp_num: u32, nl_type: u8) -> OjphResult<()> {
         self.nlt.set_nonlinear_transform(comp_num, nl_type)
     }
 
-    /// `param_nlt::set_nonlinear_transform` with a LUT.
+    /// `param_nlt::set_nonlinear_transform` with a LUT. Upstream's defaults for the last two:
+    /// `approx_encoding_nlt` false (the exact inverse of the decoder's table) and
+    /// `num_enc_points` 0 (worked out from the table).
     #[allow(clippy::too_many_arguments)]
     pub fn set_nonlinear_transform_lut(
         &mut self,
@@ -1099,6 +1118,8 @@ impl Codestream {
         num_points: u16,
         points: &[u32],
         nl_type: u8,
+        approx_encoding_nlt: bool,
+        num_enc_points: u32,
     ) -> OjphResult<()> {
         self.nlt.set_nonlinear_transform_lut(
             comp_num,
@@ -1110,6 +1131,8 @@ impl Codestream {
             num_points,
             points,
             nl_type,
+            approx_encoding_nlt,
+            num_enc_points,
         )
     }
 

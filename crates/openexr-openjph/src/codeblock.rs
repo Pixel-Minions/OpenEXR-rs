@@ -60,9 +60,8 @@ pub(crate) struct Codeblock {
 
 impl Codeblock {
     /// Port of `codeblock::finalize_alloc`
-    /// (external/OpenJPH/src/core/codestream/ojph_codeblock.cpp:72-112 @ OpenJPH 0.32.0). The
-    /// buffer has a row more than upstream's: the block decoders write the row after an odd
-    /// last row, which upstream leaves to the next allocation (docs/improvements.md, U-17).
+    /// (external/OpenJPH/src/core/codestream/ojph_codeblock.cpp:75-117 @ OpenJPH 0.33.0). The
+    /// buffer holds an even number of rows, as the cleanup pass writes two for each quad row.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn finalize_alloc(
         delta: f32,
@@ -78,12 +77,12 @@ impl Codeblock {
     ) -> Self {
         let f = 64 / 4 - 1;
         let stride = (nominal.w + f) & !f; // a multiple of 8
-        let buf_size = stride * nominal.h;
-        let spare = (buf_size + stride) as usize;
+        let buf_size = stride * ((nominal.h + 1) & !1);
+        let len = buf_size as usize;
         let (precision, buf32, buf64) = if precision <= 32 {
-            (BUF32, crate::mem::Pooled::zeroed(spare), Default::default())
+            (BUF32, crate::mem::Pooled::zeroed(len), Default::default())
         } else {
-            (BUF64, Default::default(), crate::mem::Pooled::zeroed(spare))
+            (BUF64, Default::default(), crate::mem::Pooled::zeroed(len))
         };
         Codeblock {
             precision,
@@ -363,13 +362,13 @@ impl Codeblock {
             };
             if !result {
                 if self.resilient {
-                    info(0x000300A1, FILE, 217, "Error decoding a codeblock.", &[]);
+                    info(0x000300A1, FILE, 222, "Error decoding a codeblock.", &[]);
                     self.zero_block = true;
                 } else {
                     return Err(error(
                         0x000300A1,
                         FILE,
-                        221,
+                        226,
                         "Error decoding a codeblock.",
                         &[],
                     ));

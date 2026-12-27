@@ -34,8 +34,8 @@ fn floor_u32(x: f32) -> u32 {
 /// The kernels `init_colour_transform_functions`
 /// (external/OpenJPH/src/core/transform/ojph_colour.cpp:132-254 @ OpenJPH 0.33.0) chooses for
 /// the conversions of floats to integers: the generic ones, SSE2's
-/// (external/OpenJPH/src/core/transform/ojph_colour_sse2.cpp:91-313 @ OpenJPH 0.32.0) or
-/// AVX2's (external/OpenJPH/src/core/transform/ojph_colour_avx2.cpp:245-452 @ OpenJPH 0.32.0).
+/// (external/OpenJPH/src/core/transform/ojph_colour_sse2.cpp:91-313 @ OpenJPH 0.33.0) or
+/// AVX2's (external/OpenJPH/src/core/transform/ojph_colour_avx2.cpp:245-452 @ OpenJPH 0.33.0).
 /// The SIMD ones round with `cvtps2dq` (to nearest even, `0x80000000` out of range) where the
 /// generic ones use `ojph_round`, and AVX2's clamps let a NaN through (unordered compares)
 /// where SSE2's and the generic ones clamp it to the upper limit. Each lane computes as the
@@ -91,7 +91,7 @@ impl ToIntKernel {
 }
 
 /// Port of `local_gen_irv_convert_to_integer_nlt2or4`
-/// (external/OpenJPH/src/core/transform/ojph_colour.cpp:272-332 @ OpenJPH 0.32.0): floats
+/// (external/OpenJPH/src/core/transform/ojph_colour.cpp:272-332 @ OpenJPH 0.33.0): floats
 /// through the decoding table of a LUT nonlinearity (type 2 or 4) to integers.
 fn irv_convert_to_integer_nlt2or4(
     nlt_type: u8,
@@ -175,39 +175,30 @@ pub(crate) fn irv_convert_to_integer_nlt(
 }
 
 /// Port of `local_gen_irv_convert_to_float_nlt2or4`
-/// (external/OpenJPH/src/core/transform/ojph_colour.cpp:358-413 @ OpenJPH 0.32.0): integers
-/// through the encoding table of a LUT nonlinearity to floats.
-#[allow(clippy::too_many_arguments)]
+/// (external/OpenJPH/src/core/transform/ojph_colour.cpp:358-418 @ OpenJPH 0.33.0): integers
+/// through the approximate encoding table of a LUT nonlinearity to floats.
 fn irv_convert_to_float_nlt2or4(
     nlt_type: u8,
     src_line: &LineBuf,
     src_line_offset: u32,
     dst_line: &mut LineBuf,
-    bit_depth: u32,
     width: u32,
     rec: &NltRec,
 ) {
-    let mul = (1.0 / (1u64 << bit_depth) as f64) as f32;
+    let mul = rec.multiplier;
     let d_min = rec.ft_min;
     let d_max = rec.ft_max;
     let delta = rec.delta;
     let inv_delta = rec.inv_delta;
-    // enc_points[k] is lut[k + 1]
-    let lut = &rec.enc;
+    // approx_enc_points[k] is lut[k + 2]
+    let lut = &rec.approx_enc;
     let sp = &src_line.i32()[src_line_offset as usize..];
     let dp = dst_line.f32_mut();
     // AVX2's kernel (colour_avx2.rs) does the samples of whole steps of 8, where upstream's
     // takes it (from X86_CPU_EXT_LEVEL_AVX2); the loops below do the rest
     #[cfg(target_arch = "x86_64")]
     let start = if to_int_kernel() == ToIntKernel::Avx2 {
-        crate::colour_avx2::irv_to_float_nlt2or4(
-            nlt_type == 4,
-            sp,
-            dp,
-            bit_depth,
-            width as usize,
-            rec,
-        )
+        crate::colour_avx2::irv_to_float_nlt2or4(nlt_type == 4, sp, dp, width as usize, rec)
     } else {
         0
     };
@@ -229,8 +220,8 @@ fn irv_convert_to_float_nlt2or4(
             t = fmin(t, d_max);
             let k = floor_u32((t - d_min) * inv_delta);
             let d_k = d_min + k as f32 * delta;
-            let t_k = lut[k as usize + 1];
-            let t_kp1 = lut[k as usize + 2];
+            let t_k = lut[k as usize + 2];
+            let t_kp1 = lut[k as usize + 3];
             let y = t_k + (t - d_k) * inv_delta * (t_kp1 - t_k);
             dp[i] = y - 0.5;
         }
@@ -242,45 +233,171 @@ fn irv_convert_to_float_nlt2or4(
             t = fmin(t, d_max);
             let k = floor_u32((t - d_min) * inv_delta);
             let d_k = d_min + k as f32 * delta;
-            let t_k = lut[k as usize + 1];
-            let t_kp1 = lut[k as usize + 2];
+            let t_k = lut[k as usize + 2];
+            let t_kp1 = lut[k as usize + 3];
             let y = t_k + (t - d_k) * inv_delta * (t_kp1 - t_k);
             dp[i] = y - 0.5;
         }
     }
 }
 
+/// The sample in the domain of the decoder's table: the loops' first lines, for a signed
+/// (with the binary complement for type 4) or an unsigned component.
+#[inline]
+fn sample_to_t(nlt_type: u8, v: i32, rec: &NltRec, bias: i32) -> f32 {
+    let mut t = if rec.is_signed() {
+        let v = if nlt_type == 4 && v < 0 {
+            v.wrapping_neg().wrapping_sub(bias)
+        } else {
+            v
+        };
+        v as f32 * rec.multiplier + 0.5 // convert to [0, 1]
+    } else {
+        v as f32 * rec.multiplier // it is in [0, 1]
+    };
+    t = fmax(t, rec.ft_min);
+    fmin(t, rec.ft_max)
+}
+
+/// Port of `local_gen_irv_convert_to_float_nlt2or4_precise_1step`
+/// (external/OpenJPH/src/core/transform/ojph_colour.cpp:428-498 @ OpenJPH 0.33.0): the
+/// precise inverse of a LUT nonlinearity, where a step of the index table crosses at most one
+/// entry of the decoder's. SSE2's and AVX2's kernels compute the same values.
+fn irv_convert_to_float_nlt2or4_precise_1step(
+    nlt_type: u8,
+    src_line: &LineBuf,
+    src_line_offset: u32,
+    dst_line: &mut LineBuf,
+    width: u32,
+    rec: &NltRec,
+) {
+    let delta = rec.delta;
+    let indices = &rec.precise_indices;
+    // precise_dec_lut[k] is lut[k + 2]
+    let lut = &rec.precise_dec;
+    let sp = &src_line.i32()[src_line_offset as usize..];
+    let dp = dst_line.f32_mut();
+    #[cfg(target_arch = "x86_64")]
+    let start = if to_int_kernel() == ToIntKernel::Avx2 {
+        crate::colour_avx2::irv_to_float_precise(nlt_type == 4, true, sp, dp, width as usize, rec)
+    } else {
+        0
+    };
+    #[cfg(not(target_arch = "x86_64"))]
+    let start = 0;
+    let bias = ((1u64 << (rec.get_bit_depth() - 1)) + 1) as i32;
+    for i in start..width as usize {
+        let t = sample_to_t(nlt_type, sp[i], rec, bias);
+        let k = floor_u32((t - rec.ft_min) * rec.inv_delta);
+        let mut k = usize::from(indices[k as usize]);
+        let mut y0 = lut[k + 2]; // lookup 0
+        let mut y1 = lut[k + 3]; // lookup 1
+        let y2 = lut[k + 4]; // lookup 2: one-step search
+        if t > y1 {
+            y0 = y1;
+            y1 = y2;
+            k += 1;
+        }
+        let y = rec.fd_min
+            + k as f32 * delta
+            + if y1 > y0 {
+                (t - y0) * delta / (y1 - y0)
+            } else {
+                0.0
+            };
+        dp[i] = y - 0.5;
+    }
+}
+
+/// Port of `local_gen_irv_convert_to_float_nlt2or4_precise_search`
+/// (external/OpenJPH/src/core/transform/ojph_colour.cpp:508-598 @ OpenJPH 0.33.0): the
+/// precise inverse of a LUT nonlinearity, where a step of the index table can cross several
+/// entries of the decoder's: the entry is searched for. SSE2's
+/// (external/OpenJPH/src/core/transform/ojph_colour_sse2.cpp:826-983 @ OpenJPH 0.33.0) and
+/// AVX2's (external/OpenJPH/src/core/transform/ojph_colour_avx2.cpp:745-881
+/// @ OpenJPH 0.33.0) take a fixed number of steps, the most a search needs, where the generic
+/// one stops when it has found the entry: a sample just below its first entry then ends on a
+/// segment without a width.
+fn irv_convert_to_float_nlt2or4_precise_search(
+    nlt_type: u8,
+    src_line: &LineBuf,
+    src_line_offset: u32,
+    dst_line: &mut LineBuf,
+    width: u32,
+    rec: &NltRec,
+) {
+    let delta = rec.delta;
+    let indices = &rec.precise_indices;
+    // precise_dec_lut[k] is lut[k + 2]
+    let lut = &rec.precise_dec;
+    let sp = &src_line.i32()[src_line_offset as usize..];
+    let dp = dst_line.f32_mut();
+    let kernel = to_int_kernel();
+    #[cfg(target_arch = "x86_64")]
+    let start = if kernel == ToIntKernel::Avx2 {
+        crate::colour_avx2::irv_to_float_precise(nlt_type == 4, false, sp, dp, width as usize, rec)
+    } else {
+        0
+    };
+    #[cfg(not(target_arch = "x86_64"))]
+    let start = 0;
+    let bias = ((1u64 << (rec.get_bit_depth() - 1)) + 1) as i32;
+    let steps = 32 - rec.precise_max_steps.leading_zeros();
+    for i in start..width as usize {
+        let t = sample_to_t(nlt_type, sp[i], rec, bias);
+        let k = floor_u32((t - rec.ft_min) * rec.inv_delta);
+        let k = u32::from(indices[k as usize]);
+        let mut lo = k;
+        let mut hi = (k + rec.precise_max_steps + 1).min(rec.num_points);
+        let mut step = 0;
+        while if kernel == ToIntKernel::Generic {
+            hi - lo > 1
+        } else {
+            step < steps
+        } {
+            let mid = (lo + hi) >> 1;
+            if t >= lut[mid as usize + 2] {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+            step += 1;
+        }
+        let y0 = lut[lo as usize + 2];
+        let y1 = lut[hi as usize + 2];
+        let y = rec.fd_min
+            + lo as f32 * delta
+            + if y1 > y0 {
+                (t - y0) * delta / (y1 - y0)
+            } else {
+                0.0
+            };
+        dp[i] = y - 0.5;
+    }
+}
+
 /// Port of `gen_irv_convert_to_float_nlt`
-/// (external/OpenJPH/src/core/transform/ojph_colour.cpp:416-436 @ OpenJPH 0.32.0).
+/// (external/OpenJPH/src/core/transform/ojph_colour.cpp:601-639 @ OpenJPH 0.33.0).
 pub(crate) fn irv_convert_to_float_nlt(
     src_line: &LineBuf,
     src_line_offset: u32,
     dst_line: &mut LineBuf,
-    bit_depth: u32,
     width: u32,
     rec: &NltRec,
 ) {
-    if rec.get_type() == OJPH_NLT_LUT_STYLE_NLT {
-        irv_convert_to_float_nlt2or4(
-            2,
-            src_line,
-            src_line_offset,
-            dst_line,
-            bit_depth,
-            width,
-            rec,
-        );
-    } else if rec.get_type() == OJPH_NLT_BINARY_COMPLEMENT_PLUS_LUT {
-        irv_convert_to_float_nlt2or4(
-            4,
-            src_line,
-            src_line_offset,
-            dst_line,
-            bit_depth,
-            width,
-            rec,
-        );
-    }
+    let nlt_type = match rec.get_type() {
+        OJPH_NLT_LUT_STYLE_NLT => 2,
+        OJPH_NLT_BINARY_COMPLEMENT_PLUS_LUT => 4,
+        _ => return,
+    };
+    let convert = if rec.approx_encoding_nlt {
+        irv_convert_to_float_nlt2or4
+    } else if rec.precise_max_steps == 1 {
+        irv_convert_to_float_nlt2or4_precise_1step
+    } else {
+        irv_convert_to_float_nlt2or4_precise_search
+    };
+    convert(nlt_type, src_line, src_line_offset, dst_line, width, rec);
 }
 
 /// Port of `gen_rev_convert` (external/OpenJPH/src/core/transform/ojph_colour.cpp:687-719
@@ -437,7 +554,7 @@ pub(crate) fn rev_convert_nlt_type3_gen(
 }
 
 /// Port of `local_gen_irv_convert_to_integer_nlt0or3`
-/// (external/OpenJPH/src/core/transform/ojph_colour.cpp:560-611 @ OpenJPH 0.32.0): floats to
+/// (external/OpenJPH/src/core/transform/ojph_colour.cpp:763-814 @ OpenJPH 0.33.0): floats to
 /// integers of `bit_depth` bits, clamped, with the binary complement for type 3.
 #[inline(always)]
 fn irv_convert_to_integer_nlt0or3(
@@ -488,7 +605,7 @@ fn irv_convert_to_integer_nlt0or3(
 }
 
 /// Port of `gen_irv_convert_to_integer`
-/// (external/OpenJPH/src/core/transform/ojph_colour.cpp:817-823 @ OpenJPH 0.33.0) and `gen_irv_convert_to_integer_nlt_type3` (lines 623-629).
+/// (external/OpenJPH/src/core/transform/ojph_colour.cpp:817-823 @ OpenJPH 0.33.0) and `gen_irv_convert_to_integer_nlt_type3` (lines 826-832).
 pub(crate) fn irv_convert_to_integer(
     nlt_type3: bool,
     src_line: &LineBuf,
@@ -547,8 +664,9 @@ pub(crate) fn irv_convert_to_integer_gen(
 }
 
 /// Port of `local_gen_irv_convert_to_float_nlt0or3`
-/// (external/OpenJPH/src/core/transform/ojph_colour.cpp:632-667 @ OpenJPH 0.32.0), with
-/// `gen_irv_convert_to_float` (lines 670-676) and `gen_irv_convert_to_float_nlt_type3` (lines 679-685): integers of `bit_depth` bits to floats.
+/// (external/OpenJPH/src/core/transform/ojph_colour.cpp:835-870 @ OpenJPH 0.33.0), with
+/// `gen_irv_convert_to_float` (lines 873-879) and
+/// `gen_irv_convert_to_float_nlt_type3` (lines 882-888): integers of `bit_depth` bits to floats.
 pub(crate) fn irv_convert_to_float(
     nlt_type3: bool,
     src_line: &LineBuf,
@@ -620,8 +738,8 @@ pub(crate) fn irv_convert_to_float_gen(
     }
 }
 
-/// Port of `gen_rct_forward` (external/OpenJPH/src/core/transform/ojph_colour.cpp:688-735
-/// @ OpenJPH 0.32.0): the reversible colour transform, into 32- or 64-bit lines.
+/// Port of `gen_rct_forward` (external/OpenJPH/src/core/transform/ojph_colour.cpp:891-938
+/// @ OpenJPH 0.33.0): the reversible colour transform, into 32- or 64-bit lines.
 pub(crate) fn rct_forward(
     r: &LineBuf,
     g: &LineBuf,
@@ -640,7 +758,7 @@ pub(crate) fn rct_forward(
     rct_forward_gen(r, g, b, y, cb, cr, repeat);
 }
 
-/// [`rct_forward`]'s generic kernel (the values of `avx2_rct_forward`, lines 620-707 of
+/// [`rct_forward`]'s generic kernel (the values of `avx2_rct_forward`, lines 919-1006 of
 /// ojph_colour_avx2.cpp, and of SSE2's), inlined into the AVX2 build too.
 #[inline(always)]
 pub(crate) fn rct_forward_gen(
@@ -658,7 +776,7 @@ pub(crate) fn rct_forward_gen(
         let (yp, cbp, crp) = (y.i32_mut(), cb.i32_mut(), cr.i32_mut());
         for i in 0..n {
             let (rr, gg, bb) = (rp[i], gp[i], bp[i]);
-            yp[i] = rr.wrapping_add(gg << 1).wrapping_add(bb) >> 2;
+            yp[i] = rr.wrapping_add(gg.wrapping_mul(2)).wrapping_add(bb) >> 2;
             cbp[i] = bb.wrapping_sub(gg);
             crp[i] = rr.wrapping_sub(gg);
         }
@@ -666,7 +784,7 @@ pub(crate) fn rct_forward_gen(
         let (yp, cbp, crp) = (y.i64_mut(), cb.i64_mut(), cr.i64_mut());
         for i in 0..n {
             let (rr, gg, bb) = (i64::from(rp[i]), i64::from(gp[i]), i64::from(bp[i]));
-            yp[i] = (rr + (gg << 1) + bb) >> 2;
+            yp[i] = (rr + 2 * gg + bb) >> 2;
             cbp[i] = bb - gg;
             crp[i] = rr - gg;
         }
@@ -693,7 +811,7 @@ pub(crate) fn rct_backward(
     rct_backward_gen(y, cb, cr, r, g, b, repeat);
 }
 
-/// [`rct_backward`]'s generic kernel (the values of `avx2_rct_backward`, lines 710-820 of
+/// [`rct_backward`]'s generic kernel (the values of `avx2_rct_backward`, lines 1009-1117 of
 /// ojph_colour_avx2.cpp, and of SSE2's), inlined into the AVX2 build too.
 #[inline(always)]
 pub(crate) fn rct_backward_gen(
@@ -886,5 +1004,64 @@ mod tests {
         let mut back = line32(&[0; 400]);
         rev_convert_nlt_type3(&mid, 0, &mut back, 0, shift, 400);
         assert_eq!(&back.i32()[..400], &v[..]);
+    }
+
+    /// A line through the precise tables gives each sample what it gives alone: the SIMD
+    /// kernel (whole steps of 8) and the per-sample loops (lines shorter than a step) agree,
+    /// on smooth, stepped and unordered tables, where one step of the index table crosses one
+    /// entry and where it crosses many.
+    #[test]
+    fn precise_nlt_kernels_agree() {
+        let n = 1000u32;
+        let tables: [Vec<u32>; 4] = [
+            (0..n).map(|i| i * 65).collect(),
+            (0..n).map(|i| (i * i / 16).min(65535)).collect(),
+            (0..n).map(|i| (i / 50) * 3200).collect(),
+            (0..n)
+                .map(|i| (i * 65).wrapping_add((i * 7919) % 900).min(65535))
+                .collect(),
+        ];
+        let mut samples: Vec<i32> = (-33000..33000).step_by(7).collect();
+        samples.extend([i32::MIN, i32::MAX, 0, -1, 65535, 65536]);
+        let src = line32(&samples);
+        let w = samples.len();
+        let (mut one_step, mut searched) = (0, 0);
+        for table in &tables {
+            for enc_points in [2, 5, 999, 1000, 5000, 65535] {
+                for (t_nlt, bd_nlt) in [(2u8, 15u8), (2, 0x8F), (4, 0x8F)] {
+                    let mut rec = NltRec {
+                        bd_nlt,
+                        t_nlt,
+                        d_min: 0,
+                        d_max: u32::MAX,
+                        pt_val: 16,
+                        num_points: n,
+                        bytes_per_point: 2,
+                        marker_points: table.clone(),
+                        enc_num_points: enc_points,
+                        ..Default::default()
+                    };
+                    rec.prepare_for_encoding();
+                    if rec.precise_max_steps == 1 {
+                        one_step += 1;
+                    } else {
+                        searched += 1;
+                    }
+                    let mut line = LineBuf::new_f32(w, 0);
+                    irv_convert_to_float_nlt(&src, 0, &mut line, w as u32, &rec);
+                    let mut alone = LineBuf::new_f32(w, 0);
+                    for i in 0..w {
+                        irv_convert_to_float_nlt(&src, i as u32, &mut alone, 1, &rec);
+                        assert_eq!(
+                            line.f32()[i].to_bits(),
+                            alone.f32()[0].to_bits(),
+                            "sample {} type {t_nlt} {enc_points} points",
+                            samples[i]
+                        );
+                    }
+                }
+            }
+        }
+        assert!(one_step > 0 && searched > 0, "{one_step} {searched}");
     }
 }

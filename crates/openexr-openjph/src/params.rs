@@ -320,17 +320,17 @@ impl ParamSiz {
     /// @ OpenJPH 0.33.0).
     pub(crate) fn read(&mut self, file: &mut dyn Infile) -> OjphResult<()> {
         self.lsiz =
-            read_be16(file).ok_or_else(|| err(0x00050041, 875, "error reading SIZ marker", &[]))?;
+            read_be16(file).ok_or_else(|| err(0x00050041, 892, "error reading SIZ marker", &[]))?;
         let num_comps = (i32::from(self.lsiz) - 38) / 3;
         if i32::from(self.lsiz) != 38 + 3 * num_comps {
-            return Err(err(0x00050042, 879, "error in SIZ marker length", &[]));
+            return Err(err(0x00050042, 896, "error in SIZ marker length", &[]));
         }
         self.rsiz =
-            read_be16(file).ok_or_else(|| err(0x00050043, 881, "error reading SIZ marker", &[]))?;
+            read_be16(file).ok_or_else(|| err(0x00050043, 898, "error reading SIZ marker", &[]))?;
         if (self.rsiz & 0x4000) == 0 {
             return Err(err(
                 0x00050044,
-                884,
+                901,
                 "Rsiz bit 14 is not set (this is not a JPH file)",
                 &[],
             ));
@@ -339,36 +339,36 @@ impl ParamSiz {
             warn(
                 0x00050001,
                 FILE,
-                887,
+                904,
                 "Rsiz in SIZ has unimplemented fields",
                 &[],
             );
         }
         self.xsiz =
-            read_be32(file).ok_or_else(|| err(0x00050045, 889, "error reading SIZ marker", &[]))?;
+            read_be32(file).ok_or_else(|| err(0x00050045, 906, "error reading SIZ marker", &[]))?;
         self.ysiz =
-            read_be32(file).ok_or_else(|| err(0x00050046, 892, "error reading SIZ marker", &[]))?;
+            read_be32(file).ok_or_else(|| err(0x00050046, 909, "error reading SIZ marker", &[]))?;
         let t_xosiz =
-            read_be32(file).ok_or_else(|| err(0x00050047, 896, "error reading SIZ marker", &[]))?;
+            read_be32(file).ok_or_else(|| err(0x00050047, 913, "error reading SIZ marker", &[]))?;
         let t_yosiz =
-            read_be32(file).ok_or_else(|| err(0x00050048, 898, "error reading SIZ marker", &[]))?;
+            read_be32(file).ok_or_else(|| err(0x00050048, 915, "error reading SIZ marker", &[]))?;
         self.set_image_offset(Point::new(t_xosiz, t_yosiz));
         let t_xtsiz =
-            read_be32(file).ok_or_else(|| err(0x00050049, 904, "error reading SIZ marker", &[]))?;
+            read_be32(file).ok_or_else(|| err(0x00050049, 921, "error reading SIZ marker", &[]))?;
         let t_ytsiz =
-            read_be32(file).ok_or_else(|| err(0x0005004A, 906, "error reading SIZ marker", &[]))?;
+            read_be32(file).ok_or_else(|| err(0x0005004A, 923, "error reading SIZ marker", &[]))?;
         self.set_tile_size(Size::new(t_xtsiz, t_ytsiz));
         let t_xtosiz =
-            read_be32(file).ok_or_else(|| err(0x0005004B, 912, "error reading SIZ marker", &[]))?;
+            read_be32(file).ok_or_else(|| err(0x0005004B, 929, "error reading SIZ marker", &[]))?;
         let t_ytosiz =
-            read_be32(file).ok_or_else(|| err(0x0005004C, 914, "error reading SIZ marker", &[]))?;
+            read_be32(file).ok_or_else(|| err(0x0005004C, 931, "error reading SIZ marker", &[]))?;
         self.set_tile_offset(Point::new(t_xtosiz, t_ytosiz));
         self.csiz =
-            read_be16(file).ok_or_else(|| err(0x0005004D, 919, "error reading SIZ marker", &[]))?;
+            read_be16(file).ok_or_else(|| err(0x0005004D, 936, "error reading SIZ marker", &[]))?;
         if i32::from(self.csiz) != num_comps {
             return Err(err(
                 0x0005004E,
-                922,
+                939,
                 "Csiz does not match the SIZ marker size",
                 &[],
             ));
@@ -376,7 +376,7 @@ impl ParamSiz {
         if self.csiz == 0 {
             return Err(err(
                 0x0005004F,
-                924,
+                941,
                 "Wrong Csiz value of 0 in SIZ marker segment",
                 &[],
             ));
@@ -384,16 +384,16 @@ impl ParamSiz {
         self.set_num_components(u32::from(self.csiz));
         for c in 0..usize::from(self.csiz) {
             self.comps[c].ssiz = read_u8(file)
-                .ok_or_else(|| err(0x00050051, 929, "error reading SIZ marker", &[]))?;
+                .ok_or_else(|| err(0x00050051, 946, "error reading SIZ marker", &[]))?;
             self.comps[c].xrsiz = read_u8(file)
-                .ok_or_else(|| err(0x00050052, 931, "error reading SIZ marker", &[]))?;
+                .ok_or_else(|| err(0x00050052, 948, "error reading SIZ marker", &[]))?;
             self.comps[c].yrsiz = read_u8(file)
-                .ok_or_else(|| err(0x00050053, 933, "error reading SIZ marker", &[]))?;
+                .ok_or_else(|| err(0x00050053, 950, "error reading SIZ marker", &[]))?;
             let ci = self.comps[c];
             if (ci.ssiz & 0x7F) > 37 {
                 return Err(err(
                     0x00050054,
-                    935,
+                    952,
                     "Wrong SIZ-SSiz value of %d",
                     &[Arg::Int(ci.ssiz.into())],
                 ));
@@ -401,7 +401,7 @@ impl ParamSiz {
             if ci.xrsiz == 0 {
                 return Err(err(
                     0x00050055,
-                    937,
+                    954,
                     "Wrong SIZ-XRsiz value of %d",
                     &[Arg::Int(ci.xrsiz.into())],
                 ));
@@ -409,7 +409,7 @@ impl ParamSiz {
             if ci.yrsiz == 0 {
                 return Err(err(
                     0x00050056,
-                    939,
+                    956,
                     "Wrong SIZ-YRsiz value of %d",
                     &[Arg::Int(ci.yrsiz.into())],
                 ));
@@ -421,32 +421,27 @@ impl ParamSiz {
     }
 
     /// Port of `param_siz::get_recon_downsampling`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:949-962 @ OpenJPH 0.32.0). The
-    /// segments upstream links to the SIZ are passed: `cods`, and `dfs` once linked. Where the
-    /// COD names a DFS segment that is missing, upstream dereferences NULL; the port refuses it
-    /// (docs/improvements.md, U-16).
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:966-981 @ OpenJPH 0.33.0). The
+    /// segments upstream links to the SIZ are passed: `cods`, and `dfs` once linked. A COD that
+    /// names a DFS segment that is missing keeps the plain factor.
     pub(crate) fn get_recon_downsampling(
         &self,
         comp_num: u32,
         cods: &CodSet,
         dfs: Option<&DfsSet>,
-    ) -> OjphResult<Point> {
+    ) -> Point {
         let mut factor = Point::new(1 << self.skipped_resolutions, 1 << self.skipped_resolutions);
         let cdp = cods.get_coc(comp_num);
         if let Some(dfs) = dfs
             && cdp.is_dfs_defined()
+            && let Some(d) = dfs.get_dfs(i32::from(cdp.get_dfs_index()))
         {
-            let d = dfs.get_dfs(i32::from(cdp.get_dfs_index())).ok_or(
-                crate::message::OjphError::thrown(
-                    "a COD/COC segment names a DFS segment that is missing",
-                ),
-            )?;
             factor = d.get_res_downsamp(self.skipped_resolutions);
         }
         let c = &self.comps[comp_num as usize];
         factor.x = factor.x.wrapping_mul(u32::from(c.xrsiz));
         factor.y = factor.y.wrapping_mul(u32::from(c.yrsiz));
-        Ok(factor)
+        factor
     }
 
     /// Port of `param_siz::get_recon_size`
@@ -456,12 +451,12 @@ impl ParamSiz {
         comp_num: u32,
         cods: &CodSet,
         dfs: Option<&DfsSet>,
-    ) -> OjphResult<Point> {
-        let factor = self.get_recon_downsampling(comp_num, cods, dfs)?;
-        Ok(Point::new(
+    ) -> Point {
+        let factor = self.get_recon_downsampling(comp_num, cods, dfs);
+        Point::new(
             div_ceil(self.xsiz, factor.x).wrapping_sub(div_ceil(self.xosiz, factor.x)),
             div_ceil(self.ysiz, factor.y).wrapping_sub(div_ceil(self.yosiz, factor.y)),
-        ))
+        )
     }
 }
 
@@ -518,14 +513,14 @@ impl ParamCap {
     /// @ OpenJPH 0.33.0); `Ccap` is kept as read, unswapped, as upstream keeps it.
     pub(crate) fn read(&mut self, file: &mut dyn Infile) -> OjphResult<()> {
         self.lcap = read_be16(file)
-            .ok_or_else(|| err(0x00050061, 1013, "error reading CAP marker", &[]))?;
+            .ok_or_else(|| err(0x00050061, 1032, "error reading CAP marker", &[]))?;
         self.pcap = read_be32(file)
-            .ok_or_else(|| err(0x00050062, 1016, "error reading CAP marker", &[]))?;
+            .ok_or_else(|| err(0x00050062, 1035, "error reading CAP marker", &[]))?;
         let count = population_count(self.pcap);
         if self.pcap & 0xFFFDFFFF != 0 {
             return Err(err(
                 0x00050063,
-                1020,
+                1039,
                 "error Pcap in CAP has options that are not supported",
                 &[],
             ));
@@ -533,18 +528,18 @@ impl ParamCap {
         if (self.pcap & 0x00020000) == 0 {
             return Err(err(
                 0x00050064,
-                1023,
+                1042,
                 "error Pcap should have its 15th MSB set, Pcap^15.  This is not a JPH file",
                 &[],
             ));
         }
         for i in 0..count as usize {
             let b = read_n::<2>(file)
-                .ok_or_else(|| err(0x00050065, 1028, "error reading CAP marker", &[]))?;
+                .ok_or_else(|| err(0x00050065, 1047, "error reading CAP marker", &[]))?;
             self.ccap[i] = u16::from_ne_bytes(b);
         }
         if u32::from(self.lcap) != 6 + 2 * count {
-            return Err(err(0x00050066, 1030, "error in CAP marker length", &[]));
+            return Err(err(0x00050066, 1049, "error in CAP marker length", &[]));
         }
         Ok(())
     }
@@ -877,7 +872,7 @@ impl CodSet {
         if self.cod.atk.is_none() {
             return Err(err(
                 0x00050131,
-                1302,
+                1321,
                 "A COD segment employs the DWT kernel atk = %d, but a corresponding ATK segment cannot be found.",
                 &[Arg::Int(k.into())],
             ));
@@ -887,7 +882,7 @@ impl CodSet {
             if p.atk.is_none() {
                 return Err(err(
                     0x00050132,
-                    1310,
+                    1329,
                     "A COC segment employs the DWT kernel atk = %d, but a corresponding ATK segment cannot be found",
                     &[Arg::Int(k.into())],
                 ));
@@ -1081,19 +1076,19 @@ impl CodSet {
     pub(crate) fn read(&mut self, file: &mut dyn Infile) -> OjphResult<()> {
         const MSG: &str = "error reading COD segment";
         let c = &mut self.cod;
-        c.lcod = read_be16(file).ok_or_else(|| err(0x00050071, 1169, MSG, &[]))?;
-        c.scod = read_u8(file).ok_or_else(|| err(0x00050072, 1172, MSG, &[]))?;
-        c.sg_cod.prog_order = read_u8(file).ok_or_else(|| err(0x00050073, 1174, MSG, &[]))?;
-        c.sg_cod.num_layers = read_be16(file).ok_or_else(|| err(0x00050074, 1176, MSG, &[]))?;
-        c.sg_cod.mc_trans = read_u8(file).ok_or_else(|| err(0x00050075, 1180, MSG, &[]))?;
-        c.sp_cod.num_decomp = read_u8(file).ok_or_else(|| err(0x00050076, 1182, MSG, &[]))?;
+        c.lcod = read_be16(file).ok_or_else(|| err(0x00050071, 1188, MSG, &[]))?;
+        c.scod = read_u8(file).ok_or_else(|| err(0x00050072, 1191, MSG, &[]))?;
+        c.sg_cod.prog_order = read_u8(file).ok_or_else(|| err(0x00050073, 1193, MSG, &[]))?;
+        c.sg_cod.num_layers = read_be16(file).ok_or_else(|| err(0x00050074, 1195, MSG, &[]))?;
+        c.sg_cod.mc_trans = read_u8(file).ok_or_else(|| err(0x00050075, 1199, MSG, &[]))?;
+        c.sp_cod.num_decomp = read_u8(file).ok_or_else(|| err(0x00050076, 1201, MSG, &[]))?;
         c.read_sp_rest(
             file,
             [
-                (0x00050077, 1184),
-                (0x00050078, 1186),
-                (0x00050079, 1188),
-                (0x0005007A, 1190),
+                (0x00050077, 1203),
+                (0x00050078, 1205),
+                (0x00050079, 1207),
+                (0x0005007A, 1209),
             ],
             MSG,
         )?;
@@ -1101,7 +1096,7 @@ impl CodSet {
         if c.sp_settings_wrong(num_decompositions) {
             return Err(err(
                 0x0005007D,
-                1198,
+                1217,
                 "wrong settings in a COD-SPcod parameter",
                 &[],
             ));
@@ -1109,7 +1104,7 @@ impl CodSet {
         if c.sp_settings_unsupported() {
             return Err(err(
                 0x0005007E,
-                1201,
+                1220,
                 "unsupported settings in a COD-SPcod parameter",
                 &[],
             ));
@@ -1118,10 +1113,10 @@ impl CodSet {
             file,
             num_decompositions,
             0x0005007B,
-            1207,
+            1226,
             MSG,
             0x0005007F,
-            1211,
+            1230,
         )?;
         let want = 12
             + if c.scod & 1 != 0 {
@@ -1130,7 +1125,7 @@ impl CodSet {
                 0
             };
         if u32::from(c.lcod) != want {
-            return Err(err(0x0005007C, 1220, "error in COD segment length", &[]));
+            return Err(err(0x0005007C, 1239, "error in COD segment length", &[]));
         }
         Ok(())
     }
@@ -1144,31 +1139,31 @@ impl CodSet {
         let mut c = ParamCod::new(CodType::CocMain, OJPH_COD_UNKNOWN);
         c.sg_cod = self.cod.sg_cod;
         let result = (|| -> OjphResult<()> {
-            c.lcod = read_be16(file).ok_or_else(|| err(0x00050121, 1233, MSG, &[]))?;
+            c.lcod = read_be16(file).ok_or_else(|| err(0x00050121, 1252, MSG, &[]))?;
             if num_comps < 257 {
                 c.comp_idx =
-                    u16::from(read_u8(file).ok_or_else(|| err(0x00050122, 1238, MSG, &[]))?);
+                    u16::from(read_u8(file).ok_or_else(|| err(0x00050122, 1257, MSG, &[]))?);
             } else {
-                c.comp_idx = read_be16(file).ok_or_else(|| err(0x00050123, 1243, MSG, &[]))?;
+                c.comp_idx = read_be16(file).ok_or_else(|| err(0x00050123, 1262, MSG, &[]))?;
             }
-            c.scod = read_u8(file).ok_or_else(|| err(0x00050124, 1247, MSG, &[]))?;
+            c.scod = read_u8(file).ok_or_else(|| err(0x00050124, 1266, MSG, &[]))?;
             if c.scod & 0xF8 != 0 {
                 warn(
                     0x00050011,
                     FILE,
-                    1249,
+                    1268,
                     "Unsupported options in Scoc field of the COC segment",
                     &[],
                 );
             }
-            c.sp_cod.num_decomp = read_u8(file).ok_or_else(|| err(0x00050125, 1252, MSG, &[]))?;
+            c.sp_cod.num_decomp = read_u8(file).ok_or_else(|| err(0x00050125, 1271, MSG, &[]))?;
             c.read_sp_rest(
                 file,
                 [
-                    (0x00050126, 1254),
-                    (0x00050127, 1256),
-                    (0x00050128, 1258),
-                    (0x00050129, 1260),
+                    (0x00050126, 1273),
+                    (0x00050127, 1275),
+                    (0x00050128, 1277),
+                    (0x00050129, 1279),
                 ],
                 MSG,
             )?;
@@ -1180,7 +1175,7 @@ impl CodSet {
             if c.sp_settings_wrong(num_decompositions) {
                 return Err(err(
                     0x0005012C,
-                    1268,
+                    1287,
                     "wrong settings in a COC-SPcoc parameter",
                     &[],
                 ));
@@ -1188,7 +1183,7 @@ impl CodSet {
             if c.sp_settings_unsupported() {
                 return Err(err(
                     0x0005012D,
-                    1271,
+                    1290,
                     "unsupported settings in a COC-SPcoc parameter",
                     &[],
                 ));
@@ -1197,10 +1192,10 @@ impl CodSet {
                 file,
                 num_decompositions,
                 0x0005012A,
-                1277,
+                1296,
                 MSG,
                 0x0005012E,
-                1281,
+                1300,
             )?;
             let mut t = 9u32;
             t += if num_comps < 257 { 0 } else { 1 };
@@ -1210,7 +1205,7 @@ impl CodSet {
                 0
             };
             if u32::from(c.lcod) != t {
-                return Err(err(0x0005012B, 1293, "error in COC segment length", &[]));
+                return Err(err(0x0005012B, 1312, "error in COC segment length", &[]));
             }
             Ok(())
         })();
@@ -1526,8 +1521,13 @@ pub(crate) const OJPH_QCD_UNKNOWN: u16 = 65534;
 /// `param_qcd::QFACTOR_UNSET`.
 const QFACTOR_UNSET: f32 = 0.0;
 
-/// Port of `param_qcd` (external/OpenJPH/src/core/codestream/ojph_params_local.h:686-835
-/// @ OpenJPH 0.32.0): a QCD or QCC segment, the quantization of one component's subbands.
+/// `param_qcd::MAX_SUBBAND_COUNT`
+/// (external/OpenJPH/src/core/codestream/ojph_params_local.h:707 @ OpenJPH 0.33.0): 1 LL subband
+/// and 3 subbands for each of at most 32 decomposition levels.
+const MAX_SUBBAND_COUNT: usize = 97;
+
+/// Port of `param_qcd` (external/OpenJPH/src/core/codestream/ojph_params_local.h:686-841
+/// @ OpenJPH 0.33.0): a QCD or QCC segment, the quantization of one component's subbands.
 /// `SPqcd` is upstream's union of 97 bytes and 97 `ui16`s, as its 194 bytes.
 #[derive(Debug, Clone)]
 pub(crate) struct ParamQcd {
@@ -1540,6 +1540,8 @@ pub(crate) struct ParamQcd {
     pub(crate) enabled: bool,
     pub(crate) base_delta: f32,
     pub(crate) qfactor: f32,
+    /// The weight coefficients in subband order, `{LH1, HL1, HH1, ..., LLN}`; empty if none.
+    pub(crate) weights: Vec<f32>,
     pub(crate) ctype: u8,
     pub(crate) is_color_trans: bool,
     pub(crate) num_decomps: u32,
@@ -1563,6 +1565,7 @@ impl ParamQcd {
             enabled: true,
             base_delta: -1.0,
             qfactor: QFACTOR_UNSET,
+            weights: Vec::new(),
             ctype: OJPH_COMP_Y,
             is_color_trans: false,
             num_decomps: 0,
@@ -1607,6 +1610,33 @@ impl ParamQcd {
         self.base_delta = delta;
     }
 
+    /// Port of `param_qcd::set_weights`
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2085-2096 @ OpenJPH 0.33.0).
+    pub(crate) fn set_weights(&mut self, weights: &[f32]) -> OjphResult<()> {
+        if weights.is_empty() || weights.len() > MAX_SUBBAND_COUNT {
+            return Err(err(
+                0x000501A1,
+                2088,
+                "The number of quantization weights must be between 1 and %d, but %zu were provided.",
+                &[
+                    Arg::Int(MAX_SUBBAND_COUNT as i64),
+                    Arg::UInt(weights.len() as u64),
+                ],
+            ));
+        }
+        // (`!(w > 0.0f)`: a NaN is refused too)
+        if weights.iter().any(|&w| w.is_nan() || w <= 0.0) {
+            return Err(err(
+                0x000501A2,
+                2093,
+                "Quantization weights must be positive.",
+                &[],
+            ));
+        }
+        self.weights = weights.to_vec();
+        Ok(())
+    }
+
     /// Port of `param_qcd::get_num_guard_bits`
     /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1773-1776 @ OpenJPH 0.33.0).
     pub(crate) fn get_num_guard_bits(&self) -> u32 {
@@ -1614,7 +1644,7 @@ impl ParamQcd {
     }
 
     /// Port of `param_qcd::make_quant_steps`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1453-1485 @ OpenJPH 0.32.0): the step sizes of `comp_num`, with segment `cod` of `cods`.
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1472-1518 @ OpenJPH 0.33.0): the step sizes of `comp_num`, with segment `cod` of `cods`.
     fn make_quant_steps(
         &mut self,
         comp_num: u32,
@@ -1624,8 +1654,8 @@ impl ParamQcd {
     ) -> OjphResult<()> {
         if self.is_init {
             return Err(err(
-                0x00040001,
-                1457,
+                0x000501C1,
+                1476,
                 "Quantization step sizes already initialized.",
                 &[],
             ));
@@ -1638,6 +1668,37 @@ impl ParamQcd {
         self.wavelet_kern = u32::from(cod.get_wavelet_kern());
         self.sampling = siz.get_downsampling(comp_num);
         self.num_subbands = 1 + 3 * self.num_decomps;
+        if !self.weights.is_empty() {
+            if self.wavelet_kern != u32::from(DWT_IRV97) {
+                return Err(err(
+                    0x000501C2,
+                    1491,
+                    "Quantization weights for component %d can only be used with the irreversible transform.",
+                    &[Arg::Int(comp_num.into())],
+                ));
+            }
+            if self.qfactor != QFACTOR_UNSET {
+                return Err(err(
+                    0x000501C3,
+                    1494,
+                    "Quantization weights for component %d cannot be used together with qfactor.",
+                    &[Arg::Int(comp_num.into())],
+                ));
+            }
+            if self.weights.len() != self.num_subbands as usize {
+                return Err(err(
+                    0x000501C4,
+                    1497,
+                    "Component %d has %d quantization weights, but %d are needed for %d decomposition levels.",
+                    &[
+                        Arg::Int(comp_num.into()),
+                        Arg::Int(self.weights.len() as i64),
+                        Arg::Int(self.num_subbands.into()),
+                        Arg::Int(self.num_decomps.into()),
+                    ],
+                ));
+            }
+        }
         if self.wavelet_kern == u32::from(DWT_REV53) {
             self.set_rev_quant(
                 self.num_decomps,
@@ -1658,9 +1719,9 @@ impl ParamQcd {
                 self.base_delta = 1.0 / (1u32 << t) as f32;
             } else if self.qfactor != QFACTOR_UNSET {
                 warn(
-                    0x00040002,
+                    0x000501C5,
                     FILE,
-                    1480,
+                    1513,
                     "qstep for component %d is ignored, because qfactor is set.",
                     &[Arg::Int(comp_num.into())],
                 );
@@ -1671,7 +1732,7 @@ impl ParamQcd {
     }
 
     /// Port of `param_qcd::is_qcc_needed`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1488-1499 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1521-1532 @ OpenJPH 0.33.0).
     fn is_qcc_needed(
         &self,
         comp_num: u32,
@@ -1681,8 +1742,8 @@ impl ParamQcd {
     ) -> OjphResult<bool> {
         if !self.is_init {
             return Err(err(
-                0x00040001,
-                1492,
+                0x000501D1,
+                1525,
                 "Quantization step sizes not initialized.",
                 &[],
             ));
@@ -1730,7 +1791,7 @@ impl ParamQcd {
         if max_b_plus_x > 38 {
             return Err(err(
                 0x00050151,
-                1538,
+                1571,
                 "The specified combination of bit_depth, colour transform, and type of wavelet transform requires more than 38 bits; it requires %d bits. This is beyond what is allowed in the JPEG2000 image coding format.",
                 &[Arg::Int(max_b_plus_x.into())],
             ));
@@ -1744,8 +1805,8 @@ impl ParamQcd {
     }
 
     /// Port of `param_qcd::set_irrev_quant`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1560-1617 @ OpenJPH 0.32.0): the irreversible step sizes, from the base step or the
-    /// Qfactor and the 9/7 kernel's energy gains.
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1593-1663 @ OpenJPH 0.33.0): the irreversible step sizes, from the base step or the
+    /// Qfactor, the 9/7 kernel's energy gains, and the weights if any.
     fn set_irrev_quant(&mut self, num_decomps: u32) -> OjphResult<()> {
         let guard_bits = 1;
         self.sqcd = ((guard_bits << 5) | 0x2) as u8; // one guard bit, scalar quantization
@@ -1758,7 +1819,7 @@ impl ParamQcd {
             if format == VW_COLOUR_FORMAT_ERROR {
                 return Err(err(
                     0x00050161,
-                    1575,
+                    1608,
                     "Qfactor can only be used on components with 4:4:4, 4:2:2 or 4:2:0 sampling",
                     &[],
                 ));
@@ -1766,7 +1827,7 @@ impl ParamQcd {
             if self.ctype == OJPH_COMP_Y && self.sampling.x != 1 && self.sampling.y != 1 {
                 return Err(err(
                     0x00050162,
-                    1579,
+                    1612,
                     "Qfactor can only be used for a Y or luminance component when it is not downsampled.",
                     &[],
                 ));
@@ -1776,25 +1837,40 @@ impl ParamQcd {
             weights = vw_get_weights(format, self.ctype);
         }
 
+        // sqrt (w_b), the square root of the weight, for a decomposition level and subband
+        // (0: LL, 1: HL, 2: LH, 3: HH)
+        let own = std::mem::take(&mut self.weights);
+        let get_sqrt_weight = |d: u32, sb: usize| -> f32 {
+            if own.is_empty() {
+                return vw_get_weight(weights, d, sb as u32);
+            }
+            if sb == 0 {
+                return own[own.len() - 1];
+            }
+            const POS: [usize; 4] = [0, 1, 0, 2];
+            own[(d as usize - 1) * 3 + POS[sb]]
+        };
+
         let mut b = 0usize;
         let gain_l = sqrt_energy_gain_l(num_decomps, false);
-        let mut w_b = vw_get_weight(weights, num_decomps, 0);
+        let mut w_b = get_sqrt_weight(num_decomps, 0);
         w_b = w_b.powf(power);
         self.encode_spqcd(b, delta_ref / (gain_l * gain_l * g_c * w_b));
         b += 1;
         for d in (1..=num_decomps).rev() {
             let gain_l = sqrt_energy_gain_l(d, false);
             let gain_h = sqrt_energy_gain_h(d - 1, false);
-            w_b = vw_get_weight(weights, d, 1).powf(power);
+            w_b = get_sqrt_weight(d, 1).powf(power);
             self.encode_spqcd(b, delta_ref / (gain_h * gain_l * g_c * w_b));
             b += 1;
-            w_b = vw_get_weight(weights, d, 2).powf(power);
+            w_b = get_sqrt_weight(d, 2).powf(power);
             self.encode_spqcd(b, delta_ref / (gain_l * gain_h * g_c * w_b));
             b += 1;
-            w_b = vw_get_weight(weights, d, 3).powf(power);
+            w_b = get_sqrt_weight(d, 3).powf(power);
             self.encode_spqcd(b, delta_ref / (gain_h * gain_h * g_c * w_b));
             b += 1;
         }
+        self.weights = own;
         Ok(())
     }
 
@@ -1830,7 +1906,7 @@ impl ParamQcd {
         if (self.sqcd & 0x1F) != 2 {
             return Err(err(
                 0x00050101,
-                1674,
+                1720,
                 "There is something wrong in the configuration of the codestream; for component %d, the codestream defines an irreversible transform, for which the codestream provides a reversible (no quantization) step sizes in Sqcd/Sqcc.",
                 &[Arg::Int(comp_num.into())],
             ));
@@ -1840,7 +1916,7 @@ impl ParamQcd {
             crate::message::info(
                 0x00050102,
                 FILE,
-                1685,
+                1731,
                 "Trying to access quantization step size for subband %d when the QCD/QCC marker segment specifies quantization step sizes for %d subbands only.  To continue decoding, we are using the step size for subband %d, which can produce incorrect results",
                 &[
                     Arg::Int(i64::from(idx) + 1),
@@ -1892,7 +1968,7 @@ impl ParamQcd {
             crate::message::info(
                 0x00050111,
                 FILE,
-                1742,
+                1788,
                 "Trying to access quantization step size for subband %d when the QCD/QCC marker segment specifies quantization step sizes for %d subbands only.  To continue decoding, we are using the step size for subband %d, which can produce incorrect results",
                 &[
                     Arg::Int(i64::from(idx) + 1),
@@ -1988,7 +2064,9 @@ impl ParamQcd {
                         &[],
                     ));
                 }
-                if self.num_subbands > 97 || lqcd != offset + self.num_subbands {
+                if self.num_subbands > MAX_SUBBAND_COUNT as u32
+                    || lqcd != offset + self.num_subbands
+                {
                     // (upstream names it Lqcd for both segments here)
                     let l = "Lqcd";
                     return Err(err(
@@ -2022,7 +2100,9 @@ impl ParamQcd {
                         &[],
                     ));
                 }
-                if self.num_subbands > 97 || lqcd != offset + 2 * self.num_subbands {
+                if self.num_subbands > MAX_SUBBAND_COUNT as u32
+                    || lqcd != offset + 2 * self.num_subbands
+                {
                     let l = if seg == "QCD" { "Lqcd" } else { "Lqcc" };
                     return Err(err(
                         e_len_irrev.0,
@@ -2101,7 +2181,7 @@ impl QcdSet {
         if !(1.0..=100.0).contains(&qfactor) {
             return Err(err(
                 0x00050181,
-                1506,
+                1539,
                 "Qfactor must be between 1 and 100, but was set to %i.",
                 &[Arg::Int(qfactor as i64)],
             ));
@@ -2111,13 +2191,29 @@ impl QcdSet {
     }
 
     /// Port of `param_qcd::set_delta (ui32, float)`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2029-2036 @ OpenJPH 0.32.0). `get_qcc` never answers NULL, so upstream sets the QCD's
-    /// step for a component without a QCC; so does the port.
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2075-2082 @ OpenJPH 0.33.0): a component without a QCC gets one.
     pub(crate) fn set_delta_comp(&mut self, comp_idx: u32, delta: f32) {
-        match self.qcc_index(comp_idx) {
-            Some(i) => self.qccs[i].set_delta(delta),
-            None => self.qcd.set_delta(delta),
-        }
+        let i = match self.qcc_index(comp_idx) {
+            Some(i) => i,
+            None => self.add_qcc_object(comp_idx),
+        };
+        self.qccs[i].set_delta(delta);
+    }
+
+    /// Port of `param_qcd::set_delta (ui32, float, size_t, const float*)`
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2099-2108 @ OpenJPH 0.33.0).
+    pub(crate) fn set_delta_comp_weights(
+        &mut self,
+        comp_idx: u32,
+        delta: f32,
+        weights: &[f32],
+    ) -> OjphResult<()> {
+        let i = match self.qcc_index(comp_idx) {
+            Some(i) => i,
+            None => self.add_qcc_object(comp_idx),
+        };
+        self.qccs[i].set_delta(delta);
+        self.qccs[i].set_weights(weights)
     }
 
     /// Port of `param_qcd::set_qfactor (ui32, comp_type, float)`
@@ -2131,7 +2227,7 @@ impl QcdSet {
         if !(1.0..=100.0).contains(&qfactor) {
             return Err(err(
                 0x00050191,
-                2044,
+                2116,
                 "Qfactor must be between 1 and 100, but was set to %i.",
                 &[Arg::Int(qfactor as i64)],
             ));
@@ -2275,59 +2371,60 @@ impl QcdSet {
         result
     }
 
-    /// Port of `param_qcd::read` (external/OpenJPH/src/core/codestream/ojph_params.cpp:1921-1965
-    /// @ OpenJPH 0.32.0): the QCD segment.
+    /// Port of `param_qcd::read` (external/OpenJPH/src/core/codestream/ojph_params.cpp:1967-2011
+    /// @ OpenJPH 0.33.0): the QCD segment.
     pub(crate) fn read(&mut self, file: &mut dyn Infile) -> OjphResult<()> {
         let q = &mut self.qcd;
         q.lqcd = read_be16(file)
-            .ok_or_else(|| err(0x00050081, 1924, "error reading QCD marker", &[]))?;
+            .ok_or_else(|| err(0x00050081, 1970, "error reading QCD marker", &[]))?;
         q.sqcd =
-            read_u8(file).ok_or_else(|| err(0x00050082, 1927, "error reading QCD marker", &[]))?;
+            read_u8(file).ok_or_else(|| err(0x00050082, 1973, "error reading QCD marker", &[]))?;
         q.read_sp(
             file,
             3,
-            (0x0005008A, 1932),
-            (0x00050083, 1935),
-            (0x00050084, 1938),
-            (0x00050089, 1943),
-            (0x00050086, 1955),
-            (0x00050087, 1959),
-            (0x00050088, 1964),
-            (0x0005008B, 1952),
+            (0x0005008A, 1978),
+            (0x00050083, 1981),
+            (0x00050084, 1984),
+            (0x00050089, 1989),
+            (0x00050086, 2001),
+            (0x00050087, 2005),
+            (0x00050088, 2010),
+            (0x0005008B, 1998),
             "QCD",
         )
     }
 
     /// Port of `param_qcd::read_qcc`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1968-2026 @ OpenJPH 0.32.0), with `add_qcc_object`: a QCC segment, added to the set.
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2014-2072 @ OpenJPH 0.33.0),
+    /// with `add_qcc_object`: a QCC segment, added to the set.
     pub(crate) fn read_qcc(&mut self, file: &mut dyn Infile, num_comps: u32) -> OjphResult<()> {
         let i = self.add_qcc_object(u32::from(OJPH_QCD_UNKNOWN));
         let q = &mut self.qccs[i];
         q.lqcd = read_be16(file)
-            .ok_or_else(|| err(0x000500A1, 1971, "error reading QCC marker", &[]))?;
+            .ok_or_else(|| err(0x000500A1, 2017, "error reading QCC marker", &[]))?;
         if num_comps < 257 {
             q.comp_idx = u16::from(
                 read_u8(file)
-                    .ok_or_else(|| err(0x000500A2, 1977, "error reading QCC marker", &[]))?,
+                    .ok_or_else(|| err(0x000500A2, 2023, "error reading QCC marker", &[]))?,
             );
         } else {
             q.comp_idx = read_be16(file)
-                .ok_or_else(|| err(0x000500A3, 1983, "error reading QCC marker", &[]))?;
+                .ok_or_else(|| err(0x000500A3, 2029, "error reading QCC marker", &[]))?;
         }
         q.sqcd =
-            read_u8(file).ok_or_else(|| err(0x000500A4, 1987, "error reading QCC marker", &[]))?;
+            read_u8(file).ok_or_else(|| err(0x000500A4, 2033, "error reading QCC marker", &[]))?;
         let offset = if num_comps < 257 { 4 } else { 5 };
         q.read_sp(
             file,
             offset,
-            (0x000500AC, 1993),
-            (0x000500A5, 1996),
-            (0x000500A6, 1999),
-            (0x000500AB, 2004),
-            (0x000500A8, 2016),
-            (0x000500A9, 2020),
-            (0x000500AA, 2025),
-            (0x000500AD, 2013),
+            (0x000500AC, 2039),
+            (0x000500A5, 2042),
+            (0x000500A6, 2045),
+            (0x000500AB, 2050),
+            (0x000500A8, 2062),
+            (0x000500A9, 2066),
+            (0x000500AA, 2071),
+            (0x000500AD, 2059),
             "QCC",
         )
     }
@@ -2345,10 +2442,11 @@ pub(crate) const OJPH_NLT_UNDEFINED: u8 = 255;
 /// @ OpenJPH 0.33.0).
 pub(crate) const ALL_COMPS: u16 = 65535;
 
-/// Port of `nlt_rec` (external/OpenJPH/src/core/codestream/ojph_params_local.h:840-904
-/// @ OpenJPH 0.32.0): one NLT segment's nonlinearity. Upstream's `points_store` holds the
-/// decoding or encoding table, with a copy of its first and last entries before and after it,
-/// then the marker's points; the port keeps the table (with the copies) and the points apart.
+/// Port of `nlt_rec` (external/OpenJPH/src/core/codestream/ojph_params_local.h:852-961
+/// @ OpenJPH 0.33.0): one NLT segment's nonlinearity. Upstream's `points_store` holds the
+/// decoding or encoding tables, with copies of their first and last entries before and after
+/// them, then the marker's points; the port keeps the tables (with the copies) and the points
+/// apart.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct NltRec {
     pub(crate) bd_nlt: u8,
@@ -2367,11 +2465,24 @@ pub(crate) struct NltRec {
     pub(crate) delta: f32,
     pub(crate) inv_delta: f32,
     pub(crate) multiplier: f32,
-    /// The encoding table with a point before and after it: `enc_points[i]` is `enc[i + 1]`.
-    pub(crate) enc: Vec<f32>,
     pub(crate) enc_num_points: u32,
+    /// The first and last LUT points.
     pub(crate) ft_min: f32,
     pub(crate) ft_max: f32,
+    /// Encode with the approximate inverse table, not with the decoder's (`precise_*`).
+    pub(crate) approx_encoding_nlt: bool,
+    /// The approximate inverse table with two points before and after it:
+    /// `approx_enc_points[i]` is `approx_enc[i + 2]`.
+    pub(crate) approx_enc: Vec<f32>,
+    /// The most entries of the decoder's table one step of `precise_indices` crosses.
+    pub(crate) precise_max_steps: u32,
+    /// `precise_enc_dec_indices`: the entry of the decoder's table where each of
+    /// `enc_num_points` steps falls, then the four spare entries of upstream's store, which its
+    /// AVX2 gathers read past the end and mask away.
+    pub(crate) precise_indices: Vec<u16>,
+    /// The decoder's table with two points before and after it: `precise_dec_lut[i]` is
+    /// `precise_dec[i + 2]`.
+    pub(crate) precise_dec: Vec<f32>,
 }
 
 impl NltRec {
@@ -2406,7 +2517,7 @@ impl NltRec {
     }
 
     /// Port of `nlt_rec::prepare_for_decoding`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2105-2140 @ OpenJPH 0.32.0): the points as fractions of the decoded range.
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2177-2212 @ OpenJPH 0.33.0): the points as fractions of the decoded range.
     fn prepare_for_decoding(&mut self) {
         let d = 1.0 / (((1u64 << 32) - 1) as f64);
         self.fd_min = (f64::from(self.d_min) * d) as f32;
@@ -2414,7 +2525,7 @@ impl NltRec {
         self.delta = (self.fd_max - self.fd_min) / (self.num_points - 1) as f32;
         self.inv_delta = (self.num_points - 1) as f32 / (self.fd_max - self.fd_min);
         self.multiplier = (1u64 << self.get_bit_depth()) as f32;
-        let divider = 1.0 / self.multiplier;
+        let divider = (1.0 / (1u64 << self.get_bit_depth()) as f64) as f32;
         let n = self.num_points as usize;
         self.dec = vec![0.0; n + 2];
         for i in 0..n {
@@ -2424,26 +2535,32 @@ impl NltRec {
         self.dec[n + 1] = self.dec[n];
     }
 
-    /// Port of `nlt_rec::prepare_for_encoding`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2143-2231 @ OpenJPH 0.32.0): the inverse table, by linear interpolation of the points.
-    fn prepare_for_encoding(&mut self) {
+    /// Port of `nlt_rec::prepare_for_encoding_approx`
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2248-2283 @ OpenJPH 0.33.0), with
+    /// `prepare_for_encoding_approx_for_type` (lines 2215-2245): the inverse table, by linear
+    /// interpolation of the points.
+    fn prepare_for_encoding_approx(&mut self) {
         let d = 1.0 / (((1u64 << 32) - 1) as f64);
         self.fd_min = (f64::from(self.d_min) * d) as f32;
         self.fd_max = (f64::from(self.d_max) * d) as f32;
-        let mul = (1u64 << self.pt_val) as f32;
+
+        // the table holds positions in the domain of the LUT, whose first and last entries are
+        // fd_min and fd_max, not LUT values
+        let en = self.enc_num_points;
+        let e = en as usize;
+        self.approx_enc = vec![0.0; e + 4];
+        self.approx_enc[..3].fill(self.fd_min);
+        self.approx_enc[e + 1..].fill(self.fd_max);
+
+        let mul = ((1u64 << self.pt_val) - 1) as f32;
         let div = 1.0 / mul;
         let p = &self.marker_points;
         let n = self.num_points;
-        let en = self.enc_num_points;
-        self.enc = vec![0.0; en as usize + 2];
         self.ft_min = p[0] as f32 * div;
-        self.enc[0] = self.ft_min;
-        self.enc[1] = self.ft_min;
         self.ft_max = p[n as usize - 1] as f32 * div;
-        self.enc[en as usize] = self.ft_max;
-        self.enc[en as usize + 1] = self.ft_max;
         self.delta = (self.ft_max - self.ft_min) / (en - 1) as f32;
         self.inv_delta = (en - 1) as f32 / (self.ft_max - self.ft_min);
+
         let mut k = 0u32;
         let mut y_k = p[k as usize] as f32 * div;
         let mut y_kp1 = p[k as usize + 1] as f32 * div;
@@ -2459,13 +2576,73 @@ impl NltRec {
                 y_k = y_kp1;
                 y_kp1 = p[k as usize + 1] as f32 * div;
             }
-            self.enc[i as usize + 1] = d_k + (z - y_k) * dt / (y_kp1 - y_k);
+            self.approx_enc[i as usize + 2] = d_k + (z - y_k) * dt / (y_kp1 - y_k);
+        }
+        self.multiplier = (1.0 / (1u64 << self.get_bit_depth()) as f64) as f32;
+    }
+
+    /// Port of `nlt_rec::prepare_for_encoding_precise`
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2286-2339 @ OpenJPH 0.33.0): the
+    /// decoder's table as floats, and where in it each step of a finer, even table falls.
+    fn prepare_for_encoding_precise(&mut self) {
+        let d = 1.0 / (((1u64 << 32) - 1) as f64);
+        self.fd_min = (f64::from(self.d_min) * d) as f32;
+        self.fd_max = (f64::from(self.d_max) * d) as f32;
+
+        let mul = ((1u64 << self.pt_val) - 1) as f32;
+        let div = 1.0 / mul;
+
+        // convert decoder lookup table to floats
+        let n = self.num_points as usize;
+        let mut lut = vec![0.0f32; n + 4];
+        for (l, &p) in lut[2..].iter_mut().zip(&self.marker_points[..n]) {
+            *l = p as f32 * div;
+        }
+        self.ft_min = lut[2];
+        self.ft_max = lut[n + 1];
+        lut[0] = lut[2];
+        lut[1] = lut[2];
+        lut[n + 2] = lut[n + 1];
+        lut[n + 3] = lut[n + 1];
+        self.delta = (self.fd_max - self.fd_min) / (self.num_points - 1) as f32;
+        self.inv_delta = (self.enc_num_points - 1) as f32 / (self.ft_max - self.ft_min);
+
+        self.multiplier = (1.0 / (1u64 << self.get_bit_depth()) as f64) as f32;
+
+        // find index into decoder lookup table
+        let td = (self.ft_max - self.ft_min) / (self.enc_num_points - 1) as f32;
+        self.precise_max_steps = 0;
+        let mut indices = vec![0u16; self.enc_num_points as usize + 4];
+        let (mut k, mut old_k) = (0u16, 0u16);
+        for (i, e) in indices[..self.enc_num_points as usize]
+            .iter_mut()
+            .enumerate()
+        {
+            let z = self.ft_min + i as f32 * td;
+            while u32::from(k) < self.num_points - 1 && z >= lut[usize::from(k) + 3] {
+                k += 1;
+            }
+            *e = k;
+            self.precise_max_steps = self.precise_max_steps.max(u32::from(k - old_k));
+            old_k = k;
+        }
+        self.precise_indices = indices;
+        self.precise_dec = lut;
+    }
+
+    /// Port of `nlt_rec::prepare_for_encoding`
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2342-2348 @ OpenJPH 0.33.0).
+    pub(crate) fn prepare_for_encoding(&mut self) {
+        if self.approx_encoding_nlt {
+            self.prepare_for_encoding_approx();
+        } else {
+            self.prepare_for_encoding_precise();
         }
     }
 }
 
-/// Port of `param_nlt` (external/OpenJPH/src/core/codestream/ojph_params_local.h:909-1010
-/// @ OpenJPH 0.32.0): an NLT segment, the default one (`ALL_COMPS`) first, then those of
+/// Port of `param_nlt` (external/OpenJPH/src/core/codestream/ojph_params_local.h:964-1063
+/// @ OpenJPH 0.33.0): an NLT segment, the default one (`ALL_COMPS`) first, then those of
 /// components.
 #[derive(Debug, Clone)]
 pub(crate) struct ParamNlt {
@@ -2569,7 +2746,7 @@ impl NltSet {
         if comp >= 0 {
             return Err(err(
                 0x000501B1,
-                2267,
+                2384,
                 "The LUT style nonlinearities (type 2, LUT style, and type 4, binary complement followed by a LUT) are supported with the irreversible (9/7) wavelet only; component %d of this codestream is coded with the reversible (5/3) wavelet. Use the irreversible wavelet for that component, use the binary complement nonlinearity (type 3), or do not use a nonlinearity with it.",
                 &[Arg::Int(comp.into())],
             ));
@@ -2640,7 +2817,7 @@ impl NltSet {
                 crate::message::info(
                     0x00050161,
                     FILE,
-                    2795,
+                    2931,
                     "The NLT marker segment for the non-existing component %d has been removed.",
                     &[Arg::Int(p.cnlt.into())],
                 );
@@ -2659,7 +2836,7 @@ impl NltSet {
         if nl_type != OJPH_NLT_NO_NLT && nl_type != OJPH_NLT_BINARY_COMPLEMENT_NLT {
             return Err(err(
                 0x00050171,
-                2363,
+                2480,
                 "Nonliearities other than type 0 (No Nonlinearity) or type 3 (Binary Binary Complement to Sign Magnitude Conversion) are not supported in this function call",
                 &[],
             ));
@@ -2673,8 +2850,10 @@ impl NltSet {
     }
 
     /// Port of `param_nlt::set_nonlinear_transform` with a LUT
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2375-2501 @ OpenJPH 0.32.0): `points` are the LUT's `num_points` points, of
-    /// `bytes_per_point` bytes each, as `ui32`s.
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2492-2628 @ OpenJPH 0.33.0): `points` are the LUT's `num_points` points, of
+    /// `bytes_per_point` bytes each, as `ui32`s. `approx_encoding_nlt` chooses the approximate
+    /// inverse over the exact one (upstream's default), and `num_enc_points` the size of the
+    /// encoding table, 0 to have it worked out (upstream's default).
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn set_nonlinear_transform_lut(
         &mut self,
@@ -2687,11 +2866,13 @@ impl NltSet {
         num_points: u16,
         points: &[u32],
         nl_type: u8,
+        approx_encoding_nlt: bool,
+        num_enc_points: u32,
     ) -> OjphResult<()> {
         if nl_type != OJPH_NLT_LUT_STYLE_NLT && nl_type != OJPH_NLT_BINARY_COMPLEMENT_PLUS_LUT {
             return Err(err(
                 0x000501A1,
-                2384,
+                2503,
                 "Nonliearities other than type 1 (LUT Nonlinearity) or type 4 (Binary Binary Complement to Sign Magnitude Conversion followed by LUT Nonlinearity) are not supported in this function call",
                 &[],
             ));
@@ -2699,7 +2880,7 @@ impl NltSet {
         if pt_val == 0 || pt_val > 32 {
             return Err(err(
                 0x000501A2,
-                2389,
+                2508,
                 "pt_val must be larger than 0 and smaller than or equal to 32; you provided, %d",
                 &[Arg::Int(pt_val.into())],
             ));
@@ -2707,7 +2888,7 @@ impl NltSet {
         if decoded_bit_depth == 0 || decoded_bit_depth > 38 {
             return Err(err(
                 0x000501A3,
-                2392,
+                2511,
                 "decoded_bit_depth must be larger than 0 and smaller than or equal to 38; you provided, %d",
                 &[Arg::Int(decoded_bit_depth.into())],
             ));
@@ -2715,7 +2896,7 @@ impl NltSet {
         if d_min >= d_max {
             return Err(err(
                 0x000501A4,
-                2395,
+                2514,
                 "d_max must be larger than d_min; you provided %d and %d",
                 &[
                     Arg::Int((d_min as i32).into()),
@@ -2726,10 +2907,13 @@ impl NltSet {
         if !(2..=8192).contains(&num_points) {
             return Err(err(
                 0x000501A5,
-                2398,
+                2517,
                 "The number of points must be larger or equal to 2 and smaller or equal to 8192 -- the code will convert this number to a number in the range 1 to 8191 for the NLT marker segement; you provided %d",
                 &[Arg::Int(num_points.into())],
             ));
+        }
+        if num_enc_points == 1 {
+            return Err(err(0x000501AA, 2522, "The num_enc_points cannot be 1", &[]));
         }
         let i = self.get_or_add(comp_num);
         let p = &mut self.nlts[i];
@@ -2742,11 +2926,12 @@ impl NltSet {
         p.rec.pt_val = u32::from(pt_val);
         p.rec.num_points = u32::from(num_points);
         p.rec.bytes_per_point = bpp;
+        p.rec.approx_encoding_nlt = approx_encoding_nlt;
         let mut smallest_gap = u32::MAX;
         let (code, line) = match bpp {
-            1 => (0x000501A6, 2429),
-            2 => (0x000501A7, 2443),
-            _ => (0x000501A8, 2457),
+            1 => (0x000501A6, 2551),
+            2 => (0x000501A7, 2565),
+            _ => (0x000501A8, 2579),
         };
         for k in 0..usize::from(num_points) - 1 {
             if points[k + 1] > points[k] {
@@ -2769,18 +2954,20 @@ impl NltSet {
         let v_max = points[usize::from(num_points) - 1];
 
         let enc_pnts = ((v_max - v_min) as f32 / smallest_gap as f32).ceil();
-        let ienc_pnts = if enc_pnts > 8192.0 {
+        let ienc_pnts = if num_enc_points != 0 {
+            num_enc_points
+        } else if enc_pnts > 8192.0 {
             warn(
                 0x000501A1,
                 FILE,
-                2472,
+                2597,
                 "Encoding with LUT is performed with an encoding LUT, derived from the LUT you provided; however, because the provided LUT has almost flat segment or segments, these are hard to invert.  We are limiting the encoding LUT to 8192 entries, which means that some segment of the LUT table might be ignored during encoding.",
                 &[],
             );
             8192
         } else {
             let t = enc_pnts as u32;
-            1u32 << (32 - count_leading_zeros(t))
+            (1u32 << (32 - count_leading_zeros(t))).max(2)
         };
         p.rec.enc_num_points = ienc_pnts;
         p.rec.marker_points = points[..usize::from(num_points)].to_vec();
@@ -2842,15 +3029,16 @@ impl NltSet {
         result
     }
 
-    /// Port of `param_nlt::read` (external/OpenJPH/src/core/codestream/ojph_params.cpp:2596-2718
-    /// @ OpenJPH 0.32.0). Upstream reads on past a short field and uses its uninitialized
-    /// bytes (the caller ignores the result), and for 1-byte points reads the whole table's
-    /// storage size into its points, past their storage; the port refuses both
-    /// (docs/improvements.md, U-15).
-    pub(crate) fn read(&mut self, file: &mut dyn Infile) -> OjphResult<bool> {
-        let short = || crate::message::OjphError {
-            code: 0,
-            what: None,
+    /// Port of `param_nlt::read` (external/OpenJPH/src/core/codestream/ojph_params.cpp:2723-2854
+    /// @ OpenJPH 0.33.0).
+    pub(crate) fn read(&mut self, file: &mut dyn Infile) -> OjphResult<()> {
+        let short = || {
+            err(
+                0x000501E1,
+                2736,
+                "Error reading NLT marker, Location 1",
+                &[],
+            )
         };
         let length = read_be16(file).ok_or_else(short)?;
         let comp = read_be16(file).ok_or_else(short)?;
@@ -2863,7 +3051,7 @@ impl NltSet {
         {
             return Err(err(
                 0x00050141,
-                2613,
+                2742,
                 "Unsupported nonlinearity type in an NLT marker segment, with a value of",
                 &[],
             ));
@@ -2871,7 +3059,7 @@ impl NltSet {
         if (t == OJPH_NLT_NO_NLT || t == OJPH_NLT_BINARY_COMPLEMENT_NLT) && length != 6 {
             return Err(err(
                 0x00050142,
-                2621,
+                2750,
                 "Somethins is wrong with this NLT marker segment -- it has an incorrect length of %d",
                 &[Arg::Int(length.into())],
             ));
@@ -2879,7 +3067,7 @@ impl NltSet {
         if comp > 16383 && comp != ALL_COMPS {
             return Err(err(
                 0x00050143,
-                2628,
+                2757,
                 "Something is wrong with this NLT marker segment -- it has an incorrect component index of %d",
                 &[Arg::Int(comp.into())],
             ));
@@ -2892,13 +3080,21 @@ impl NltSet {
         if u32::from(bd & 0x7F) + 1 > 38 {
             return Err(err(
                 0x00050144,
-                2639,
+                2768,
                 "The NLT marker segment has an invalid bit depth of %d",
                 &[Arg::Int(i64::from(bd & 0x7F) + 1)],
             ));
         }
         p.rec.t_nlt = t;
         if t == OJPH_NLT_LUT_STYLE_NLT || t == OJPH_NLT_BINARY_COMPLEMENT_PLUS_LUT {
+            let short = || {
+                err(
+                    0x000501E2,
+                    2784,
+                    "Error reading NLT marker, Location 2",
+                    &[],
+                )
+            };
             let num_points = read_be16(file).ok_or_else(short)?;
             let d_min = read_be32(file).ok_or_else(short)?;
             let d_max = read_be32(file).ok_or_else(short)?;
@@ -2906,7 +3102,7 @@ impl NltSet {
             if !(1..=8191).contains(&num_points) {
                 return Err(err(
                     0x00050145,
-                    2660,
+                    2791,
                     "The NLT marker segment has an invalid number of points field",
                     &[],
                 ));
@@ -2914,7 +3110,7 @@ impl NltSet {
             if d_min >= d_max {
                 return Err(err(
                     0x00050146,
-                    2663,
+                    2794,
                     "In an NLT marker segment, Dmin must smaller than Dmax; here we have %d and %d",
                     &[
                         Arg::Int((d_min as i32).into()),
@@ -2925,7 +3121,7 @@ impl NltSet {
             if pt_val == 0 || pt_val > 32 {
                 return Err(err(
                     0x00050147,
-                    2666,
+                    2797,
                     "In an NLT marker segment, the value of pt_val must be larger than 0 and smaller or equal to 32; here, we have %d",
                     &[Arg::Int(pt_val.into())],
                 ));
@@ -2936,8 +3132,21 @@ impl NltSet {
             p.rec.pt_val = u32::from(pt_val);
             p.rec.bytes_per_point = NltRec::get_bpp_of(u32::from(pt_val));
             p.rec.marker_points.clear();
+            let short = || {
+                err(
+                    0x000501E3,
+                    2851,
+                    "Error reading NLT marker, Location 3",
+                    &[],
+                )
+            };
             match p.rec.bytes_per_point {
-                1 => return Err(short()),
+                1 => {
+                    for _ in 0..p.rec.num_points {
+                        let v = read_u8(file).ok_or_else(short)?;
+                        p.rec.marker_points.push(u32::from(v));
+                    }
+                }
                 2 => {
                     for _ in 0..p.rec.num_points {
                         let v = read_be16(file).ok_or_else(short)?;
@@ -2951,10 +3160,9 @@ impl NltSet {
                     }
                 }
             }
-            p.rec.enc.clear();
             p.rec.prepare_for_decoding();
         }
-        Ok(true)
+        Ok(())
     }
 }
 
@@ -3040,49 +3248,49 @@ impl ParamSot {
         let steps: [(u32, u32, u32, &str, &str); 7] = [
             (
                 0x00050091,
-                2865,
+                3001,
                 2912,
                 "error reading SOT marker",
                 "error reading SOT marker",
             ),
             (
                 0x00050092,
-                2872,
+                3008,
                 2915,
                 "error in SOT length",
                 "error in SOT length",
             ),
             (
                 0x00050093,
-                2878,
+                3014,
                 2917,
                 "error reading tile index",
                 "error reading SOT tile index",
             ),
             (
                 0x00050094,
-                2885,
+                3021,
                 2920,
                 "tile index in SOT marker cannot be 0xFFFF",
                 "tile index in SOT marker cannot be 0xFFFF",
             ),
             (
                 0x00050095,
-                2891,
+                3027,
                 2922,
                 "error reading SOT marker",
                 "error reading SOT marker",
             ),
             (
                 0x00050096,
-                2898,
+                3034,
                 2925,
                 "error reading SOT marker",
                 "error reading SOT marker",
             ),
             (
                 0x00050097,
-                2904,
+                3040,
                 2927,
                 "error reading SOT marker",
                 "error reading SOT marker",
@@ -3156,7 +3364,7 @@ impl ParamTlm {
         if num_pairs > Self::MAX_PAIRS_PER_SEG * Self::MAX_SEGMENTS {
             return Err(err(
                 0x000500B1,
-                2944,
+                3080,
                 "Trying to store %d tileparts in TLM markers, but at most %d can be indexed; a codestream can carry %d TLM marker segments of %d entries each.",
                 &[
                     Arg::Int(num_pairs.into()),
@@ -3320,23 +3528,23 @@ impl DfsSet {
         }
         let p = self.dfss.last_mut().expect("the first");
         p.ldfs = read_be16(file)
-            .ok_or_else(|| err(0x000500D1, 3093, "error reading DFS-Ldfs parameter", &[]))?;
+            .ok_or_else(|| err(0x000500D1, 3229, "error reading DFS-Ldfs parameter", &[]))?;
         p.sdfs = read_be16(file)
-            .ok_or_else(|| err(0x000500D2, 3096, "error reading DFS-Sdfs parameter", &[]))?;
+            .ok_or_else(|| err(0x000500D2, 3232, "error reading DFS-Sdfs parameter", &[]))?;
         if p.sdfs > 15 {
             return Err(err(
                 0x000500D3,
-                3099,
+                3235,
                 "The DFS-Sdfs parameter is %d, which is larger than the permissible 15",
                 &[Arg::Int(p.sdfs.into())],
             ));
         }
         let l_ids = read_u8(file)
-            .ok_or_else(|| err(0x000500D4, 3103, "error reading DFS-Ids parameter", &[]))?;
+            .ok_or_else(|| err(0x000500D4, 3239, "error reading DFS-Ids parameter", &[]))?;
         if l_ids == 0 {
             return Err(err(
                 0x000500D8,
-                3105,
+                3241,
                 "The value of the Ids member in the DFS marker segment cannot be 0",
                 &[],
             ));
@@ -3346,7 +3554,7 @@ impl DfsSet {
             crate::message::info(
                 0x000500D5,
                 FILE,
-                3109,
+                3245,
                 "The DFS-Ids parameter is %d; while this is valid, the number is unnessarily large -- you do not need more than %d.  Please contact me regarding this issue.",
                 &[Arg::Int(l_ids.into()), Arg::Int(MAX_DDFS.into())],
             );
@@ -3354,11 +3562,11 @@ impl DfsSet {
         p.ids = if l_ids < MAX_DDFS { l_ids } else { MAX_DDFS };
         for i in (0..p.ids).step_by(4) {
             p.ddfs[usize::from(i / 4)] = read_u8(file)
-                .ok_or_else(|| err(0x000500D6, 3116, "error reading DFS-Ddfs parameters", &[]))?;
+                .ok_or_else(|| err(0x000500D6, 3252, "error reading DFS-Ddfs parameters", &[]))?;
         }
         for _ in (p.ids..l_ids).step_by(4) {
             read_u8(file)
-                .ok_or_else(|| err(0x000500D7, 3119, "error reading DFS-Ddfs parameters", &[]))?;
+                .ok_or_else(|| err(0x000500D7, 3255, "error reading DFS-Ddfs parameters", &[]))?;
         }
         Ok(true)
     }
@@ -3623,11 +3831,11 @@ impl AtkSet {
         };
         // a later segment checks its index against the first's chain (`top_atk->get_atk`)
         let latk = read_be16(file)
-            .ok_or_else(|| err(0x000500E1, 3254, "error reading ATK-Latk parameter", &[]))?;
+            .ok_or_else(|| err(0x000500E1, 3390, "error reading ATK-Latk parameter", &[]))?;
         self.atks[i].latk = latk;
         let mut bytes = i32::from(latk) - 2;
         let temp_satk = read_be16(file)
-            .ok_or_else(|| err(0x000500E2, 3259, "error reading ATK-Satk parameter", &[]))?;
+            .ok_or_else(|| err(0x000500E2, 3395, "error reading ATK-Satk parameter", &[]))?;
         bytes -= 2;
         let tmp_idx = i32::from(temp_satk & 0xFF);
         // top_atk->get_atk (tmp_idx), for a later segment: one of the chain before it
@@ -3638,7 +3846,7 @@ impl AtkSet {
         if repeated || tmp_idx == 0 || tmp_idx == 1 {
             return Err(err(
                 0x000500F3,
-                3265,
+                3401,
                 "ATK-Satk parameter sets ATK marker index to the illegal value of %d. ATK-Satk should be in (2-255) and, I believe, must not be repeated; otherwise, it would be unclear what marker segment must be employed when an index is repeated.",
                 &[Arg::Int(tmp_idx.into())],
             ));
@@ -3648,7 +3856,7 @@ impl AtkSet {
         if !p.is_m_init0() {
             return Err(err(
                 0x000500E3,
-                3272,
+                3408,
                 "ATK-Satk parameter sets m_init to 1, requiring odd-indexed subsequence in first reconstruction step, which is not supported yet.",
                 &[],
             ));
@@ -3656,7 +3864,7 @@ impl AtkSet {
         if !p.is_whole_sample() {
             return Err(err(
                 0x000500E4,
-                3276,
+                3412,
                 "ATK-Satk parameter specified ARB filter, which is not supported yet.",
                 &[],
             ));
@@ -3664,7 +3872,7 @@ impl AtkSet {
         if p.is_reversible() && p.get_coeff_type() >= 2 {
             return Err(err(
                 0x000500E5,
-                3279,
+                3415,
                 "ATK-Satk parameter does not make sense. It employs floats with reversible filtering.",
                 &[],
             ));
@@ -3672,7 +3880,7 @@ impl AtkSet {
         if !p.is_using_ws_extension() {
             return Err(err(
                 0x000500E6,
-                3282,
+                3418,
                 "ATK-Satk parameter requires constant boundary extension, which is not supported yet.",
                 &[],
             ));
@@ -3683,7 +3891,7 @@ impl AtkSet {
                 None => {
                     return Err(err(
                         0x000500E7,
-                        3286,
+                        3422,
                         "error reading ATK-Katk parameter",
                         &[],
                     ));
@@ -3691,7 +3899,7 @@ impl AtkSet {
             }
         }
         p.natk = read_u8(file)
-            .ok_or_else(|| err(0x000500E8, 3288, "error reading ATK-Natk parameter", &[]))?;
+            .ok_or_else(|| err(0x000500E8, 3424, "error reading ATK-Natk parameter", &[]))?;
         bytes -= 1;
         if usize::from(p.natk) > p.d.len() {
             p.d = vec![LiftingStep::default(); usize::from(p.natk)];
@@ -3699,23 +3907,23 @@ impl AtkSet {
         if p.is_reversible() {
             for s in 0..usize::from(p.natk) {
                 let e = read_u8(file).ok_or_else(|| {
-                    err(0x000500E9, 3302, "error reading ATK-Eatk parameter", &[])
+                    err(0x000500E9, 3438, "error reading ATK-Eatk parameter", &[])
                 })?;
                 p.d[s].set_rev_eatk(e);
                 bytes -= 1;
                 let b = read_be16(file).ok_or_else(|| {
-                    err(0x000500EA, 3305, "error reading ATK-Batk parameter", &[])
+                    err(0x000500EA, 3441, "error reading ATK-Batk parameter", &[])
                 })?;
                 bytes -= 2;
                 p.d[s].set_rev_batk(b as i16);
                 let lc = read_u8(file).ok_or_else(|| {
-                    err(0x000500EB, 3310, "error reading ATK-LCatk parameter", &[])
+                    err(0x000500EB, 3446, "error reading ATK-LCatk parameter", &[])
                 })?;
                 bytes -= 1;
                 if lc == 0 {
                     return Err(err(
                         0x000500EC,
-                        3313,
+                        3449,
                         "Encountered a ATK-LCatk value of zero; something is wrong.",
                         &[],
                     ));
@@ -3723,7 +3931,7 @@ impl AtkSet {
                 if lc > 1 {
                     return Err(err(
                         0x000500ED,
-                        3316,
+                        3452,
                         "ATK-LCatk value greater than 1; that is, a multitap filter is not supported",
                         &[],
                     ));
@@ -3733,7 +3941,7 @@ impl AtkSet {
                     None => {
                         return Err(err(
                             0x000500EE,
-                            3319,
+                            3455,
                             "Error reding ATK-Aatk parameter",
                             &[],
                         ));
@@ -3743,13 +3951,13 @@ impl AtkSet {
         } else {
             for s in 0..usize::from(p.natk) {
                 let lc = read_u8(file).ok_or_else(|| {
-                    err(0x000500EF, 3328, "error reading ATK-LCatk parameter", &[])
+                    err(0x000500EF, 3464, "error reading ATK-LCatk parameter", &[])
                 })?;
                 bytes -= 1;
                 if lc == 0 {
                     return Err(err(
                         0x000500F0,
-                        3331,
+                        3467,
                         "Encountered a ATK-LCatk value of zero; something is wrong.",
                         &[],
                     ));
@@ -3757,7 +3965,7 @@ impl AtkSet {
                 if lc > 1 {
                     return Err(err(
                         0x000500F1,
-                        3334,
+                        3470,
                         "ATK-LCatk value greater than 1; that is, a multitap filter is not supported.",
                         &[],
                     ));
@@ -3767,7 +3975,7 @@ impl AtkSet {
                     None => {
                         return Err(err(
                             0x000500F2,
-                            3337,
+                            3473,
                             "Error reding ATK-Aatk parameter",
                             &[],
                         ));
@@ -3778,7 +3986,7 @@ impl AtkSet {
         if bytes != 0 {
             return Err(err(
                 0x000500F3,
-                3341,
+                3477,
                 "The length of an ATK marker segment (ATK-Latk) is not correct",
                 &[],
             ));

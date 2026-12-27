@@ -341,7 +341,7 @@ pub(crate) fn rev_vert_step_gen(
 }
 
 /// Port of `gen_rev_horz_ana32` and `gen_rev_horz_ana64`
-/// (external/OpenJPH/src/core/transform/ojph_transform.cpp:336-490 @ OpenJPH 0.32.0): `src`
+/// (external/OpenJPH/src/core/transform/ojph_transform.cpp:336-490 @ OpenJPH 0.33.0): `src`
 /// split into its low and high samples, then lifted. `l` and `h` are the lines' elements
 /// from their first `pre_size` one, `lp` and `hp` the indexes of their sample 0.
 #[allow(clippy::too_many_arguments)]

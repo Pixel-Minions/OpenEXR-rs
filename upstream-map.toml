@@ -60,7 +60,7 @@ path = "external/OpenJPH/src/core/codestream/ojph_codeblock.cpp"
 kind = "vendored"
 status = "done"
 target = "crates/openexr-openjph/src/codeblock.rs"
-note = "both sides ported; checked through Core's HTJ2K decoder and encoder against the wheel (heavy_decode, gate --full) (U-17, U-18, U-20)"
+note = "both sides ported; checked through Core's HTJ2K decoder and encoder against the wheel (heavy_decode, gate --full) (U-18, U-20)"
 
 [[file]]
 path = "external/OpenJPH/src/core/codestream/ojph_codeblock.h"
@@ -156,7 +156,7 @@ path = "external/OpenJPH/src/core/codestream/ojph_params.cpp"
 kind = "vendored"
 status = "done"
 target = "crates/openexr-openjph/src/params.rs"
-note = "SIZ, CAP, COD/COC, QCD/QCC (with the gain and weight tables), NLT, SOT, TLM, DFS and ATK, read and written, comment_exchange, the SIZ's reconstruction sizes and the subbands' K_max and steps with DFS segments; Core's HTJ2K chunks byte-identical with the wheel's (I-24, U-15, U-16)"
+note = "SIZ, CAP, COD/COC, QCD/QCC (with the gain and weight tables), NLT, SOT, TLM, DFS and ATK, read and written, comment_exchange, the SIZ's reconstruction sizes and the subbands' K_max and steps with DFS segments; Core's HTJ2K chunks byte-identical with the wheel's"
 
 [[file]]
 path = "external/OpenJPH/src/core/codestream/ojph_params_local.h"
@@ -261,14 +261,14 @@ path = "external/OpenJPH/src/core/coding/ojph_block_decoder32.cpp"
 kind = "vendored"
 status = "done"
 target = "crates/openexr-openjph/src/block_decoder32.rs"
-note = "ported (the readers' alignment as upstream's, warnings once per process); checked through Core's HTJ2K decoder and encoder against the wheel (heavy_decode, gate --full) (U-17)"
+note = "ported (the readers' alignment as upstream's, warnings once per process); checked through Core's HTJ2K decoder and encoder against the wheel (heavy_decode, gate --full)"
 
 [[file]]
 path = "external/OpenJPH/src/core/coding/ojph_block_decoder64.cpp"
 kind = "vendored"
 status = "done"
 target = "crates/openexr-openjph/src/block_decoder64.rs"
-note = "ported; checked through Core's HTJ2K decoder and encoder against the wheel (heavy_decode, gate --full) (U-17, I-25)"
+note = "ported; checked through Core's HTJ2K decoder and encoder against the wheel (heavy_decode, gate --full) (I-25)"
 
 [[file]]
 path = "external/OpenJPH/src/core/coding/ojph_block_decoder_avx2.cpp"

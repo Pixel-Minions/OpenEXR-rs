@@ -6,7 +6,7 @@
 //! @ OpenJPH 0.33.0): OpenJPH's messages. An error prints
 //! `ojph error 0x%08X at <file>:<line>: <text>` to stderr and throws; a warning or an info
 //! prints the same to stdout. The file is the source file's name and the line its line in
-//! OpenJPH 0.32.0, as upstream's macros give them. The port returns an error where upstream
+//! OpenJPH 0.33.0, as upstream's macros give them. The port returns an error where upstream
 //! throws.
 
 use std::io::Write;
