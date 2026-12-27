@@ -101,6 +101,40 @@
 //! Every call returns a [`Result`]; an [`Error`] carries Core's error code and Core's message,
 //! word for word.
 //!
+//! [`InputPart::read_pixels`] and [`InputPart::read_tiles`] end at the first chunk that cannot be
+//! read, as the C++ library does, and then their buffers hold nothing to rely on. For a file
+//! that may be damaged or is still being written, [`InputPart::read_pixels_report`] and
+//! [`InputPart::read_tiles_report`] go on: they decode every chunk that can be decoded, put the
+//! slices' fill values where one cannot, and say what became of each ([`ReadReport`]).
+//!
+//! ```
+//! # use openexr::{Box2i, Channel, Compression, FrameBuffer, Header, PixelType, ReadOptions, V2, WriteOptions};
+//! # let window = Box2i { min: V2 { x: 0, y: 0 }, max: V2 { x: 15, y: 47 } };
+//! # let mut h = Header::new(window);
+//! # h.insert_channel(Channel::new("Y", PixelType::Half));
+//! # h.set_compression(Compression::Zip);
+//! # let ones = [0x3c00u16; 16 * 48];
+//! # let mut fb = FrameBuffer::new();
+//! # fb.insert_plane("Y", &ones, window)?;
+//! # let mut out = WriteOptions::new().create_writer("m", std::io::Cursor::new(Vec::new()), &[h])?;
+//! # out.part(0)?.write_pixels(&fb, 48)?;
+//! # let mut bytes = out.finish()?.into_inner();
+//! use openexr::ChunkState;
+//! bytes.truncate(bytes.len() - 5); // a file still being copied
+//! let file = ReadOptions::new().open_bytes("copying.exr", bytes)?;
+//! let mut luma = vec![0u16; 16 * 48];
+//! let mut fb = FrameBuffer::new();
+//! fb.insert_plane("Y", &mut luma, window)?.fill_value = 0.5;
+//! let report = file.part(0)?.read_pixels_report(&mut fb, 0, 47)?;
+//! drop(fb);
+//! let failed: Vec<_> = report.failed().collect();
+//! assert_eq!(failed.len(), 1);
+//! assert_eq!(failed[0].state, ChunkState::Missing);
+//! assert_eq!(failed[0].window.min.y, 32); // the last chunk's 16 lines
+//! assert_eq!((luma[0], luma[32 * 16]), (0x3c00, 0x3800)); // 1.0, and the fill value
+//! # Ok::<(), openexr::Error>(())
+//! ```
+//!
 //! # Files you do not trust
 //!
 //! A file's header sizes the buffers a read makes. Nothing a file holds makes the crate panic
@@ -123,6 +157,7 @@ mod input;
 mod output;
 mod parallel;
 mod read;
+mod report;
 
 pub use attribute::{
     Attribute, Box2, Box2f, Box2i, Channel, Chromaticities, Compression, DeepImageState, Envmap,
@@ -138,3 +173,4 @@ pub use input::{InputFile, MultiPartInputFile, ReadOptions};
 pub use output::{MultiPartOutputFile, OutputFile, OutputPart, WriteOptions};
 pub use parallel::Threads;
 pub use read::InputPart;
+pub use report::{ChunkOutcome, ChunkState, ReadReport};

@@ -20,6 +20,10 @@ reviewed the API).
 - Moved from OpenEXR 3.5.3 to 3.5.5 before the first release: a header attribute of a wrong
   size no longer spoils the chunk table (upstream's #2868), LJ2K files are written as OpenJPH
   0.33.0 writes them, and deviation D-17 is upstream's own behaviour now.
+- Reads that go on past a damaged or missing chunk and say what became of each:
+  `InputPart::read_pixels_report` and `read_tiles_report`.
+- A DWA chunk whose data for the channels stored losslessly inflates to more than its size is
+  refused when all of them are read, as Core refuses it.
 - DWAA and DWAB decode straight into the caller's buffers, only the channels asked for, with an
   AVX2 kernel: the same pixels, 2 to 3 times faster on one thread for RGBA, 20 times for RGBA out
   of a 64-channel file (`docs/improvements.md` I-37, `docs/deviations.md` D-24).

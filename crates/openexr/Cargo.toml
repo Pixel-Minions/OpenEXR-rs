@@ -53,3 +53,7 @@ required-features = ["heavy"]
 [[test]]
 name = "heavy_fuzz"
 required-features = ["heavy"]
+
+[[test]]
+name = "heavy_chunks"
+required-features = ["heavy"]

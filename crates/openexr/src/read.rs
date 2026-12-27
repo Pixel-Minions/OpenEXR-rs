@@ -22,6 +22,7 @@ use crate::error::{Error, ErrorCode, Result, alloc, product};
 use crate::frame_buffer::{FrameBuffer, Slice, first_multiple, sample_count};
 use crate::header::Header;
 use crate::input::MultiPartInputFile;
+use crate::parallel::Pool;
 
 /// One part of a file open to read: the C++ library's `InputPart`.
 #[derive(Debug, Clone, Copy)]
@@ -30,11 +31,11 @@ pub struct InputPart<'f> {
     index: usize,
 }
 
-fn core(e: openexr_core::Error) -> Error {
+pub(crate) fn core(e: openexr_core::Error) -> Error {
     Error::from_core(&e)
 }
 
-fn invalid(msg: impl Into<String>) -> Error {
+pub(crate) fn invalid(msg: impl Into<String>) -> Error {
     Error::new(ErrorCode::InvalidArgument, msg)
 }
 
@@ -52,12 +53,17 @@ impl MultiPartInputFile {
 }
 
 impl<'f> InputPart<'f> {
-    fn ctx(&self) -> &'f Context {
+    pub(crate) fn ctx(&self) -> &'f Context {
         self.file.context()
     }
 
-    fn p(&self) -> i32 {
+    pub(crate) fn p(&self) -> i32 {
         self.index as i32
+    }
+
+    /// The threads reads decode on.
+    pub(crate) fn pool(&self) -> &'f Pool {
+        self.file.pool()
     }
 
     /// The part's number in its file.
@@ -74,6 +80,10 @@ impl<'f> InputPart<'f> {
     /// scanline part's chunks, or a tiled part's level 0 tiles (as the C++ library's
     /// `InputFile` reads a tiled part). Channels of `fb` the part lacks get their slice's
     /// fill value; channels of the part `fb` lacks are skipped.
+    ///
+    /// The first chunk that cannot be read ends the read, as in the C++ library: after an
+    /// error `fb`'s buffers hold nothing to rely on, not even where a chunk was refused.
+    /// [`InputPart::read_pixels_report`] reads the other chunks and says which failed.
     pub fn read_pixels(&self, fb: &mut FrameBuffer<'_>, y1: i32, y2: i32) -> Result<()> {
         let (y1, y2) = if y2 < y1 { (y2, y1) } else { (y1, y2) };
         let dw = self.header().data_window();
@@ -103,7 +113,9 @@ impl<'f> InputPart<'f> {
     }
 
     /// Reads tiles `dx` (first, last) by `dy` of level `(lx, ly)` into `fb`, in that level's
-    /// coordinates (the level's data window starts where the part's does).
+    /// coordinates (the level's data window starts where the part's does). After an error
+    /// `fb`'s buffers hold nothing to rely on; [`InputPart::read_tiles_report`] reads the
+    /// tiles that can be read and says which cannot.
     pub fn read_tiles(
         &self,
         fb: &mut FrameBuffer<'_>,
@@ -395,7 +407,7 @@ impl<'f> InputPart<'f> {
     /// for columns `x1..=x2` and lines `y1..=y2` fit its buffer and that each channel the part
     /// has is sampled as its slice (`ScanLineInputFile::setFrameBuffer`,
     /// src/lib/OpenEXR/ImfScanLineInputFile.cpp:243-280 @ v3.5.5).
-    fn check_frame_buffer(
+    pub(crate) fn check_frame_buffer(
         &self,
         fb: &FrameBuffer<'_>,
         x1: i32,
@@ -440,40 +452,18 @@ impl<'f> InputPart<'f> {
             .map(|n| *fb.slice(n).expect("a slice of fb"))
             .collect();
         let nbuf = fb.buffer_count();
-        let pool = self.file.pool();
+        let pool = self.pool();
         if pool.is_parallel()
             && units.len() > 1
             && let Some(bands) = bands(&slices, &units, nbuf)
         {
             let mut outs = fb.outputs()?;
-            let mut shares: Vec<Vec<&mut [u8]>> = (0..units.len())
-                .map(|_| (0..nbuf).map(|_| &mut [][..]).collect())
-                .collect();
-            let mut bases = vec![vec![0usize; nbuf]; units.len()];
-            for (b, out) in outs.iter_mut().enumerate() {
-                let mut order: Vec<(usize, (usize, usize))> = bands
-                    .iter()
-                    .enumerate()
-                    .filter_map(|(u, bs)| bs[b].map(|r| (u, r)))
-                    .collect();
-                order.sort_by_key(|&(_, (lo, _))| lo);
-                let mut rest: &mut [u8] = std::mem::take(out);
-                let mut consumed = 0;
-                for (u, (lo, hi)) in order {
-                    let (_, tail) = rest.split_at_mut(lo - consumed);
-                    let (share, tail) = tail.split_at_mut(hi - lo);
-                    shares[u][b] = share;
-                    bases[u][b] = lo;
-                    rest = tail;
-                    consumed = hi;
-                }
-            }
-            let work: Vec<_> = units.into_iter().zip(shares).zip(bases).collect();
+            let work: Vec<_> = units.into_iter().zip(split(&mut outs, &bands)).collect();
             // a decoder per thread, kept from unit to unit (`exr_decoding_update`)
             let results = pool.map_init(
                 work,
                 || None,
-                |dec, ((unit, mut outs), bases)| {
+                |dec, (unit, Share { mut outs, bases })| {
                     self.decode_jobs(&slices, &fill_slices, &unit.jobs, &mut outs, &bases, dec)
                 },
             );
@@ -507,19 +497,20 @@ impl<'f> InputPart<'f> {
         'f: 'c,
     {
         for job in jobs {
-            self.decode_chunk(slices, fills, job, outs, bases, dec)?;
+            self.decode_chunk(slices, fills, job, outs, bases, dec, false)?;
         }
         Ok(())
     }
 
     /// Decodes one chunk into `outs`, its first kept line `skip` lines down and its last
     /// `ignore` lines up from the chunk's edges, the first kept pixel at `at`; then fills the
-    /// slices the part lacks. Port of `ScanLineProcess::run_decode` and `update_pointers`
+    /// slices the part lacks. `alone`, the chunk is decoded as if `dec` had decoded no other
+    /// (`decoding_restart`). Port of `ScanLineProcess::run_decode` and `update_pointers`
     /// (src/lib/OpenEXR/ImfScanLineInputFile.cpp:547-661 @ v3.5.5) and of
     /// `TileProcess::run_decode` and `update_pointers`
     /// (src/lib/OpenEXR/ImfTiledInputFile.cpp:863-963 @ v3.5.5), which differ only in where a
     /// chunk starts.
-    fn decode_chunk<'c>(
+    pub(crate) fn decode_chunk<'c>(
         &self,
         slices: &[(Vec<u8>, Slice)],
         fills: &[Slice],
@@ -527,6 +518,7 @@ impl<'f> InputPart<'f> {
         outs: &mut [&mut [u8]],
         bases: &[usize],
         dec: &mut Option<DecodePipeline<'c>>,
+        alone: bool,
     ) -> Result<()>
     where
         'f: 'c,
@@ -542,6 +534,7 @@ impl<'f> InputPart<'f> {
         let first = dec.is_none();
         match dec {
             None => *dec = Some(ctx.decoding_initialize(p, cinfo).map_err(core)?),
+            Some(d) if alone => ctx.decoding_restart(p, cinfo, d).map_err(core)?,
             Some(d) => ctx.decoding_update(p, cinfo, d).map_err(core)?,
         }
         let d = dec.as_mut().expect("initialized");
@@ -586,31 +579,82 @@ impl<'f> InputPart<'f> {
 }
 
 /// A chunk to decode: its information, its first kept pixel, and its line skips.
-struct Job {
-    cinfo: ChunkInfo,
-    at: (i32, i32),
-    skip: i32,
-    ignore: i32,
+pub(crate) struct Job {
+    pub(crate) cinfo: ChunkInfo,
+    pub(crate) at: (i32, i32),
+    pub(crate) skip: i32,
+    pub(crate) ignore: i32,
+}
+
+/// A chunk of a [`Unit`]: where its first kept pixel is.
+pub(crate) trait Placed {
+    fn at(&self) -> (i32, i32);
+}
+
+impl Placed for Job {
+    fn at(&self) -> (i32, i32) {
+        self.at
+    }
 }
 
 /// Chunks one task decodes, one after another, and the pixels they cover (columns and lines,
 /// inclusive): a scanline chunk, or a row of tiles (tiles side by side share their lines'
 /// bytes).
-struct Unit {
-    jobs: Vec<Job>,
-    cols: (i32, i32),
-    rows: (i32, i32),
+pub(crate) struct Unit<J = Job> {
+    pub(crate) jobs: Vec<J>,
+    pub(crate) cols: (i32, i32),
+    pub(crate) rows: (i32, i32),
 }
 
 /// A unit's bytes `[lo, hi)` of a buffer, or none.
-type Band = Option<(usize, usize)>;
+pub(crate) type Band = Option<(usize, usize)>;
+
+/// A unit's part of every buffer, and the byte of the buffer each starts at.
+pub(crate) struct Share<'o> {
+    pub(crate) outs: Vec<&'o mut [u8]>,
+    pub(crate) bases: Vec<usize>,
+}
+
+/// The buffers `outs` cut into each unit's share of them, by [`bands`].
+pub(crate) fn split<'o>(outs: &'o mut [&mut [u8]], bands: &[Vec<Band>]) -> Vec<Share<'o>> {
+    let nbuf = outs.len();
+    let mut shares: Vec<Share<'o>> = (0..bands.len())
+        .map(|_| Share {
+            outs: (0..nbuf).map(|_| &mut [][..]).collect(),
+            bases: vec![0; nbuf],
+        })
+        .collect();
+    for (b, out) in outs.iter_mut().enumerate() {
+        let mut order: Vec<(usize, (usize, usize))> = bands
+            .iter()
+            .enumerate()
+            .filter_map(|(u, bs)| bs[b].map(|r| (u, r)))
+            .collect();
+        order.sort_by_key(|&(_, (lo, _))| lo);
+        let mut rest: &mut [u8] = out;
+        let mut consumed = 0;
+        for (u, (lo, hi)) in order {
+            let (_, tail) = rest.split_at_mut(lo - consumed);
+            let (share, tail) = tail.split_at_mut(hi - lo);
+            shares[u].outs[b] = share;
+            shares[u].bases[b] = lo;
+            rest = tail;
+            consumed = hi;
+        }
+    }
+    shares
+}
 
 /// The bytes `[lo, hi)` of each buffer each unit writes (every slice's samples of its pixels,
 /// and the samples its chunks' pointers name), or `None` where two units' bytes of a buffer
 /// meet: then the units run one after another. (A y-sampled channel whose chunk starts
 /// between samples has its pointer on the sample row before, which the unit above writes:
 /// `update_pointers`' `fbY / ySampling`.)
-fn bands(slices: &[(Vec<u8>, Slice)], units: &[Unit], nbuf: usize) -> Option<Vec<Vec<Band>>> {
+pub(crate) fn bands<J: Placed>(
+    slices: &[(Vec<u8>, Slice)],
+    units: &[Unit<J>],
+    nbuf: usize,
+) -> Option<Vec<Vec<Band>>> {
     let mut bands: Vec<Vec<Band>> = vec![vec![None; nbuf]; units.len()];
     for (u, unit) in units.iter().enumerate() {
         for (_, s) in slices {
@@ -627,7 +671,7 @@ fn bands(slices: &[(Vec<u8>, Slice)], units: &[Unit], nbuf: usize) -> Option<Vec
             let mut lo = i64::MAX;
             let mut hi = i64::MIN;
             let corners = [(fx, fy), (lx, fy), (fx, ly), (lx, ly)];
-            let pointers = unit.jobs.iter().map(|j| j.at);
+            let pointers = unit.jobs.iter().map(Placed::at);
             for (x, y) in corners.into_iter().chain(pointers) {
                 let o = s.offset_of(x, y)?;
                 lo = lo.min(o);
@@ -653,7 +697,7 @@ fn bands(slices: &[(Vec<u8>, Slice)], units: &[Unit], nbuf: usize) -> Option<Vec
 
 /// `TileProcess::update_pointers` and `run_fill` (src/lib/OpenEXR/ImfTiledInputFile.cpp:
 /// 944-945, 973-974 @ v3.5.5) refuse sampled slices.
-fn no_subsampling(fb: &FrameBuffer<'_>) -> Result<()> {
+pub(crate) fn no_subsampling(fb: &FrameBuffer<'_>) -> Result<()> {
     if fb
         .slices()
         .any(|(_, s)| s.x_sampling != 1 || s.y_sampling != 1)
@@ -664,7 +708,7 @@ fn no_subsampling(fb: &FrameBuffer<'_>) -> Result<()> {
 }
 
 /// A stride as Core's `int32_t`.
-fn stride(v: i64) -> Result<i32> {
+pub(crate) fn stride(v: i64) -> Result<i32> {
     i32::try_from(v).map_err(|_| invalid(format!("Stride {v} does not fit in 32 bits")))
 }
 
@@ -710,7 +754,13 @@ pub(crate) fn check_slice(
 /// converts it (`float (v)`, `half (v)`: through `float`, then Imath's
 /// `imath_float_to_half`; `(unsigned int) (v)` truncates toward zero, and here saturates
 /// where C's conversion is undefined).
-fn fill(buf: &mut [u8], base: usize, s: &Slice, cols: (i32, i32), rows: (i32, i32)) -> Result<()> {
+pub(crate) fn fill(
+    buf: &mut [u8],
+    base: usize,
+    s: &Slice,
+    cols: (i32, i32),
+    rows: (i32, i32),
+) -> Result<()> {
     let mut bytes = [0u8; 4];
     let n = match s.pixel_type {
         PixelType::Half => {

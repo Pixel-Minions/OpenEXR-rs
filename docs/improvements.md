@@ -592,6 +592,24 @@ section. An entry says:
   `heavy_decode::images_decode_as_the_wheel_does` on images crafted so
   (`oracle/craft_atk.py`, `nlt0`).
 
+### I-39. What becomes of a damaged chunk depends on the chunks decoded before it
+
+- **Upstream:** a decode pipeline moved to its next chunk (`exr_decoding_update`,
+  src/lib/OpenEXRCore/decoding.c:527-559 @ v3.5.5) keeps what the last one left. The HTJ2K codec
+  reads a chunk's header, its magic number and channel map, only when the pipeline's map is not
+  the part's size yet (`ht_undo_impl`, src/lib/OpenEXRCore/internal_ht.cpp), so a pipeline that has
+  decoded a chunk takes the next one's header for good without looking; one that has not refuses a
+  damaged one. The buffers stay as large as the largest chunk needed, and a ZIP chunk that inflates
+  past its size is `EXR_ERR_OUT_OF_MEMORY` in its own buffer, `EXR_ERR_CORRUPT_CHUNK` in a larger
+  one. The C++ library keeps a pipeline per task, so which pipeline a chunk falls to depends on the
+  threads.
+- **Who notices:** readers of damaged files: a chunk refused in one run is decoded in another.
+- **A fix:** start each chunk as a new pipeline would.
+- **Status:** matched where the wheel's behaviour is given (`read_pixels`, `read_tiles`, Core's own
+  functions). The reads that report each chunk decode each as if alone
+  (`Context::decoding_restart`), so their report and pixels are the same on any threads. Checked
+  against Core reading each chunk in a pipeline of its own by `heavy_chunks`.
+
 ## Undefined behaviour the port does not copy
 
 ### U-1. A string created from no data has an unset terminator
