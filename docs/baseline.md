@@ -33,7 +33,7 @@ scripts/rocky9.sh scripts/upstream-build.sh Release -j 8
 |---|---|---|---|
 | Windows, MSVC 19.44 | Release (`/O2 /Ob2`) | **73/73 passed** | 4.6 s |
 | Windows, MSVC 19.44 | Debug | **73/73 passed** | 17.3 s |
-| Rocky Linux 9.8, GCC 11.5 | Release | **73/73 passed** | 3.8 s |
+| Rocky Linux 9.8, GCC 11.5 | Release | **74/74 passed** | 15.5 s |
 
 The 73 tests are the `define_openexrcore_tests` list in
 `src/test/OpenEXRCoreTest/CMakeLists.txt` (10 base, 10 attribute, 3 color metadata, 15 read,
@@ -70,9 +70,10 @@ Results, identical on both platforms:
   (`R`) and keep the float channel `Z` exactly, since the DWA classifier stores channels it
   doesn't name losslessly. LJ2K at its default quality kept all three channels exactly on this
   input.
-- Of the 41 test images, 32 open and 9 are refused with upstream's own errors (the deliberately
-  broken `comp_bad_*`, `comp_early_eof_piz`, `comp_invalid_unknown`, `comp_short_decode_piz`,
-  `invalid`, `tiled` and `unfinished_multipart`); the listing is identical on both platforms.
+- Of the 41 test images, 31 open and 10 are refused with upstream's own errors (four
+  `comp_bad_*`, `comp_early_eof_piz`, `comp_invalid_unknown`, `comp_short_decode_piz`, `invalid`
+  and `invalid_shared_attrs_multipart`, deliberately broken, and `comp_b44`, whose channels'
+  shapes differ); the listing is identical on both platforms.
 
 **Windows against Linux, the same machine.** All 28 written files are byte-identical between the
 `win_amd64` and the `manylinux_2_28_x86_64` wheels, including libdeflate, zstd, DWA and HTJ2K
@@ -380,3 +381,121 @@ not a before and after):
 | 64 channels, DWAB | one other (deflate) | 29.6 ms | 16.1 ms | 103 fps |
 | 21 colour layers, DWAB | R G B A | 63.0 ms | 18.8 ms | 103 fps |
 | 21 colour layers, DWAB | the last layer | 481.8 ms | 96.0 ms | 18.7 fps |
+
+## The move to 3.5.5 (2026-12-27)
+
+From `v3.5.3` to `v3.5.5` (OpenJPH 0.32.0 to 0.33.0), then the additions to the safe crate
+(damaged chunks reported one by one, a part's chunks and the bytes a read takes, a read's memory
+by the header alone).
+
+| Check | Windows | Rocky Linux 9 |
+|---|---|---|
+| Upstream's Core tests, Release | 73/73 | 74/74: `OpenEXRCore.vendoredSymbols` needs `nm`, and is not built with MSVC |
+| `oracle/smoke.py` | 28/28; of the 41 images 31 open, 10 are refused | the same; DWAA's and DWAB's `R` differs from Windows' as before |
+| `oracle/native_accept.py` | 2145 chunks identical, 14 not, all I-14's `attrs` layout (upstream fixed I-23) | the same |
+| `oracle/native_accept_messages.py` | 1290 files, 621 with messages, none missed | the same |
+| `cargo xtask gate --full`, the move alone (`026563b`) | 180 tests in the fast tier, 214 in the heavy one | the same |
+| `cargo xtask gate --full`, with the additions (`82f8a5e`) | 198 and 233 | the same |
+| `scripts/sde.sh` at nhm, snb, ivb and hsw (`b13b1b6`, whose kernels are the last): `dwa_direct` (2 tests), `heavy_decode` (4) and the wide kernel's unit test | pass | pass |
+
+No test ignored. The gates and the emulated CPUs ran on GitHub's machines (4 cores), the gate in
+parts whose counts are the whole gate's (branch `ci-checks`, at the owner's request), and the
+additions' gate at `b13b1b6` on this machine's Windows too. On Windows at nhm and snb the
+emulated runs first asked too much: unit tests that compare with the CPU's own AVX and F16C,
+which those CPUs lack, fail there by saying so.
+
+**Core alone, Windows** (`scripts/bench.py`'s files and method, one thread, best of 15; the times over
+Core 3.5.5's, and over the port's before the move, `8b7362d`):
+
+| Compression | Decode, over Core | over the port before | Encode, over Core | over the port before |
+|---|---|---|---|---|
+| NONE | 1.01 | 0.99 | 0.29 | 0.75 |
+| RLE | 0.38 | 0.99 | 0.71 | 0.96 |
+| ZIPS | 0.90 | 0.98 | 1.01 | 1.00 |
+| ZIP | 0.82 | 1.00 | 0.98 | 1.00 |
+| PIZ | 0.80 | 1.00 | 0.83 | 1.02 |
+| PXR24 | 0.74 | 0.86 | 1.00 | 0.98 |
+| B44 | 0.35 | 1.01 | 0.70 | 1.00 |
+| B44A | 0.29 | 1.02 | 0.67 | 1.00 |
+| DWAA | 0.47 | 1.00 | 0.94 | 0.84 |
+| DWAB | 0.49 | 0.99 | 0.90 | 0.85 |
+| HTJ2K256 | 0.72 | 0.87 | 0.78 | 0.93 |
+| HTJ2K32 | 0.56 | 0.84 | 0.67 | 0.92 |
+| LJ2K | 0.76 | 0.88 | 0.81 | 0.98 |
+| ZSTD | 0.50 | 0.81 | 0.99 | 0.96 |
+
+**Core alone, Rocky Linux 9** (at `b13b1b6`; GCC's Core; one thread, ms summed over the three images):
+
+| Compression | Decode, ms, Core | the port | Encode, ms, Core | the port |
+|---|---|---|---|---|
+| NONE | 10.54 | 11.01 | 5.44 | 1.80 |
+| RLE | 40.9 | 37.7 | 59.3 | 50.9 |
+| ZIPS | 37.1 | 37.5 | 162.6 | 179.1 |
+| ZIP | 42.4 | 32.4 | 166.6 | 185.9 |
+| PIZ | 91.3 | 80.7 | 246 | 230 |
+| PXR24 | 35.4 | 36.6 | 149 | 171 |
+| B44 | 35.3 | 15.5 | 73.6 | 66.5 |
+| B44A | 29.5 | 10.9 | 72.0 | 61.9 |
+| DWAA | 43.1 | 36.5 | 578 | 621 |
+| DWAB | 39.4 | 35.7 | 359 | 381 |
+| HTJ2K256 | 60.5 | 68.4 | 119 | 126 |
+| HTJ2K32 | 59.3 | 69.4 | 117 | 131 |
+| LJ2K | 68.6 | 80.5 | 132 | 148 |
+| ZSTD | 26.6 | 30.1 | 148 | 179 |
+
+GCC's Core stays faster than the port in ZIPS, ZIP, PXR24 and DWA encoding (libdeflate's
+compressor, 1.06 to 1.15 times its time), HTJ2K and LJ2K (1.13 to 1.18 decoding, 1.06 to 1.12
+encoding), ZSTD (1.13 and 1.21) and NONE decoding (1.05). Nothing is slower than before the move.
+
+**The safe API and the C++ library, Windows** (`scripts/bench_api.py 9`, ms summed over the three
+images, one thread on the left, 32 on the right):
+
+| Compression | Read C++ | Read API | Write C++ | Write API | Read C++ | Read API | Write C++ | Write API |
+|---|---|---|---|---|---|---|---|---|
+| NONE | 60.2 | 8.9 | 46.3 | 21.1 | 218.3 | 8.5 | 31.6 | 19.5 |
+| RLE | 106.6 | 39.5 | 100.1 | 58.8 | 26.5 | 9.9 | 31.2 | 10.9 |
+| ZIPS | 47.4 | 42.2 | 205.5 | 189.8 | 24.6 | 10.0 | 34.6 | 16.6 |
+| ZIP | 38.6 | 37.3 | 186.0 | 195.4 | 10.2 | 8.6 | 24.2 | 17.8 |
+| PIZ | 89.8 | 85.8 | 259.8 | 258.7 | 15.3 | 15.2 | 36.1 | 36.2 |
+| PXR24 | 43.5 | 39.0 | 169.0 | 180.5 | 10.4 | 9.3 | 22.1 | 16.3 |
+| B44 | 28.4 | 20.3 | 91.2 | 74.0 | 12.6 | 8.4 | 20.7 | 15.0 |
+| B44A | 23.8 | 15.9 | 89.4 | 67.4 | 11.5 | 7.7 | 18.7 | 14.5 |
+| DWAA | 65.1 | 38.6 | 659.5 | 634.6 | 13.9 | 10.4 | 49.7 | 45.8 |
+| DWAB | 67.4 | 37.4 | 419.3 | 388.8 | 21.7 | 15.7 | 139.0 | 132.3 |
+| HTJ2K256 | 71.2 | 68.2 | 154.7 | 124.5 | 37.4 | 29.1 | 59.3 | 46.6 |
+| HTJ2K32 | 72.8 | 76.1 | 198.8 | 136.0 | 39.1 | 17.9 | 39.0 | 28.5 |
+| LJ2K | 82.2 | 80.4 | 171.3 | 143.4 | 41.7 | 33.3 | 62.7 | 52.2 |
+| ZSTD | 65.6 | 35.5 | 203.5 | 184.2 | 22.6 | 10.2 | 24.4 | 16.5 |
+
+The safe API is slower in three: writing ZIP and PXR24 on one thread (1.05 and 1.07 times) and
+reading HTJ2K32 on one (1.05). On 32 threads the decoders and encoders gave none of their buffers
+back to their threads until `9ca0afe`: before it PXR24 read in 22.5 ms and DWAA wrote in 97.9.
+
+**A viewer's reads, Windows** (`viewer_bench`, before the move and after, best of three runs each,
+by turns), 6560x3100:
+
+| File | Read | 1 thread, ms | 12 threads, ms | 12 readers, frames/s |
+|---|---|---|---|---|
+| RGBA, DWAB | R G B A | 169.5 to 166.6 | 22.8 to 23.3 | 48.6 to 48.6 |
+| RGBA, DWAA | R G B A | 171.4 to 168.4 | 22.0 to 22.5 | 49.5 to 50.3 |
+| RGBA, ZIP | R G B A | 147.6 to 146.7 | 20.9 to 18.7 | 58.7 to 59.4 |
+| RGBA, PIZ | R G B A | 263.4 to 268.2 | 40.0 to 38.6 | 28.5 to 27.5 |
+| RGBA, B44A | R G B A | 70.1 to 71.7 | 15.5 to 13.3 | 88.6 to 88.3 |
+| 64 channels, DWAB | R G B A | 172.3 to 169.0 | 22.8 to 22.9 | 48.1 to 48.3 |
+| 64 channels, DWAB | key00.red | 224.5 to 108.1 | 56.0 to 51.8 | 13.9 to 22.6 |
+| 21 color layers, DWAB | R G B A | 356.5 to 282.8 | 53.4 to 53.2 | 15.7 to 24.6 |
+| 21 color layers, DWAB | layer19.R layer19.G layer19.B | 1904.2 to 1856.2 | 226.9 to 236.7 | 4.7 to 4.8 |
+
+3072x1728:
+
+| File | Read | 1 thread, ms | 12 threads, ms | 12 readers, frames/s |
+|---|---|---|---|---|
+| RGBA, DWAB | R G B A | 45.1 to 43.5 | 9.7 to 9.6 | 191.4 to 191.7 |
+| RGBA, DWAA | R G B A | 45.9 to 44.4 | 6.6 to 6.6 | 193.7 to 190.7 |
+| RGBA, ZIP | R G B A | 38.6 to 38.4 | 5.5 to 4.6 | 232.8 to 237.9 |
+| RGBA, PIZ | R G B A | 70.1 to 71.1 | 11.2 to 10.9 | 117.5 to 113.7 |
+| RGBA, B44A | R G B A | 18.4 to 18.5 | 3.7 to 3.6 | 357.3 to 362.7 |
+| 64 channels, DWAB | R G B A | 44.5 to 43.5 | 9.5 to 9.6 | 187.0 to 187.2 |
+| 64 channels, DWAB | key00.red | 28.7 to 28.7 | 15.4 to 15.2 | 92.2 to 93.7 |
+| 21 color layers, DWAB | R G B A | 61.8 to 60.7 | 16.4 to 16.3 | 105.7 to 108.4 |
+| 21 color layers, DWAB | layer19.R layer19.G layer19.B | 468.0 to 469.2 | 94.9 to 97.7 | 14.9 to 15.0 |
