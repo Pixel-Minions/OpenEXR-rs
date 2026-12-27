@@ -20,6 +20,9 @@ openexr-core = { workspace = true }
 bytemuck = { workspace = true }
 rayon = { workspace = true, optional = true }
 
+[dev-dependencies]
+openexr-testkit = { workspace = true }
+
 [features]
 default = ["rayon"]
 # Threads on request (PLAN.md O12); without it, every request runs single-threaded.

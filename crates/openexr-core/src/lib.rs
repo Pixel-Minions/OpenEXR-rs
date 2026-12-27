@@ -62,6 +62,7 @@ mod internal_zstd_delta;
 mod internal_zstd_shuffle;
 #[cfg(target_arch = "x86_64")]
 mod internal_zstd_simd;
+pub mod memory;
 pub mod opaque;
 pub mod openexr_attr;
 mod os_error;

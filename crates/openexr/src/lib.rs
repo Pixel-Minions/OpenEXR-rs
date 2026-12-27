@@ -140,6 +140,8 @@
 //! they are: [`InputPart::chunks`] says where each chunk starts, for one read of the chunk table;
 //! [`InputPart::read_pixels_ranges`] and [`InputPart::read_tiles_ranges`] say exactly which bytes a
 //! read of some channels takes, for a read of each chunk's first bytes.
+//! [`InputPart::read_pixels_memory`] says, from the header alone, the most memory a read will hold
+//! on so many threads.
 //!
 //! # Files you do not trust
 //!
@@ -161,6 +163,7 @@ pub mod half;
 mod header;
 mod image;
 mod input;
+mod memory;
 mod output;
 mod parallel;
 mod read;
@@ -179,6 +182,7 @@ pub use frame_buffer::{FrameBuffer, Sample, SampleData, Slice};
 pub use header::Header;
 pub use image::{Image, ImageChannel, ImagePart, Pixels};
 pub use input::{InputFile, MultiPartInputFile, ReadOptions};
+pub use memory::ReadMemory;
 pub use output::{MultiPartOutputFile, OutputFile, OutputPart, WriteOptions};
 pub use parallel::Threads;
 pub use read::InputPart;

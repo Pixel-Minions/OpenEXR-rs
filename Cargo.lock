@@ -45,6 +45,7 @@ version = "0.1.0+openexr.3.5.5"
 dependencies = [
  "bytemuck",
  "openexr-rs-core",
+ "openexr-testkit",
  "rayon",
 ]
 

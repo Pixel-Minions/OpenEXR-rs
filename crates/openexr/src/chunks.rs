@@ -19,7 +19,7 @@ use std::ops::Range;
 use openexr_core::read_trouble;
 
 use crate::attribute::{Box2i, PixelType, Storage};
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::read::{InputPart, Unit, core, invalid};
 use crate::report::{ChunkState, Want, chunk_trouble};
 
@@ -103,7 +103,7 @@ impl InputPart<'_> {
                 let (nx, ny) = self.num_tiles(level)?;
                 self.tile_units((0, nx - 1), (0, ny - 1), level)?
             }
-            Storage::Scanline | Storage::Tiled => return Err(self.no_level(level)),
+            Storage::Scanline | Storage::Tiled => return Err(no_level(level)),
             _ => return Err(invalid("The part is not a flat one")),
         };
         self.load_chunk_table()?;
@@ -166,7 +166,7 @@ impl InputPart<'_> {
         level: (i32, i32),
     ) -> Result<Vec<ChunkRanges>> {
         if self.header().storage() != Storage::Tiled || !self.is_valid_level(level.0, level.1) {
-            return Err(self.no_level(level));
+            return Err(no_level(level));
         }
         let dx = (dx.0.min(dx.1), dx.0.max(dx.1));
         let dy = (dy.0.min(dy.1), dy.0.max(dy.1));
@@ -177,12 +177,7 @@ impl InputPart<'_> {
     pub(crate) fn units_of_lines(&self, y1: i32, y2: i32) -> Result<Vec<Unit<Want>>> {
         let h = self.header();
         let dw = h.data_window();
-        if y1 < dw.min.y || y2 > dw.max.y {
-            return Err(invalid(format!(
-                "Lines {y1} to {y2} are not all in the data window ({} to {})",
-                dw.min.y, dw.max.y
-            )));
-        }
+        self.check_lines(y1, y2)?;
         match h.storage() {
             Storage::Scanline => self.line_units(dw, y1, y2),
             Storage::Tiled => {
@@ -195,9 +190,16 @@ impl InputPart<'_> {
         }
     }
 
-    fn no_level(&self, level: (i32, i32)) -> crate::error::Error {
-        let (x, y) = level;
-        invalid(format!("Level coordinate ({x}, {y}) is invalid."))
+    /// Refuses lines outside the data window.
+    pub(crate) fn check_lines(&self, y1: i32, y2: i32) -> Result<()> {
+        let dw = self.header().data_window();
+        if y1 < dw.min.y || y2 > dw.max.y {
+            return Err(invalid(format!(
+                "Lines {y1} to {y2} are not all in the data window ({} to {})",
+                dw.min.y, dw.max.y
+            )));
+        }
+        Ok(())
     }
 
     /// The bytes of a flat chunk's leader: the part number of a multipart file, the line or the
@@ -261,6 +263,12 @@ impl InputPart<'_> {
         let all = self.pool().map_init(wants, || (), |(), w| one(w));
         all.into_iter().collect()
     }
+}
+
+/// The error for a level the part does not have.
+pub(crate) fn no_level(level: (i32, i32)) -> Error {
+    let (x, y) = level;
+    invalid(format!("Level coordinate ({x}, {y}) is invalid."))
 }
 
 /// `spans` (start and end) in order, those that meet as one.

@@ -25,6 +25,9 @@ reviewed the API).
 - Where a part's chunks are and which bytes a read takes, before it is made (`InputPart::chunks`,
   `read_pixels_ranges`, `read_tiles_ranges`), and files read through a reader that several
   threads call at once (`ReadAt`, `ReadOptions::open_read_at`).
+- The most memory a read will hold, by the header alone, for the channels, lines and threads
+  asked about: `InputPart::read_pixels_memory` and `read_tiles_memory`. What a thread keeps of a
+  read's buffers is bounded by what the reads used at once, and HTJ2K and LJ2K decode in less.
 - A DWA chunk whose data for the channels stored losslessly inflates to more than its size is
   refused when all of them are read, as Core refuses it.
 - DWAA and DWAB decode straight into the caller's buffers, only the channels asked for, with an
