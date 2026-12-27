@@ -24,8 +24,8 @@ const UNSAFE_ALLOWLIST: &[&str] = &[
     "crates/openexr-testkit/src/crt.rs",
     // The CPU reference for the SIMD emulations (owner, 2026-11-07); test-only.
     "crates/openexr-testkit/src/cpu.rs",
-    // The counting allocator behind the tests of a read's memory (owner's brief, 2026-12-26: "a
-    // counting allocator in tests"; `GlobalAlloc` is an unsafe trait); test-only.
+    // The counting allocator behind the tests of a read's memory (`GlobalAlloc` is an unsafe
+    // trait; owner, 2026-12-27); test-only.
     "crates/openexr-testkit/src/alloc.rs",
     // The OS error text of the default file streams (PLAN.md O7).
     "crates/openexr-core/src/os_error.rs",

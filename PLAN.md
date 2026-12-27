@@ -179,7 +179,7 @@ Carried over from OpenColorIO-rs, adjusted to OpenEXR:
 | **D3** | Target | OpenEXR 3.5.5 exactly | Decided |
 | **D4** | Equivalence | Byte-exact as in §3; waivers only with the owner's sign-off | Carried over |
 | **D7** | Toolchain | Owner item O5 (§14) | Open |
-| **D8** | `unsafe` | Denied across the workspace; allowed only in the files of the allowlist `xtask guards` enforces: SIMD kernels, the test-only C runtime reference (`openexr-testkit/src/crt.rs`) and CPU reference (`openexr-testkit/src/cpu.rs`), and the one module that asks the OS for its error text (`os_error.rs`) | **Decided** (owner, 2026-11-07, O7-O9) |
+| **D8** | `unsafe` | Denied across the workspace; allowed only in the files of the allowlist `xtask guards` enforces: SIMD kernels, the test-only C runtime reference (`openexr-testkit/src/crt.rs`) and CPU reference (`openexr-testkit/src/cpu.rs`), the test-only counting allocator (`openexr-testkit/src/alloc.rs`: owner, 2026-12-27), and the one module that asks the OS for its error text (`os_error.rs`) | **Decided** (owner, 2026-11-07, O7-O9) |
 | **D9** | License | BSD-3-Clause with upstream's notice; vendored libraries keep their own (MIT, BSD, BSD-2) in `THIRD-PARTY-NOTICES.md`; DWA carries upstream's `PATENTS` terms | Required |
 | **D11** | Platforms | Windows x86-64 and Linux x86-64 (Rocky Linux 9.8, glibc 2.34); ARM and macOS later | Carried over |
 | **D12** | Output across platforms | Do what OpenEXR does on each platform and CPU | Carried over |

@@ -101,6 +101,7 @@ end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
   `unsafe` only in the files of `xtask guards`' allowlist (PLAN.md D8, owner 2026-11-07): SIMD
   kernels, the test-only C runtime and CPU references `openexr-testkit/src/crt.rs` and
   `openexr-testkit/src/cpu.rs` (every SIMD emulation is checked against the CPU's instruction),
+  the test-only counting allocator `openexr-testkit/src/alloc.rs` (owner, 2026-12-27),
   and `os_error.rs` (the OS error text of the default file streams, O7). Nothing else.
 - **What Rust can't have** (PLAN.md O8): allocator hooks, out-of-memory test paths, C struct
   versioning and NULL-pointer calls are n/a, each with its reason; port the rest of the test.
