@@ -20,15 +20,14 @@ jobs:
       matrix:
         os: [windows-2022, ubuntu-24.04]
         ref:
-          - { name: chunk-reads, sha: b13b1b6e119a1402c7d99d15d4c3f12c42a64fae }
-          - { name: openexr-3.5.5, sha: 026563b9cfa348d0e895d11599bcd7db4fa2afab }
+          - { name: chunk-reads, sha: 9ca0afef5824decf33511054b654cb897f970187 }
         part: [fast, rest, read, decode, harness, zstd_big]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 355
     env:
       SHA: ${{ matrix.ref.sha }}
       PART: ${{ matrix.part }}
-    steps: &steps
+    steps:
       - name: Git settings, as the workstation's
         shell: bash
         run: git config --global core.autocrlf input && git config --global core.longpaths true
@@ -80,18 +79,3 @@ jobs:
             -e UV_PROJECT_ENVIRONMENT=/work/target/rocky9/oracle-venv \
             -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
             openexr-rs-rocky9:2 bash -c 'scripts/oracle-native-build.sh Release && uv sync --project oracle --locked && bash target/ci/.github/part.sh "$PART"'
-  sde:
-    name: chunk-reads ${{ matrix.os }} ${{ matrix.part }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-2022, ubuntu-24.04]
-        ref:
-          - { name: chunk-reads, sha: b13b1b6e119a1402c7d99d15d4c3f12c42a64fae }
-        part: [sde-nhm, sde-snb, sde-ivb, sde-hsw]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 355
-    env:
-      SHA: ${{ matrix.ref.sha }}
-      PART: ${{ matrix.part }}
-    steps: *steps

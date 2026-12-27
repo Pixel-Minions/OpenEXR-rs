@@ -37,8 +37,8 @@ case "$part" in
     sde-*)
         cpu="${part#sde-}"
         lib=internal_dwa
-        # On Linux SDE stops at an instruction the CPU lacks: the other unit tests need F16C itself
-        case "$(uname -s)-$cpu" in Linux-nhm | Linux-snb) lib=internal_dwa_direct ;; esac
+        # the other unit tests compare with the CPU's own AVX and F16C instructions
+        case "$cpu" in nhm | snb) lib=internal_dwa_direct ;; esac
         core=(cargo test -p openexr-rs-core --release --features heavy --no-fail-fast)
         scripts/sde.sh "$cpu" "${core[@]}" --lib "$lib" || rc=1
         scripts/sde.sh "$cpu" "${core[@]}" --test dwa_direct --test heavy_decode || rc=1
