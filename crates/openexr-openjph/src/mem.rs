@@ -10,7 +10,6 @@
 //! read).
 
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::ops::{Deref, DerefMut};
 
 use crate::arch::{BYTE_ALIGNMENT, calc_aligned_size};
@@ -23,30 +22,59 @@ const POOL_BYTES: usize = 256 << 20;
 /// (`mem_fixed_allocator`, `mem_elastic_allocator`); here each buffer, given back when it is
 /// dropped, serves the next chunk the thread decodes or encodes, instead of the allocator
 /// being asked again for each line of each chunk (which threads decoding at once contend for).
-#[derive(Default)]
 pub(crate) struct Pool<T> {
-    free: HashMap<usize, Vec<Vec<T>>>,
-    bytes: usize,
+    /// The buffers of 2^i elements.
+    free: [Vec<Vec<T>>; CLASSES],
+    /// The bytes of `free`'s buffers.
+    kept: usize,
+    /// The bytes of the buffers taken and not given back.
+    in_use: usize,
+    /// The most `in_use` has been.
+    peak: usize,
 }
 
+/// The size classes of a [`Pool`]: a power of two for each bit of a size.
+const CLASSES: usize = usize::BITS as usize;
+
 impl<T> Pool<T> {
-    /// A kept buffer of a class. When there is none, as many bytes of other classes are freed as
-    /// the new one will take: so what a thread holds, in use and kept, is never more than what
-    /// it held in use at once at some moment (the estimate of a read's memory rests on it).
+    const fn new() -> Pool<T> {
+        Pool {
+            free: [const { Vec::new() }; CLASSES],
+            kept: 0,
+            in_use: 0,
+            peak: 0,
+        }
+    }
+
+    /// A kept buffer of a class. When there is none, buffers of other classes are freed until
+    /// what the thread holds with the new one, in use and kept, is no more than the most it ever
+    /// had in use at once (the estimate of a read's memory rests on it).
     fn take(&mut self, class: usize) -> Option<Vec<T>> {
-        if let Some(v) = self.free.get_mut(&class).and_then(Vec::pop) {
-            self.bytes -= class * size_of::<T>();
+        let bytes = class * size_of::<T>();
+        self.in_use += bytes;
+        self.peak = self.peak.max(self.in_use);
+        if let Some(v) = self.free[class.ilog2() as usize].pop() {
+            self.kept -= bytes;
             return Some(v);
         }
-        let mut need = class * size_of::<T>();
-        while need > 0 && self.bytes > 0 {
-            let held = |(&c, v): (&usize, &Vec<Vec<T>>)| (c * v.len(), c);
-            let (_, c) = self.free.iter().map(held).max()?;
-            self.free.get_mut(&c).and_then(Vec::pop)?;
-            self.bytes -= c * size_of::<T>();
-            need = need.saturating_sub(c * size_of::<T>());
+        while self.in_use + self.kept > self.peak {
+            // (the class that holds the most)
+            let held = |i: &usize| (self.free[*i].len() << i, *i);
+            let i = (0..CLASSES).max_by_key(held)?;
+            self.free[i].pop()?;
+            self.kept -= size_of::<T>() << i;
         }
         None
+    }
+
+    fn give_back(&mut self, v: Vec<T>) {
+        let class = v.capacity();
+        let bytes = class * size_of::<T>();
+        self.in_use = self.in_use.saturating_sub(bytes);
+        if self.kept + bytes <= POOL_BYTES {
+            self.kept += bytes;
+            self.free[class.ilog2() as usize].push(v);
+        }
     }
 }
 
@@ -60,7 +88,7 @@ pub(crate) trait Poolable: Copy + Default + 'static {
 macro_rules! poolable {
     ($t:ty, $pool:ident, $pattern:expr) => {
         thread_local! {
-            static $pool: RefCell<Pool<$t>> = RefCell::new(Pool { free: HashMap::new(), bytes: 0 });
+            static $pool: RefCell<Pool<$t>> = const { RefCell::new(Pool::new()) };
         }
         impl Poolable for $t {
             const PATTERN: $t = $pattern;
@@ -120,13 +148,7 @@ impl<T: Poolable> Drop for Pooled<T> {
         if class == 0 || !class.is_power_of_two() {
             return;
         }
-        let bytes = class * size_of::<T>();
-        T::with_pool(move |p| {
-            if p.bytes + bytes <= POOL_BYTES {
-                p.bytes += bytes;
-                p.free.entry(class).or_default().push(v);
-            }
-        });
+        T::with_pool(move |p| p.give_back(v));
     }
 }
 

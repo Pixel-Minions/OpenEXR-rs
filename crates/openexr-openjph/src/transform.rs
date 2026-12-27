@@ -359,28 +359,7 @@ fn rev_horz_ana_t<T: RevInt>(
 ) {
     if width > 1 {
         // split src into ldst and hdst
-        let (mut dpl, mut dph, mut sp) = (lp0, hp0, 0usize);
-        let mut w = width;
-        if !even {
-            h[dph] = src[sp];
-            dph += 1;
-            sp += 1;
-            w -= 1;
-        }
-        while w > 1 {
-            l[dpl] = src[sp];
-            dpl += 1;
-            sp += 1;
-            h[dph] = src[sp];
-            dph += 1;
-            sp += 1;
-            w -= 2;
-        }
-        if w != 0 {
-            l[dpl] = src[sp];
-            w -= 1;
-        }
-        let _ = w;
+        split(src, &mut l[lp0..], &mut h[hp0..], width, even);
 
         // `lp` and `hp` swap their lines at each step
         let mut lp_is_l = true;
@@ -477,6 +456,47 @@ pub(crate) fn rev_horz_ana_gen(
     }
 }
 
+/// The horizontal transforms' split of a line's `width` samples into its low (`l`) and high (`h`)
+/// lines, the first sample low if the line starts at an `even` position. (In pairs, which the
+/// compiler vectorizes.)
+#[inline(always)]
+fn split<T: Copy>(src: &[T], l: &mut [T], h: &mut [T], width: u32, even: bool) {
+    let mut h = &mut h[..(width as usize + usize::from(!even)) >> 1];
+    let l = &mut l[..(width as usize + usize::from(even)) >> 1];
+    let mut src = &src[..width as usize];
+    if !even {
+        h[0] = src[0];
+        (h, src) = (&mut h[1..], &src[1..]);
+    }
+    let (pairs, last) = src.as_chunks::<2>();
+    for ((p, l), h) in pairs.iter().zip(l.iter_mut()).zip(h) {
+        (*l, *h) = (p[0], p[1]);
+    }
+    if let [last] = last {
+        l[pairs.len()] = *last;
+    }
+}
+
+/// [`split`] undone: the low and high lines interleaved into `dst`.
+#[inline(always)]
+fn combine<T: Copy>(dst: &mut [T], l: &[T], h: &[T], width: u32, even: bool) {
+    let mut h = &h[..(width as usize + usize::from(!even)) >> 1];
+    let l = &l[..(width as usize + usize::from(even)) >> 1];
+    let mut dst = &mut dst[..width as usize];
+    if !even {
+        dst[0] = h[0];
+        (h, dst) = (&h[1..], &mut dst[1..]);
+    }
+    let (pairs, last) = dst.as_chunks_mut::<2>();
+    let low = l.get(pairs.len());
+    for ((p, &l), &h) in pairs.iter_mut().zip(l).zip(h) {
+        *p = [l, h];
+    }
+    if let ([last], Some(&low)) = (last, low) {
+        *last = low;
+    }
+}
+
 /// Port of `gen_rev_horz_syn32` and `gen_rev_horz_syn64`
 /// (external/OpenJPH/src/core/transform/ojph_transform.cpp:514-668 @ OpenJPH 0.33.0): the low
 /// and high lines lifted back, in place, then interleaved into `dst`.
@@ -537,26 +557,7 @@ fn rev_horz_syn_t<T: RevInt>(
         }
 
         // combine both lsrc and hsrc into dst
-        let (mut sph, mut spl, mut dp) = (hp0, lp0, 0usize);
-        let mut w = width;
-        if !even {
-            dst[dp] = h[sph];
-            dp += 1;
-            sph += 1;
-            w -= 1;
-        }
-        while w > 1 {
-            dst[dp] = l[spl];
-            dp += 1;
-            spl += 1;
-            dst[dp] = h[sph];
-            dp += 1;
-            sph += 1;
-            w -= 2;
-        }
-        if w != 0 {
-            dst[dp] = l[spl];
-        }
+        combine(dst, &l[lp0..], &h[hp0..], width, even);
     } else if even {
         dst[0] = l[lp0];
     } else {
@@ -789,26 +790,7 @@ pub(crate) fn irv_horz_ana_gen(
     let (h, hp0) = hdst.raw_f32_mut();
     if width > 1 {
         // split src into ldst and hdst
-        let (mut dpl, mut dph, mut sp) = (lp0, hp0, 0usize);
-        let mut w = width;
-        if !even {
-            h[dph] = src[sp];
-            dph += 1;
-            sp += 1;
-            w -= 1;
-        }
-        while w > 1 {
-            l[dpl] = src[sp];
-            dpl += 1;
-            sp += 1;
-            h[dph] = src[sp];
-            dph += 1;
-            sp += 1;
-            w -= 2;
-        }
-        if w != 0 {
-            l[dpl] = src[sp];
-        }
+        split(src, &mut l[lp0..], &mut h[hp0..], width, even);
 
         let mut lp_is_l = true;
         let mut l_width = (width + u32::from(even)) >> 1; // low pass
@@ -948,26 +930,7 @@ pub(crate) fn irv_horz_syn_gen(
         }
 
         // combine both lsrc and hsrc into dst
-        let (mut sph, mut spl, mut dp) = (hp0, lp0, 0usize);
-        let mut w = width;
-        if !even {
-            dst[dp] = h[sph];
-            dp += 1;
-            sph += 1;
-            w -= 1;
-        }
-        while w > 1 {
-            dst[dp] = l[spl];
-            dp += 1;
-            spl += 1;
-            dst[dp] = h[sph];
-            dp += 1;
-            sph += 1;
-            w -= 2;
-        }
-        if w != 0 {
-            dst[dp] = l[spl];
-        }
+        combine(dst, &l[lp0..], &h[hp0..], width, even);
     } else if even {
         dst[0] = l[lp0];
     } else {

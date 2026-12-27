@@ -180,6 +180,7 @@ impl<'a> DecMel<'a> {
 
     /// Port of `mel_get_run` (external/OpenJPH/src/core/coding/ojph_block_decoder32.cpp:260-269
     /// @ OpenJPH 0.33.0).
+    #[inline(always)]
     pub(crate) fn get_run(&mut self) -> i32 {
         if self.num_runs == 0 {
             // if no runs, decode more bit from MEL segment
