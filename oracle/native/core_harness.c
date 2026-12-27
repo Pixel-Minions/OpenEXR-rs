@@ -1751,20 +1751,29 @@ chunks_one (
     if (rv == EXR_ERR_SUCCESS) rv = exr_decoding_initialize (f, p, &cin, &dec);
     if (rv == EXR_ERR_SUCCESS)
     {
-        size_t at = 0;
+        size_t at = 0, front = 0;
         for (int c = 0; c < dec.channel_count; ++c)
             total += (size_t) dec.channels[c].width * (size_t) dec.channels[c].height *
                      (size_t) dec.channels[c].bytes_per_element;
-        buf = (uint8_t*) calloc (total + 1, 1);
+        /* room for a row before the first (below) */
+        for (int c = 0; c < dec.channel_count; ++c)
+            if ((size_t) dec.channels[c].width * 4 > front)
+                front = (size_t) dec.channels[c].width * 4;
+        buf = (uint8_t*) calloc (front + total + 1, 1);
         if (!buf) return fail ("out of memory", EXR_ERR_OUT_OF_MEMORY);
         for (int c = 0; c < dec.channel_count; ++c)
         {
             exr_coding_channel_info_t* ch   = dec.channels + c;
             int64_t                    line = (int64_t) ch->width * ch->bytes_per_element;
-            levels_point (ch, chans->entries[c].pixel_type, buf + at, line);
+            uint8_t*                   ptr  = buf + front + at;
+            /* a chunk that starts between a channel's samples is pointed at the sample row
+             * before its first line, as the C++ library points it (fbY / ySampling) */
+            if (!tiled && cin.start_y % ch->y_samples != 0) ptr -= line;
+            levels_point (ch, chans->entries[c].pixel_type, ptr, line);
             at += (size_t) line * (size_t) ch->height;
         }
         rv = levels_run (f, p, &dec);
+        memmove (buf, buf + front, total);
     }
     fprintf (
         manifest, "%d\t%d\t%d\t%d\t%d\t%d\t%s\t", p, lx, ly, tiled ? x : 0, y, (int) rv,
