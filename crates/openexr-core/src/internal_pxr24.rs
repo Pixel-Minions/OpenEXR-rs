@@ -183,6 +183,22 @@ pub(crate) fn internal_exr_apply_pxr24(
     apply_pxr24_impl(encode)
 }
 
+/// The HALF loop of `undo_pxr24_impl` (src/lib/OpenEXRCore/internal_pxr24.c:353-361 @ v3.5.5):
+/// each pixel is the sum of the differences up to it, in 16 bits (upstream sums in 32 and stores
+/// the low 16), whole vectors of them first where there is a kernel.
+fn undo_half_differences(dout: &mut [[u8; 2]], hi: &[u8], lo: &[u8]) {
+    let n = crate::internal_zip_simd::undo_half_differences(dout, hi, lo);
+    let mut pixel = if n == 0 {
+        0
+    } else {
+        u16::from_le_bytes(dout[n - 1])
+    };
+    for ((d, &hi), &lo) in dout[n..].iter_mut().zip(&hi[n..]).zip(&lo[n..]) {
+        pixel = pixel.wrapping_add(u16::from_be_bytes([hi, lo]));
+        *d = pixel.to_le_bytes();
+    }
+}
+
 /// Port of `undo_pxr24_impl` (src/lib/OpenEXRCore/internal_pxr24.c:260-401 @ v3.5.5): inflates
 /// `compressed` into `scratch`, then rebuilds each line of each channel from its byte planes.
 fn undo_pxr24_impl(
@@ -247,11 +263,7 @@ fn undo_pxr24_impl(
                 // nothing on this line
             } else if dt == PixelType::HALF {
                 let (hi, lo) = ptr.split_at(wu);
-                let mut pixel = 0u16;
-                for ((d, &hi), &lo) in dout.as_chunks_mut::<2>().0.iter_mut().zip(hi).zip(lo) {
-                    pixel = pixel.wrapping_add(u16::from_be_bytes([hi, lo]));
-                    *d = pixel.to_le_bytes();
-                }
+                undo_half_differences(dout.as_chunks_mut::<2>().0, hi, lo);
             } else if dt == PixelType::UINT {
                 let (p01, p23) = ptr.split_at(2 * wu);
                 let ((p0, p1), (p2, p3)) = (p01.split_at(wu), p23.split_at(wu));
@@ -295,4 +307,36 @@ pub(crate) fn internal_exr_undo_pxr24(
     let rv = undo_pxr24_impl(decode, compressed, uncompressed, &mut scratch);
     decode.scratch_buffer_1 = Some(scratch);
     rv
+}
+
+#[cfg(test)]
+mod tests {
+    use super::undo_half_differences;
+
+    /// Each pixel as upstream's loop sums it (src/lib/OpenEXRCore/internal_pxr24.c:353-361
+    /// @ v3.5.5), in 32 bits with the low 16 stored, at every width around the vectors'.
+    #[test]
+    fn half_differences_sum_as_upstreams_loop() {
+        let mut state = 0x2545_F491_4F6C_DD1Du64;
+        let mut byte = || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            (state >> 32) as u8
+        };
+        for w in 0..=130usize {
+            let hi: Vec<u8> = (0..w).map(|_| byte()).collect();
+            let lo: Vec<u8> = (0..w).map(|_| byte()).collect();
+            let mut pixel = 0u32;
+            let expected: Vec<[u8; 2]> = (0..w)
+                .map(|x| {
+                    pixel = pixel.wrapping_add(u32::from(hi[x]) << 8 | u32::from(lo[x]));
+                    (pixel as u16).to_le_bytes()
+                })
+                .collect();
+            let mut dout = vec![[0xA5u8; 2]; w];
+            undo_half_differences(&mut dout, &hi, &lo);
+            assert_eq!(dout, expected, "width {w}");
+        }
+    }
 }

@@ -632,6 +632,18 @@ section. An entry says:
   pixels against Core's and the wheel's (`heavy_harness`, `heavy_decode`).
 - **Status:** fixed in the port as deviation D-25 (speed only).
 
+### I-41. PXR24 sums the differences of a HALF line a pixel at a time
+
+- **Upstream:** `undo_pxr24_impl` joins each pixel's two bytes and adds them to the pixel
+  before, one at a time (src/lib/OpenEXRCore/internal_pxr24.c:353-361 @ v3.5.5), where ZIP's
+  `reconstruct` does the same kind of sum in whole vectors.
+- **Who notices:** no output differs; PXR24 reads are slower than they need be. The port's loop
+  also ran 8% slower or faster by where the linker put it.
+- **The port:** sums eight pixels at a time with SSE2 (`internal_zip_simd.rs`).
+- **How it is checked:** against upstream's loop at every width up to 130
+  (`internal_pxr24.rs`), and the pixels against the wheel's (`heavy_decode`).
+- **Status:** fixed in the port as deviation D-26 (speed only).
+
 ## Undefined behaviour the port does not copy
 
 ### U-1. A string created from no data has an unset terminator

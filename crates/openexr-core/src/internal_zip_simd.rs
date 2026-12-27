@@ -10,6 +10,8 @@
 //! scalar versions' bytes (a prefix sum of bytes modulo 256, a byte interleave), so the port
 //! takes them wherever the CPU has the instructions.
 //!
+//! With them, the same kind of prefix sum for PXR24's HALF lines, which upstream leaves scalar.
+//!
 //! This file is on `cargo xtask guards`' `unsafe` allowlist (PLAN.md D8): each load and store
 //! is of 16 bytes inside the slice it is given, and each `target_feature` function is called
 //! only after the CPU reported the feature.
@@ -17,8 +19,9 @@
 
 #[cfg(target_arch = "x86_64")]
 use std::arch::x86_64::{
-    __m128i, _mm_add_epi8, _mm_extract_epi8, _mm_loadu_si128, _mm_set1_epi8, _mm_setzero_si128,
-    _mm_shuffle_epi8, _mm_slli_si128, _mm_storeu_si128, _mm_unpackhi_epi8, _mm_unpacklo_epi8,
+    __m128i, _mm_add_epi8, _mm_add_epi16, _mm_extract_epi8, _mm_loadu_si128, _mm_set1_epi8,
+    _mm_setzero_si128, _mm_shuffle_epi8, _mm_shuffle_epi32, _mm_shufflehi_epi16, _mm_slli_si128,
+    _mm_storeu_si128, _mm_unpackhi_epi8, _mm_unpacklo_epi8,
 };
 
 /// Port of the SSE4.1 `reconstruct` (src/lib/OpenEXRCore/internal_zip.c:49-94 @ v3.5.5), when
@@ -79,6 +82,57 @@ fn reconstruct_sse41(buf: &mut [u8]) {
         *b = d;
         prev = d;
     }
+}
+
+/// The first pixels of `undo_pxr24_impl`'s HALF loop (src/lib/OpenEXRCore/internal_pxr24.c:353-361
+/// @ v3.5.5), whole vectors of them: each is the sum, modulo 2^16, of the differences up to it,
+/// whose bytes are in `hi` and `lo`. The sums wrap, so their order doesn't change them. Returns
+/// how many it did.
+pub(crate) fn undo_half_differences(dout: &mut [[u8; 2]], hi: &[u8], lo: &[u8]) -> usize {
+    #[cfg(target_arch = "x86_64")]
+    {
+        // SAFETY: SSE2 is part of x86-64.
+        unsafe { undo_half_differences_sse2(dout, hi, lo) }
+    }
+    #[cfg(not(target_arch = "x86_64"))]
+    {
+        let _ = (dout, hi, lo);
+        0
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "sse2")]
+fn undo_half_differences_sse2(dout: &mut [[u8; 2]], hi: &[u8], lo: &[u8]) -> usize {
+    let dout = dout.as_chunks_mut::<16>().0;
+    let (hi, lo) = (hi.as_chunks::<16>().0, lo.as_chunks::<16>().0);
+    // the last pixel, in every lane
+    let mut last = _mm_setzero_si128();
+    let mut n = 0;
+    for ((d, hi), lo) in dout.iter_mut().zip(hi).zip(lo) {
+        // SAFETY: each pointer points at the 16 bytes of its array.
+        let (hi, lo) = unsafe {
+            (
+                _mm_loadu_si128(hi.as_ptr().cast()),
+                _mm_loadu_si128(lo.as_ptr().cast()),
+            )
+        };
+        let (d0, d1) = d.split_at_mut(8);
+        for (d, v) in [
+            (d0, _mm_unpacklo_epi8(lo, hi)),
+            (d1, _mm_unpackhi_epi8(lo, hi)),
+        ] {
+            let v = _mm_add_epi16(v, _mm_slli_si128::<2>(v));
+            let v = _mm_add_epi16(v, _mm_slli_si128::<4>(v));
+            let v = _mm_add_epi16(v, _mm_slli_si128::<8>(v));
+            let v = _mm_add_epi16(v, last);
+            last = _mm_shuffle_epi32::<0xFF>(_mm_shufflehi_epi16::<0xFF>(v));
+            // SAFETY: `d` is eight pixels of two bytes.
+            unsafe { _mm_storeu_si128(d.as_mut_ptr().cast(), v) };
+        }
+        n += 16;
+    }
+    n
 }
 
 /// Port of the SSE2 `interleave` (src/lib/OpenEXRCore/internal_zip.c:161-190 @ v3.5.5): the
