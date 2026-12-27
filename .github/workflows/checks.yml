@@ -20,7 +20,7 @@ jobs:
       matrix:
         os: [windows-2022, ubuntu-24.04]
         ref:
-          - { name: chunk-reads, sha: 9ca0afef5824decf33511054b654cb897f970187 }
+          - { name: chunk-reads, sha: 82f8a5e1675e86ef99e8910fd1e4f0bd3666b4d0 }
         part: [fast, rest, read, decode, harness, zstd_big]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 355
