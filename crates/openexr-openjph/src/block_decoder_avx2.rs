@@ -1009,6 +1009,236 @@ unsafe fn decode_cb_step2_32bit(
     true
 }
 
+/// Whether the CPU has the instructions of [`decode_with_scratch_avx512`].
+fn avx512() -> bool {
+    use std::arch::is_x86_feature_detected as has;
+    has!("avx512f")
+        && has!("avx512bw")
+        && has!("avx512vl")
+        && has!("avx512cd")
+        && has!("avx512vbmi2")
+        && has!("bmi1")
+        && has!("bmi2")
+        && has!("lzcnt")
+}
+
+/// The most bits of a sample's magnitude [`decode_four_quad32`] reads: with it a quad's bits,
+/// and the 7 of its first byte before them, are in 16 bytes.
+const FOUR_QUAD_MMSBP2: u32 = 30;
+
+/// [`decode_two_quad32_avx2`] for four quads: their 16 samples, quad by quad, and the values it
+/// ORs into `vn`, the second sample of each quad, then the fourth of each. The same
+/// integers, by AVX-512's instructions.
+///
+/// # Safety
+/// `dbuf` holds `limit + 24` bytes, and no element of `u_q` is over [`FOUR_QUAD_MMSBP2`].
+#[target_feature(enable = "avx512f,avx512bw,avx512vl,avx512cd,avx512vbmi2,bmi1,bmi2,lzcnt")]
+#[inline]
+unsafe fn decode_four_quad32(
+    inf_u_q: __m512i,
+    u_q: __m512i,
+    dbuf: *const u8,
+    limit: u32,
+    pos: &mut u32,
+    p: u32,
+) -> (__m512i, __m256i) {
+    let ones = _mm512_set1_epi32(1);
+    let twos = _mm512_set1_epi32(2);
+
+    // e_k, e_1 and rho of each sample, at bits 15, 11 and 7
+    let flags = _mm512_and_si512(inf_u_q, _mm512_set4_epi32(0x8880, 0x4440, 0x2220, 0x1110));
+    let sig = _mm512_test_epi32_mask(flags, flags);
+    let flags = _mm512_sllv_epi32(flags, _mm512_set4_epi32(0, 1, 2, 3));
+
+    // next e_k and m_n
+    let e_k = _mm512_srli_epi32::<15>(flags);
+    let m_n = _mm512_maskz_sub_epi32(sig, u_q, e_k);
+
+    // the bits before each sample of its quad, and those of each quad
+    let mut inc_sum = m_n;
+    inc_sum = _mm512_add_epi32(inc_sum, _mm512_bslli_epi128::<4>(inc_sum));
+    inc_sum = _mm512_add_epi32(inc_sum, _mm512_bslli_epi128::<8>(inc_sum));
+    let ex_sum = _mm512_bslli_epi128::<4>(inc_sum);
+    let lasts = _mm512_setr_epi32(3, 7, 11, 15, 3, 7, 11, 15, 3, 7, 11, 15, 3, 7, 11, 15);
+    let mut total = _mm512_castsi512_si128(_mm512_permutexvar_epi32(lasts, inc_sum));
+    total = _mm_add_epi32(total, _mm_bslli_si128::<4>(total));
+    total = _mm_add_epi32(total, _mm_bslli_si128::<8>(total));
+
+    // where each quad's bits start
+    let start = _mm_add_epi32(_mm_set1_epi32(*pos as i32), _mm_bslli_si128::<4>(total));
+    *pos = pos.wrapping_add(_mm_extract_epi32::<3>(total) as u32);
+    let off = _mm_min_epu32(_mm_srli_epi32::<3>(start), _mm_set1_epi32(limit as i32));
+    let (o0, o1) = (
+        _mm_cvtsi128_si64(off) as u64,
+        _mm_extract_epi64::<1>(off) as u64,
+    );
+    // SAFETY: the offsets are at most limit, and the caller's buffer holds limit + 24 bytes
+    let quad = |o: u64| unsafe { _mm_loadu_si128(dbuf.add(o as u32 as usize).cast()) };
+    let ms_vec = _mm512_castsi128_si512(quad(o0));
+    let ms_vec = _mm512_inserti32x4::<1>(ms_vec, quad(o0 >> 32));
+    let ms_vec = _mm512_inserti32x4::<2>(ms_vec, quad(o1));
+    let ms_vec = _mm512_inserti32x4::<3>(ms_vec, quad(o1 >> 32));
+
+    // the 32 bits from each sample's first one, of the two words they are in
+    let by_quad = _mm512_setr_epi32(0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3);
+    let bit = _mm512_castsi128_si512(_mm_and_si128(start, _mm_set1_epi32(7)));
+    let bit = _mm512_add_epi32(ex_sum, _mm512_permutexvar_epi32(by_quad, bit));
+    let word = _mm512_srli_epi32::<5>(bit);
+    let next = _mm512_castsi512_ps(_mm512_shuffle_epi32::<0b00_11_10_01>(ms_vec));
+    let lo = _mm512_permutevar_ps(_mm512_castsi512_ps(ms_vec), word);
+    let hi = _mm512_permutevar_ps(next, word);
+    let d = _mm512_shrdv_epi32(_mm512_castps_si512(lo), _mm512_castps_si512(hi), bit);
+
+    // find location of e_k and mask, then next e_1
+    let shift = _mm512_sllv_epi32(_mm512_sub_epi32(twos, e_k), _mm512_sub_epi32(u_q, ones));
+    let e_1 = _mm512_test_epi32_mask(flags, _mm512_set1_epi32(0x800));
+    let ms = _mm512_and_si512(d, _mm512_sub_epi32(shift, ones));
+    let ms = _mm512_mask_or_epi32(ms, e_1, ms, shift);
+    let sign = _mm512_slli_epi32::<31>(ms);
+    let ms = _mm512_or_si512(ms, ones); // bin center
+    let row = _mm512_sll_epi32(_mm512_add_epi32(ms, twos), _mm_cvtsi32_si128(p as i32 - 1));
+    let row = _mm512_maskz_or_epi32(sig, row, sign); // significant only
+
+    let vn = _mm512_setr_epi32(1, 5, 9, 13, 3, 7, 11, 15, 1, 5, 9, 13, 3, 7, 11, 15);
+    let vn = _mm512_maskz_permutexvar_epi32(0xFF, vn, _mm512_maskz_mov_epi32(sig, ms));
+    (row, _mm512_castsi512_si256(vn))
+}
+
+/// [`decode_cb_step2_32bit`] four quads at a time ([`decode_four_quad32`]), its `v_n` carried
+/// from one to the next in a register; two at a time for a last pair.
+///
+/// # Safety
+/// As [`decode_cb_step2_32bit`], and `mmsbp2` is at most [`FOUR_QUAD_MMSBP2`].
+#[target_feature(enable = "avx512f,avx512bw,avx512vl,avx512cd,avx512vbmi2,bmi1,bmi2,lzcnt")]
+#[allow(clippy::too_many_arguments)]
+unsafe fn decode_cb_step2_32bit_avx512(
+    scratch: *const u16,
+    decoded_data: *mut u32,
+    coded_data: *const u8,
+    width: u32,
+    height: u32,
+    stride: u32,
+    sstr: u32,
+    p: u32,
+    mmsbp2: u32,
+    lcup: i32,
+    scup: i32,
+) -> bool {
+    // (upstream zeroes 14 entries past width / 2 + 2 of v_n; the ones before are zeroed too,
+    // and nothing past them is read. The kappas are stored before they are read.)
+    let mut v_n_scratch = std::mem::MaybeUninit::<[u32; V_N_SIZE]>::uninit();
+    let vp = v_n_scratch.as_mut_ptr() as *mut u32;
+    let mut u_q_row = std::mem::MaybeUninit::<[u32; V_N_SIZE]>::uninit();
+    let up = u_q_row.as_mut_ptr() as *mut u32;
+
+    let dbuf_cap: u32 = 4096 * 32 / 8;
+    let mut dbuf = std::mem::MaybeUninit::<[u8; DBUF32]>::uninit();
+    let dbuf = dbuf.as_mut_ptr() as *mut u8;
+    // SAFETY (whole function): the function's contract, as decode_cb_step2_32bit's; a row
+    // stores four quads, 8 columns, only where the pairs of quads the width takes hold them.
+    unsafe {
+        let limit = destuff_frwd::<0xFF>(coded_data, lcup - scup, dbuf, dbuf_cap);
+        vp.write_bytes(0, (width / 2 + 2 + 14) as usize);
+        let mut pos: u32 = 0;
+        let most = _mm256_set1_epi32(mmsbp2 as i32);
+        let by_quad = _mm512_setr_epi32(0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3);
+        let by_row = _mm512_setr_epi32(0, 2, 4, 6, 8, 10, 12, 14, 1, 3, 5, 7, 9, 11, 13, 15);
+        let quads = (width.div_ceil(4) * 2) as usize;
+
+        let mut y = 0;
+        while y < height {
+            let sp = scratch.add((y as usize >> 1) * sstr as usize);
+            if y == 0 {
+                let mut q = 0;
+                while q < quads {
+                    let inf_u_q = _mm_loadl_epi64(sp.add(2 * q).cast());
+                    let u_q = _mm_srli_epi32::<16>(inf_u_q);
+                    if _mm_cmpgt_epi32_mask(u_q, _mm256_castsi256_si128(most)) != 0 {
+                        return false;
+                    }
+                    _mm_storel_epi64(up.add(q).cast(), u_q);
+                    q += 2;
+                }
+            } else {
+                let mut x = 0;
+                while x <= width {
+                    let q = (x >> 1) as usize;
+                    // 31 - count_leading_zeros of the row above's
+                    let mut v = _mm256_loadu_si256(vp.add(q).cast());
+                    v = _mm256_or_si256(v, _mm256_loadu_si256(vp.add(q + 1).cast()));
+                    v = _mm256_sub_epi32(_mm256_set1_epi32(31), _mm256_lzcnt_epi32(v));
+
+                    // 1 for a quad of one significant sample or none
+                    let inf_u_q = _mm256_loadu_si256(sp.add(2 * q).cast());
+                    let gamma = _mm256_and_si256(inf_u_q, _mm256_set1_epi32(0xF0));
+                    let less = _mm256_sub_epi32(gamma, _mm256_set1_epi32(1));
+                    v = _mm256_maskz_mov_epi32(_mm256_test_epi32_mask(gamma, less), v);
+                    v = _mm256_max_epi32(v, _mm256_set1_epi32(1));
+
+                    v = _mm256_add_epi32(_mm256_srli_epi32::<16>(inf_u_q), v);
+                    if _mm256_cmpgt_epi32_mask(v, most) != 0 {
+                        return false;
+                    }
+                    _mm256_storeu_si256(up.add(q).cast(), v);
+                    x += 16;
+                }
+            }
+
+            let dp = decoded_data.add(y as usize * stride as usize);
+            let two = _mm_set1_epi32(2); // for easy calculation of emax
+            let mut before = two;
+            let mut q = 0;
+            while q + 4 <= quads {
+                let inf_u_q = _mm512_castsi128_si512(_mm_loadu_si128(sp.add(2 * q).cast()));
+                let u_q = _mm512_castsi128_si512(_mm_loadu_si128(up.add(q).cast()));
+                let inf_u_q = _mm512_permutexvar_epi32(by_quad, inf_u_q);
+                let u_q = _mm512_permutexvar_epi32(by_quad, u_q);
+                let (row, vn) = decode_four_quad32(inf_u_q, u_q, dbuf, limit, &mut pos, p);
+
+                let row = _mm512_permutexvar_epi32(by_row, row);
+                let at = dp.add(2 * q);
+                _mm256_storeu_si256(at.cast(), _mm512_castsi512_si256(row));
+                _mm256_storeu_si256(
+                    at.add(stride as usize).cast(),
+                    _mm512_extracti64x4_epi64::<1>(row),
+                );
+
+                let fourth = _mm256_extracti128_si256::<1>(vn);
+                let vn = _mm_or_si128(_mm256_castsi256_si128(vn), two);
+                let vn = _mm_or_si128(vn, _mm_alignr_epi8::<12>(fourth, before));
+                _mm_storeu_si128(vp.add(q).cast(), vn);
+                before = fourth;
+                q += 4;
+            }
+            // the entry of the next quad, and one more, as upstream's stores of 4 leave them
+            let vn = _mm_or_si128(_mm_bsrli_si128::<12>(before), two);
+            _mm_storel_epi64(vp.add(q).cast(), vn);
+
+            if q < quads {
+                let two_quads = _mm256_setr_epi32(0, 0, 0, 0, 1, 1, 1, 1);
+                let inf_u_q = _mm256_castsi128_si256(_mm_loadl_epi64(sp.add(2 * q).cast()));
+                let u_q = _mm256_castsi128_si256(_mm_loadl_epi64(up.add(q).cast()));
+                let inf_u_q = _mm256_permutevar8x32_epi32(inf_u_q, two_quads);
+                let u_q = _mm256_permutevar8x32_epi32(u_q, two_quads);
+                let mut vn = two;
+                let row = decode_two_quad32_avx2(inf_u_q, u_q, dbuf, limit, &mut pos, p, &mut vn);
+                let by_row = _mm256_setr_epi32(0, 2, 4, 6, 1, 3, 5, 7);
+                let row = _mm256_permutevar8x32_epi32(row, by_row);
+                let at = dp.add(2 * q);
+                _mm_storeu_si128(at.cast(), _mm256_castsi256_si128(row));
+                _mm_storeu_si128(
+                    at.add(stride as usize).cast(),
+                    _mm256_extracti128_si256::<1>(row),
+                );
+                let first = _mm_cvtsi32_si128(*vp.add(q) as i32);
+                _mm_storeu_si128(vp.add(q).cast(), _mm_or_si128(first, vn));
+            }
+            y += 2;
+        }
+    }
+    true
+}
+
 /// Spreads the 16 bits of `bits` into the 16 bytes of a vector, 0xFF where set (the idiom of
 /// upstream's SPP and MRP: broadcast, select each byte's bit, compare).
 #[target_feature(enable = "avx2")]
@@ -1396,8 +1626,8 @@ fn tget<T: Copy>(tbl: &[T], i: usize) -> T {
 /// the VLC and MEL segments decoded into `scratch`, two entries (inf, u_q) per quad.
 ///
 /// # Safety
-/// `coded_data` holds `lcup` bytes with `2 <= scup <= min(lcup, 4079)`.
-#[target_feature(enable = "avx2")]
+/// The CPU supports AVX2; `coded_data` holds `lcup` bytes with `2 <= scup <= min(lcup, 4079)`.
+#[inline(always)]
 #[allow(clippy::too_many_arguments)]
 unsafe fn decode_cb_step1_vlc(
     scratch: &mut [u16],
@@ -1682,10 +1912,11 @@ thread_local! {
 /// (external/OpenJPH/src/core/coding/ojph_block_decoder_avx2.cpp:1819-1972 @ OpenJPH 0.33.0):
 /// decodes one codeblock, the cleanup, significance propagation and magnitude refinement
 /// passes. `None` when the buffers cannot hold every access upstream makes (the caller
-/// then uses the generic decoder; the codeblock layer always gives enough).
+/// then uses the generic decoder; the codeblock layer always gives enough). `wide` takes the
+/// build for AVX-512.
 ///
 /// # Safety
-/// The CPU supports AVX2.
+/// The CPU supports AVX2, and with `wide` what [`avx512`] asks for.
 #[target_feature(enable = "avx2")]
 #[allow(clippy::too_many_arguments)]
 pub(crate) unsafe fn ojph_decode_codeblock_avx2(
@@ -1699,6 +1930,7 @@ pub(crate) unsafe fn ojph_decode_codeblock_avx2(
     height: u32,
     stride: u32,
     stripe_causal: bool,
+    wide: bool,
 ) -> Option<bool> {
     // the accesses upstream makes, checked up front: rows of 4 below the height rounded up
     // to 4, 8 samples a store below the stride (a multiple of 8, at least the width); the
@@ -1805,7 +2037,12 @@ pub(crate) unsafe fn ojph_decode_codeblock_avx2(
         scratch[..scratch_zero].fill(0);
         // SAFETY: AVX2 (this function's), and the checks above
         unsafe {
-            decode_with_scratch(
+            let decode = if wide {
+                decode_with_scratch_avx512
+            } else {
+                decode_with_scratch
+            };
+            decode(
                 scratch,
                 coded_data,
                 decoded_data,
@@ -1910,6 +2147,105 @@ unsafe fn decode_with_scratch(
     Some(true)
 }
 
+/// [`decode_with_scratch`] built for the instructions of AVX-512's second generation, the
+/// 32-bit MagSgn pass four quads at a time.
+///
+/// # Safety
+/// As [`decode_with_scratch`], and [`avx512`] is true.
+#[target_feature(enable = "avx512f,avx512bw,avx512vl,avx512cd,avx512vbmi2,bmi1,bmi2,lzcnt")]
+#[allow(clippy::too_many_arguments)]
+unsafe fn decode_with_scratch_avx512(
+    scratch: &mut [u16; SCRATCH],
+    coded_data: &[u8],
+    decoded_data: &mut [u32],
+    missing_msbs: u32,
+    num_passes: u32,
+    lengths1: u32,
+    lengths2: u32,
+    width: u32,
+    height: u32,
+    stride: u32,
+    stripe_causal: bool,
+    p: u32,
+    lcup: i32,
+    scup: i32,
+    sstr: u32,
+) -> Option<bool> {
+    let mmsbp2 = missing_msbs + 2;
+
+    // step 1: decode VLC and MEL segments into scratch
+    // SAFETY: AVX2, and the checks above
+    unsafe {
+        decode_cb_step1_vlc(scratch, coded_data, lcup, scup, width, height, sstr);
+
+        // step2 we decode magsgn
+        let ok = if (16..=FOUR_QUAD_MMSBP2).contains(&mmsbp2) {
+            decode_cb_step2_32bit_avx512(
+                scratch.as_mut_ptr(),
+                decoded_data.as_mut_ptr(),
+                coded_data.as_ptr(),
+                width,
+                height,
+                stride,
+                sstr,
+                p,
+                mmsbp2,
+                lcup,
+                scup,
+            )
+        } else if mmsbp2 >= 16 {
+            decode_cb_step2_32bit(
+                scratch.as_mut_ptr(),
+                decoded_data.as_mut_ptr(),
+                coded_data.as_ptr(),
+                width,
+                height,
+                stride,
+                sstr,
+                p,
+                mmsbp2,
+                lcup,
+                scup,
+            )
+        } else {
+            decode_cb_step2_16bit(
+                scratch.as_mut_ptr(),
+                decoded_data.as_mut_ptr(),
+                coded_data.as_ptr(),
+                width,
+                height,
+                stride,
+                sstr,
+                p,
+                mmsbp2,
+                lcup,
+                scup,
+            )
+        };
+        if !ok {
+            return Some(false);
+        }
+
+        if num_passes > 1 {
+            decode_cb_spp_mrp(
+                scratch.as_mut_ptr(),
+                decoded_data.as_mut_ptr(),
+                coded_data.as_ptr(),
+                width,
+                height,
+                stride,
+                sstr,
+                p,
+                num_passes,
+                lengths1,
+                lengths2,
+                stripe_causal,
+            );
+        }
+    }
+    Some(true)
+}
+
 /// [`ojph_decode_codeblock_avx2`] where the CPU has AVX2 (upstream's level check,
 /// `get_cpu_ext_level() >= X86_CPU_EXT_LEVEL_AVX2`, implies it); `None` otherwise, or when the
 /// buffers cannot hold its accesses.
@@ -1942,6 +2278,107 @@ pub(crate) fn decode_codeblock_avx2(
             height,
             stride,
             stripe_causal,
+            avx512(),
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::bitbuffer_read::PREFIX_BUF_SIZE;
+    use crate::block_encoder::ojph_encode_codeblock32;
+
+    /// The build for AVX-512 decodes every codeblock as upstream's AVX2 loops do, also damaged
+    /// ones: codeblocks of many shapes and precisions, sparse and dense.
+    #[test]
+    fn the_avx512_build_decodes_as_the_avx2_one() {
+        if !avx512() {
+            return;
+        }
+        let mut x = 88172645463325252u64;
+        let mut random = || {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            x
+        };
+        let (mut decoded, mut refused) = (0, 0);
+        for (w, h) in [
+            (1, 1),
+            (4, 4),
+            (5, 2),
+            (8, 8),
+            (9, 3),
+            (13, 5),
+            (16, 1),
+            (23, 40),
+        ]
+        .into_iter()
+        .chain([
+            (64, 64),
+            (61, 64),
+            (128, 32),
+            (125, 31),
+            (32, 128),
+            (1024, 4),
+        ]) {
+            for msbs in [2u32, 8, 14, 15, 20, 27, 28, 29] {
+                for sparse in [0u64, 3, 30] {
+                    let stride = (w + 15) & !15;
+                    let n = (stride * h) as usize;
+                    // sign and magnitude, msbs bits of it below the sign
+                    let cb: Vec<u32> = (0..n)
+                        .map(|_| {
+                            let v = random();
+                            if sparse != 0 && v % (sparse + 1) != 0 {
+                                return 0;
+                            }
+                            let magnitude = (v >> 8) as u32 & ((1 << (msbs + 1)) - 1);
+                            let magnitude = magnitude >> ((v >> 40) % u64::from(msbs + 1));
+                            ((v >> 63) as u32) << 31 | magnitude << (30 - msbs)
+                        })
+                        .collect();
+                    let mut lengths = [0u32; 2];
+                    let mut coded = None;
+                    ojph_encode_codeblock32(&cb, msbs, 1, w, h, stride, &mut lengths, &mut coded)
+                        .expect("encodes");
+                    let coded = coded.expect("coded");
+                    let mut coded = coded[PREFIX_BUF_SIZE..].to_vec();
+                    for damage in 0..4 {
+                        if damage > 0 {
+                            let at = random() as usize % lengths[0] as usize;
+                            coded[at] = random() as u8;
+                        }
+                        let rows = ((h + 3) & !3) as usize;
+                        let decode = |wide| {
+                            let mut dec = vec![0u32; rows * stride as usize];
+                            // SAFETY: the CPU has AVX2 and what `avx512` asks for
+                            let ok = unsafe {
+                                ojph_decode_codeblock_avx2(
+                                    &coded, &mut dec, msbs, 1, lengths[0], 0, w, h, stride, false,
+                                    wide,
+                                )
+                            };
+                            let dec: Vec<u32> = (0..h * stride)
+                                .filter(|i| i % stride < w)
+                                .map(|i| dec[i as usize])
+                                .collect();
+                            (ok.expect("the buffers hold it"), dec)
+                        };
+                        let (ok, want) = decode(false);
+                        let (wide_ok, got) = decode(true);
+                        assert_eq!(ok, wide_ok, "{w}x{h} {msbs} {sparse} {damage}");
+                        if ok {
+                            assert!(want == got, "{w}x{h} {msbs} {sparse} {damage}");
+                            decoded += 1;
+                        } else {
+                            refused += 1;
+                        }
+                    }
+                }
+            }
+        }
+        assert!(decoded > 500 && refused > 20, "{decoded} {refused}");
     }
 }
