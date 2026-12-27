@@ -1029,15 +1029,112 @@ fn test_pxr24_compression() {
     test_comp(Compression::PXR24);
 }
 
-/// Port of `testB44Compression` (src/test/OpenEXRCoreTest/compression.cpp:1683-1687) @ v3.5.3.
+/// Port of `testB44UintRoundTrip` (src/test/OpenEXRCoreTest/compression.cpp:1684-1760
+/// @ v3.5.5): B44 stores UINT channels as-is, so a chunk with only UINT channels compresses to
+/// exactly its raw size. The reader then treats the chunk as uncompressed, so the encoder must
+/// store the original interleaved bytes rather than its per-channel scratch layout.
+fn check_b44_uint_round_trip(comp: Compression) {
+    let tempdir = make_temp_dir();
+    let fn_ = format!("{tempdir}b44_uint.exr");
+    let (a, b) = ([1u32, 2], [3u32, 4]);
+    let bytes = |v: u32| v.to_ne_bytes();
+
+    let mut f = Context::start_write(Some(&fn_), DefaultWriteMode::WriteFileDirectly, None)
+        .expect("exr_start_write");
+    let partidx = f.add_part(Some("scan"), Storage::SCANLINE).unwrap();
+    f.initialize_required_attr_simple(partidx, 1, 2, comp)
+        .unwrap();
+    for name in ["A", "B"] {
+        f.add_channel(
+            partidx,
+            Some(name),
+            PixelType::UINT,
+            PerceptualTreatment::LOGARITHMIC,
+            1,
+            1,
+        )
+        .unwrap();
+    }
+    f.write_header().unwrap();
+    let step = f.get_scanlines_per_chunk(partidx).unwrap();
+
+    let mut y = 0;
+    while y < 2 {
+        let cinfo = f.write_scanline_chunk_info(partidx, y).unwrap();
+        let mut encoder = f.encoding_initialize(partidx, &cinfo).unwrap();
+        let mut srcs: Vec<Vec<u8>> = Vec::new();
+        for (c, ch) in encoder.channels.iter_mut().enumerate() {
+            let src = if ch.channel_name[0] == b'A' { &a } else { &b };
+            srcs.push(src[y as usize..].iter().flat_map(|&v| bytes(v)).collect());
+            ch.data = Some(BufferRef {
+                buffer: c,
+                offset: 0,
+            });
+            ch.user_pixel_stride = 4;
+            ch.user_line_stride = 4;
+        }
+        f.encoding_choose_default_routines(partidx, &mut encoder)
+            .unwrap();
+        let ins: Vec<&[u8]> = srcs.iter().map(|s| &s[..]).collect();
+        f.encoding_run(partidx, &mut encoder, &ins).unwrap();
+        f.encoding_destroy(&mut encoder).unwrap();
+        y += step;
+    }
+    f.finish().unwrap();
+
+    let (mut ar, mut br) = ([0u32; 2], [0u32; 2]);
+    let f = Context::start_read(Some(&fn_), None).expect("exr_start_read");
+    let mut y = 0;
+    while y < 2 {
+        let cinfo = f.read_scanline_chunk_info(0, y).unwrap();
+        let mut decoder = f.decoding_initialize(0, &cinfo).unwrap();
+        let left = 2 - y as usize;
+        let mut dsts = vec![vec![0u8; left * 4]; decoder.channels.len()];
+        for (c, ch) in decoder.channels.iter_mut().enumerate() {
+            ch.data = Some(BufferRef {
+                buffer: c,
+                offset: 0,
+            });
+            ch.user_pixel_stride = 4;
+            ch.user_line_stride = 4;
+        }
+        f.decoding_choose_default_routines(0, &mut decoder).unwrap();
+        {
+            let mut outs: Vec<&mut [u8]> = dsts.iter_mut().map(|d| &mut d[..]).collect();
+            f.decoding_run(0, &mut decoder, &mut outs).unwrap();
+        }
+        for (c, ch) in decoder.channels.iter().enumerate() {
+            let to = if ch.channel_name[0] == b'A' {
+                &mut ar
+            } else {
+                &mut br
+            };
+            let rows = (cinfo.height as usize).min(left);
+            for (k, v) in dsts[c].as_chunks::<4>().0.iter().take(rows).enumerate() {
+                to[y as usize + k] = u32::from_ne_bytes(*v);
+            }
+        }
+        f.decoding_destroy(&mut decoder).unwrap();
+        y += step;
+    }
+    f.finish().unwrap();
+    let _ = std::fs::remove_file(&fn_);
+
+    assert_eq!(ar, [1, 2]);
+    assert_eq!(br, [3, 4]);
+}
+
+/// Port of `testB44Compression` (src/test/OpenEXRCoreTest/compression.cpp:1762-1767) @ v3.5.5.
 #[test]
 fn test_b44_compression() {
+    check_b44_uint_round_trip(Compression::B44);
     test_comp(Compression::B44);
 }
 
-/// Port of `testB44ACompression` (src/test/OpenEXRCoreTest/compression.cpp:1689-1693) @ v3.5.3.
+/// Port of `testB44ACompression` (src/test/OpenEXRCoreTest/compression.cpp:1769-1774) @ v3.5.5.
 #[test]
 fn test_b44a_compression() {
+    check_b44_uint_round_trip(Compression::B44A);
     test_comp(Compression::B44A);
 }
 
@@ -1151,7 +1248,49 @@ fn test_ht_channel_map() {
     assert!(!make_channel_map(&channels_2, &mut cs_to_file_ch));
 }
 
-/// Port of `testHTHeaderBounds` (src/test/OpenEXRCoreTest/compression.cpp:1778-1830) @ v3.5.3.
+/// Port of `testHTSmallChunkUncompressed`
+/// (src/test/OpenEXRCoreTest/compression.cpp:1873-1909 @ v3.5.5): a 1x1 image with one HALF or
+/// FLOAT channel is smaller than the HTJ2K chunk header, so the chunk is stored uncompressed.
+fn check_ht_small_chunk_uncompressed(comp: Compression, type_: PixelType) {
+    let src = [1u8, 2, 3, 4];
+    let tempdir = make_temp_dir();
+    let fn_ = format!("{tempdir}ht_small_chunk.exr");
+    let mut f = Context::start_write(Some(&fn_), DefaultWriteMode::WriteFileDirectly, None)
+        .expect("exr_start_write");
+    let partidx = f.add_part(Some("scan"), Storage::SCANLINE).unwrap();
+    f.initialize_required_attr_simple(partidx, 1, 1, comp)
+        .unwrap();
+    f.add_channel(
+        partidx,
+        Some("Y"),
+        type_,
+        PerceptualTreatment::LOGARITHMIC,
+        1,
+        1,
+    )
+    .unwrap();
+    f.write_header().unwrap();
+    let cinfo = f.write_scanline_chunk_info(partidx, 0).unwrap();
+    let mut encoder = f.encoding_initialize(partidx, &cinfo).unwrap();
+    let stride = if type_ == PixelType::HALF { 2 } else { 4 };
+    encoder.channels[0].data = Some(BufferRef {
+        buffer: 0,
+        offset: 0,
+    });
+    encoder.channels[0].user_pixel_stride = stride;
+    encoder.channels[0].user_line_stride = stride;
+    f.encoding_choose_default_routines(partidx, &mut encoder)
+        .unwrap();
+    f.encoding_run(partidx, &mut encoder, &[&src]).unwrap();
+
+    assert_eq!(encoder.compressed_bytes as u64, encoder.packed_bytes as u64);
+
+    f.encoding_destroy(&mut encoder).unwrap();
+    f.finish().unwrap();
+    let _ = std::fs::remove_file(&fn_);
+}
+
+/// Port of `testHTHeaderBounds` (src/test/OpenEXRCoreTest/compression.cpp:1911-1979) @ v3.5.5.
 #[test]
 fn test_ht_header_bounds() {
     use crate::internal_ht_common::{HeaderMagic, make_channel_map, read_header, write_header};
@@ -1215,6 +1354,19 @@ fn test_ht_header_bounds() {
     bad_nch[HEADER_SZ] = 0;
     bad_nch[HEADER_SZ + 1] = 32;
     assert!(read_header_throws(&bad_nch[..hdr_sz]));
+
+    // chunks smaller than the header (e.g. a single HALF or FLOAT sample) must be rejected, so
+    // the encoder falls back to storing the chunk uncompressed
+    for sz in 0..hdr_sz {
+        assert!(write_header(&mut buf, sz, &cs_to_file_ch, HeaderMagic::V1).is_err());
+    }
+
+    // and end to end, the encoder stores such chunks uncompressed
+    for comp in [Compression::HTJ2K256, Compression::HTJ2K32] {
+        for type_ in [PixelType::HALF, PixelType::FLOAT] {
+            check_ht_small_chunk_uncompressed(comp, type_);
+        }
+    }
 }
 
 /// Port of `testDeepNoCompression` (src/test/OpenEXRCoreTest/compression.cpp:1987-1989)

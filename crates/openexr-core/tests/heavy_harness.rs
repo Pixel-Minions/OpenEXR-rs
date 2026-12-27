@@ -688,36 +688,6 @@ fn port_recompress(
     dst.finish()
 }
 
-/// Whether `chunk` (as Core wrote it) is a tile of a level above 0 at the level's right or
-/// bottom edge: the tiles whose size upstream's `exr_write_tile_chunk_info` clips against the
-/// data window and the port against the level (D-17, I-21).
-fn level_edge_tile(src: &Context, p: i32, chunk: &[u8], multipart: bool) -> bool {
-    if src.get_storage(p).ok() != Some(Storage::TILED) {
-        return false;
-    }
-    let o = if multipart { 4 } else { 0 };
-    let at = |k: usize| i32::from_le_bytes(chunk[o + 4 * k..o + 4 * k + 4].try_into().unwrap());
-    let (tx, ty, lx, ly) = (at(0), at(1), at(2), at(3));
-    if lx == 0 && ly == 0 {
-        return false;
-    }
-    let (tw, th, _, _) = src.get_tile_descriptor(p).unwrap();
-    let Ok((lw, lh)) = src.get_level_sizes(p, lx, ly) else {
-        return false;
-    };
-    i64::from(tx + 1) * i64::from(tw) > i64::from(lw)
-        || i64::from(ty + 1) * i64::from(th) > i64::from(lh)
-}
-
-/// Whether part `p` of `src` has a half channel.
-fn has_half(src: &Context, p: usize) -> bool {
-    src.get_channels(p as i32)
-        .unwrap()
-        .entries()
-        .iter()
-        .any(|e| e.pixel_type == PixelType::HALF)
-}
-
 /// Whether the port opens `path` without a message, and it holds no deep part: a source both
 /// can rewrite.
 fn clean_source(path: &Path) -> bool {
@@ -886,7 +856,6 @@ fn files_written_by_core_alone_as_core_writes_them() {
             compared += 1;
             let (ha, ca) = file_parts(&a);
             let (hb, cb) = file_parts(&b);
-            let b44 = matches!(comp, Compression::B44 | Compression::B44A);
             let decreasing = (0..src.get_count())
                 .any(|p| src.get_lineorder(p).unwrap() == LineOrder::DECREASING_Y);
             if ha != hb {
@@ -898,25 +867,8 @@ fn files_written_by_core_alone_as_core_writes_them() {
                     if x == y {
                         continue;
                     }
-                    if b44 && !has_half(&src, p) {
-                        deviations += 1; // D-18 (I-23): the port keeps the packed bytes
-                        continue;
-                    }
-                    let multipart = src.get_count() > 1;
-                    let mut bad = Vec::new();
-                    for (i, (cx, cy)) in x.iter().zip(y).enumerate() {
-                        if cx == cy {
-                            continue;
-                        }
-                        if level_edge_tile(&src, p as i32, cx, multipart) {
-                            deviations += 1; // D-17 (I-21): the port clips against the level
-                        } else {
-                            bad.push(i);
-                        }
-                    }
-                    if !bad.is_empty() {
-                        differing.push(format!("{what}: part {p}: chunks differ: {bad:?}"));
-                    }
+                    let bad: Vec<usize> = (0..x.len()).filter(|&i| x[i] != y[i]).collect();
+                    differing.push(format!("{what}: part {p}: chunks differ: {bad:?}"));
                 }
             } else if a != b && !decreasing {
                 // only a decreasing-Y part may store the same chunks in another order (D-14)

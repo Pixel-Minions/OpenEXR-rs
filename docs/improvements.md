@@ -228,8 +228,11 @@ section. An entry says:
   of such tiles is too large, the encode pipeline packs a whole tile, and the file written
   does not read back (the reader refuses the chunk's sizes).
 - **A fix:** clip as the read side does. Level 0 gives the same sizes both ways.
-- **Status:** **fixed**, deviation D-17 (owner, 2026-11-07, "anything that is a bug we can
-  fix") (`crates/openexr-core/src/chunk_write.rs`); checked by
+- **Status:** **closed**: 3.5.4 clips against the level too (#2758, `chunk.c:2014-2026`
+  @ v3.5.5), and the port has upstream's code (`crates/openexr-core/src/chunk_write.rs`). It
+  was deviation D-17 until then. Checked by upstream's `testWriteTileChunkInfo`, by
+  `heavy_harness::files_written_by_core_alone_as_core_writes_them`, which no longer leaves
+  such tiles out, and by
   `chunk_write::tests::decreasing_mipmapped_tiles_go_in_the_cpp_librarys_order`, whose
   mipmapped file reads back tile by tile.
 
@@ -255,11 +258,12 @@ section. An entry says:
   platform. It would change both wheels' bytes for such pixels, so it waits for the owner.
 - **Status:** matched; listed for the owner's review.
 
-### I-23. B44 and PXR24 keep a result exactly the packed size
+### I-23. PXR24 (and B44, until 3.5.4) keeps a result exactly the packed size
 
-- **Upstream:** the B44 and PXR24 compressors fall back to the packed bytes only when their
-  result is larger (`nOut > encode->packed_bytes`,
-  `src/lib/OpenEXRCore/internal_b44.c:496-504` and `internal_pxr24.c:230-238` @ v3.5.3); RLE,
+- **Upstream:** the PXR24 compressor falls back to the packed bytes only when its result is
+  larger (`nOut > encode->packed_bytes`, `src/lib/OpenEXRCore/internal_pxr24.c:230-238`
+  @ v3.5.5), and so did B44's in 3.5.3; 3.5.4 fixed B44 (#2734, `internal_b44.c:496-504`
+  @ v3.5.5). RLE,
   ZIP, PIZ and DWA fall back when it is not smaller, as the C++ library does. A chunk whose
   size is its unpacked size is read as raw data (`compression.c:676-692`), so a B44 or B44A
   chunk without half channels (whose "compressed" data is its channels' bytes, reordered by
@@ -270,8 +274,9 @@ section. An entry says:
   values of each channel of a float-only image differ when read back).
 - **A fix:** fall back when the result is not smaller, as the other codecs and the C++
   library do. The files written then read back, and equal the wheel's.
-- **Status:** **fixed**, deviation D-18 (owner, 2026-11-07, "anything that is a bug we can
-  fix") (`crates/openexr-core/src/internal_b44.rs`, `internal_pxr24.rs`); checked by
+- **Status:** **closed** for B44 and B44A, whose code is upstream's again; **fixed** for
+  PXR24, deviation D-18 (owner, 2026-11-07, "anything that is a bug we can fix")
+  (`crates/openexr-core/src/internal_pxr24.rs`); checked by upstream's `testB44UintRoundTrip` and
   `heavy_decode::images_encode_from_their_pixels_as_the_wheel_wrote_them`.
 
 ### I-24. OpenJPH gives a component's quantization step to the default when it has no QCC

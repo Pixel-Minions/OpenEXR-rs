@@ -339,16 +339,16 @@ const HEADER_SZ: usize = 6;
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct RangeError;
 
-/// Port of `write_header` (src/lib/OpenEXRCore/internal_ht_common.cpp:286-305 @ v3.5.3): the
-/// header into the first `max_sz` bytes of `buffer`; its size. Upstream's payload writer is
-/// given `max_sz - HEADER_SZ` bytes, which wraps below 6 bytes; the header's own 6 bytes then
-/// do not fit, and the range error is the same.
+/// Port of `write_header` (src/lib/OpenEXRCore/internal_ht_common.cpp:286-310 @ v3.5.5): the
+/// header into the first `max_sz` bytes of `buffer`; its size.
 pub(crate) fn write_header(
     buffer: &mut [u8],
     max_sz: usize,
     map: &[CodestreamChannelInfo],
     magic: HeaderMagic,
 ) -> Result<usize, RangeError> {
+    // chunks can be smaller than the fixed header (a single HALF or FLOAT sample), so check
+    // before computing the payload space
     if max_sz < HEADER_SZ {
         return Err(RangeError);
     }

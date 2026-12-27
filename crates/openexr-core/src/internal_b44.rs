@@ -201,7 +201,7 @@ fn word(buf: &[u8], at: usize) -> u16 {
     u16::from_ne_bytes([buf[at], buf[at + 1]])
 }
 
-/// Port of `compress_b44_impl` (src/lib/OpenEXRCore/internal_b44.c:339-506 @ v3.5.3): the B44
+/// Port of `compress_b44_impl` (src/lib/OpenEXRCore/internal_b44.c:339-506 @ v3.5.5): the B44
 /// (`flat_field` false) or B44A compressor; data it would make larger is stored as it is.
 fn compress_b44_impl(
     encode: &mut EncodePipeline,
@@ -369,8 +369,6 @@ fn compress_b44_impl(
         scratch += n_bytes as usize;
     }
 
-    // (upstream keeps a result of exactly the packed size, which then reads back as raw
-    // data: D-18 keeps the packed bytes, as the C++ library does)
     if n_out >= encode.packed_bytes {
         out[..packed_bytes].copy_from_slice(packed);
         n_out = encode.packed_bytes;
