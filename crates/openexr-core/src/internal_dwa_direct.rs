@@ -42,7 +42,7 @@ use crate::internal_huf::HufValues;
 use crate::internal_rle::internal_rle_decompress;
 use crate::internal_zip::internal_zip_reconstruct_bytes;
 use crate::openexr_attr::{Compression, PixelType, Storage};
-use openexr_deflate::Decompressor;
+use openexr_deflate::{Decompressor, LibdeflateResult};
 
 use crate::unpack::{
     half_to_float_buffer, is_default_unpack, is_planar_half_to_float, unpack_samples,
@@ -263,6 +263,7 @@ fn run(decode: &DecodePipeline<'_>, outs: &mut [&mut [u8]], read: bool) -> Optio
         line: Kept::reused(4 * w),
     };
 
+    let mut at = planes(&dwa);
     let planar = Planar {
         rle: match wanted(CompressorScheme::Rle) {
             true => Some(rle_planes(&counters, packed.get(rle_part)?, &room)?),
@@ -274,22 +275,18 @@ fn run(decode: &DecodePipeline<'_>, outs: &mut [&mut [u8]], read: bool) -> Optio
                 if size > room.planar_unc[CompressorScheme::Unknown as usize] {
                     return None;
                 }
-                // up to the end of the last channel wanted, with room for the match across it
-                let end = unknown_end(&dwa, &dests)?;
-                let room = usize::try_from(size.min(end + 258)).ok()?;
-                let mut b = Kept::<u8>::reused(room);
-                let data = packed.get(unknown_part)?;
-                if end < size {
-                    let n = Decompressor::new().zlib_decompress_front(data, &mut b)? as u64;
-                    (n >= end).then_some(Some(b))?
-                } else {
-                    // all of it: a stream that goes on past its size is damaged
-                    (uncompress_buffer(data, &mut b).ok()? as u64 == size).then_some(Some(b))?
-                }
+                let size = usize::try_from(size).ok()?;
+                Some(unknown_data(
+                    &dwa,
+                    &dests,
+                    packed.get(unknown_part)?,
+                    size,
+                    &mut at,
+                )?)
             }
             false => None,
         },
-        at: planes(&dwa),
+        at,
         size: w * usize::try_from(chunk.height).ok()?,
         w,
     };
@@ -574,15 +571,77 @@ fn planes(dwa: &DwaCompressor) -> Vec<usize> {
         .collect()
 }
 
-/// Where the last wanted channel ends in the unknown data.
-fn unknown_end(dwa: &DwaCompressor, dests: &[Option<Dest>]) -> Option<u64> {
-    let at = planes(dwa);
-    dwa.channel_data
-        .iter()
-        .enumerate()
-        .filter(|(c, cd)| dests[*c].is_some() && cd.compression == CompressorScheme::Unknown)
-        .map(|(c, cd)| at[c].saturating_add(cd.planar_unc_size) as u64)
-        .max()
+/// The bytes of the unknown data looked at together when only some of it is kept.
+const PIECES: usize = 256 << 10;
+
+/// The unknown data's bytes, `size` of them, `at` their channels' places; only the wanted
+/// channels' where others are there too, `at` then moved to where theirs are. All of the
+/// stream is inflated and its checksum compared either way, as upstream's stages do: the
+/// channels share one stream, and damage anywhere in it may be in the ones wanted.
+fn unknown_data(
+    dwa: &DwaCompressor,
+    dests: &[Option<Dest>],
+    data: &[u8],
+    size: usize,
+    at: &mut [usize],
+) -> Option<Kept<u8>> {
+    // each wanted channel's bytes in the stream, in its order, and where they are kept
+    let mut kept: Vec<(usize, usize, usize)> = Vec::new();
+    let mut room = 0usize;
+    for (c, cd) in dwa.channel_data.iter().enumerate() {
+        if dests[c].is_none() || cd.compression != CompressorScheme::Unknown {
+            continue;
+        }
+        let end = at[c].checked_add(cd.planar_unc_size)?;
+        if end > size {
+            return None;
+        }
+        kept.push((at[c], end, room));
+        room = room.checked_add(cd.planar_unc_size)?;
+    }
+    if room == size {
+        let mut b = Kept::<u8>::reused(size);
+        return (uncompress_buffer(data, &mut b).ok()? == size).then_some(b);
+    }
+
+    let mut b = Kept::<u8>::reused(room);
+    let mut window = Kept::<u8>::reused(PIECES);
+    let (mut first, mut read) = (0, 0);
+    let result = Decompressor::new().zlib_decompress_pieces(
+        data,
+        size,
+        &mut window,
+        &mut read,
+        |from, piece| {
+            let to = from + piece.len();
+            while let Some(&(start, end, _)) = kept.get(first)
+                && end <= from
+                && start <= end
+            {
+                first += 1;
+            }
+            for &(start, end, place) in &kept[first..] {
+                if start >= to {
+                    break;
+                }
+                let (a, z) = (start.max(from), end.min(to));
+                if a < z {
+                    b[place + a - start..place + z - start]
+                        .copy_from_slice(&piece[a - from..z - from]);
+                }
+            }
+        },
+    );
+    if result != LibdeflateResult::Success || read != data.len() {
+        return None;
+    }
+    let mut places = kept.iter().map(|k| k.2);
+    for (c, cd) in dwa.channel_data.iter().enumerate() {
+        if dests[c].is_some() && cd.compression == CompressorScheme::Unknown {
+            at[c] = places.next()?;
+        }
+    }
+    Some(b)
 }
 
 /// The RLE data's bytes, by planes.

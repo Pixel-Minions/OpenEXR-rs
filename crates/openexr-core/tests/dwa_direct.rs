@@ -80,8 +80,8 @@ fn paint(rng: &mut Rng, ch: &CodingChannelInfo, out: &mut [u8]) {
     }
 }
 
-/// A DWA file of random size, window, channels and pixels.
-fn random_file(rng: &mut Rng) -> Vec<u8> {
+/// A file in memory and what writes to it.
+fn memory_writer(dwa_quality: f32) -> (Memory, Initializer) {
     let mem: Memory = Arc::default();
     let to = mem.clone();
     let init = Initializer {
@@ -94,9 +94,15 @@ fn random_file(rng: &mut Rng) -> Vec<u8> {
             m[at as usize..end].copy_from_slice(data);
             data.len() as i64
         })),
-        dwa_quality: [45.0, 0.0, 300.0][below(rng, 3)],
+        dwa_quality,
         ..quiet()
     };
+    (mem, init)
+}
+
+/// A DWA file of random size, window, channels and pixels.
+fn random_file(rng: &mut Rng) -> Vec<u8> {
+    let (mem, init) = memory_writer([45.0, 0.0, 300.0][below(rng, 3)]);
     let mut f = Context::start_write(
         Some("memory"),
         DefaultWriteMode::WriteFileDirectly,
@@ -461,4 +467,130 @@ fn damage_is_refused_as_the_stages_refuse_it() {
         }
     }
     assert!(refused > 100, "{refused} refused, {unseen} unseen");
+}
+
+/// A DWAB file of `n` channels no rule names, noise in each, and a color set.
+fn unknown_file(rng: &mut Rng, n: usize) -> Vec<u8> {
+    let (mem, init) = memory_writer(45.0);
+    let mut f = Context::start_write(
+        Some("memory"),
+        DefaultWriteMode::WriteFileDirectly,
+        Some(init),
+    )
+    .unwrap();
+    f.add_part(Some("p"), Storage::SCANLINE).unwrap();
+    f.initialize_required_attr_simple(0, 300, 40, Compression::DWAB)
+        .unwrap();
+    let named = (0..n).map(|i| format!("key{i:02}.red"));
+    for name in named.chain(["R".into(), "G".into(), "B".into()]) {
+        f.add_channel(
+            0,
+            Some(&name),
+            PixelType::HALF,
+            PerceptualTreatment::LOGARITHMIC,
+            1,
+            1,
+        )
+        .unwrap();
+    }
+    f.write_header().unwrap();
+    let cinfo = f.write_scanline_chunk_info(0, 0).unwrap();
+    let mut enc = f.encoding_initialize(0, &cinfo).unwrap();
+    let mut bufs = planar(&mut enc.channels);
+    for b in &mut bufs {
+        for s in b.as_chunks_mut::<2>().0 {
+            // (few values, for the stream to be of matches as well as literals)
+            *s = (0x3800 + (rng.next_u32() & 0x3f) as u16).to_ne_bytes();
+        }
+    }
+    f.encoding_choose_default_routines(0, &mut enc).unwrap();
+    let ins: Vec<&[u8]> = bufs.iter().map(|b| &b[..]).collect();
+    f.encoding_run(0, &mut enc, &ins).unwrap();
+    f.finish().unwrap();
+    std::mem::take(&mut *mem.lock().unwrap())
+}
+
+/// The channels no rule names share one deflate stream: damage anywhere in it is refused as
+/// upstream's stages refuse it, whichever of them are wanted; and not looked at when none is.
+#[test]
+fn damage_to_another_unknown_channel_is_refused() {
+    let mut rng = Rng::new(0x6477_6120_0004);
+    let file = unknown_file(&mut rng, 24);
+    let whole = open(file.clone()).unwrap();
+    let cinfo = chunks(&whole)[0];
+    let chans = whole
+        .decoding_initialize(0, &cinfo)
+        .unwrap()
+        .channels
+        .clone();
+    // the wanted channels, a buffer each
+    let layout_of = |wanted: &dyn Fn(&str) -> bool| {
+        let mut l = Layout {
+            channels: vec![None; chans.len()],
+            sizes: Vec::new(),
+            skip: 0,
+            ignore: 0,
+            clash: false,
+        };
+        for (c, ch) in chans.iter().enumerate() {
+            if wanted(std::str::from_utf8(&ch.channel_name).unwrap()) {
+                let at = BufferRef {
+                    buffer: l.sizes.len(),
+                    offset: 0,
+                };
+                l.channels[c] = Some((at, ch.data_type, 2, 2 * ch.width));
+                l.sizes.push((2 * ch.width * ch.height) as usize);
+            }
+        }
+        l
+    };
+    let first = layout_of(&|n| n == "key00.red");
+    let some = layout_of(&|n| ["key03.red", "key04.red", "key20.red", "G"].contains(&n));
+    let colors = layout_of(&|n| ["R", "G", "B"].contains(&n));
+    for l in [&first, &some, &colors] {
+        let (want, staged) = decode(&whole, &cinfo, l, true);
+        let (got, bytes) = decode(&whole, &cinfo, l, false);
+        assert!(!want.unwrap() && got.unwrap() && bytes == staged);
+    }
+
+    // the stream follows the counters and the channel rules; its size is the first counter's
+    // third (version, unknown uncompressed, unknown compressed)
+    let at = cinfo.data_offset as usize;
+    let word = |i: usize| u64::from_le_bytes(file[at + 8 * i..at + 8 * i + 8].try_into().unwrap());
+    let size = word(2) as usize;
+    let rules = usize::from(u16::from_le_bytes([file[at + 88], file[at + 89]]));
+    let stream = at + 88 + rules;
+    assert_eq!(word(1) as usize, 24 * 2 * 300 * 40);
+    let (mut refused, mut decoded) = (0, 0);
+    for i in 0..200 {
+        let mut bad = file.clone();
+        // its last bytes are the checksum
+        let place = if i < 4 {
+            size - 1 - i
+        } else {
+            2 + below(&mut rng, size - 2)
+        };
+        bad[stream + place] ^= 1 << below(&mut rng, 8);
+        let f = open(bad).unwrap();
+        for l in [&first, &some] {
+            let (want, staged) = decode(&f, &cinfo, l, true);
+            let (got, bytes) = decode(&f, &cinfo, l, false);
+            match (want, got) {
+                (Err(a), Err(b)) => {
+                    assert_eq!((a.code, a.message), (b.code, b.message));
+                    refused += 1;
+                }
+                // (bits of the stream that mean nothing)
+                (Ok(_), Ok(_)) => {
+                    assert!(bytes == staged);
+                    decoded += 1;
+                }
+                (a, b) => panic!("byte {place}: {a:?}, {b:?}"),
+            }
+        }
+        let (got, bytes) = decode(&f, &cinfo, &colors, false);
+        assert!(got.unwrap(), "byte {place}");
+        assert!(bytes == decode(&whole, &cinfo, &colors, false).1);
+    }
+    assert!(refused > 390, "{refused} refused, {decoded} decoded");
 }

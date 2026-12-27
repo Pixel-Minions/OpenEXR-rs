@@ -13,15 +13,16 @@
 #![allow(unsafe_code)]
 
 use crate::LibdeflateResult;
-use crate::deflate_decompress::Decompressor;
+use crate::deflate_decompress::{Decompressor, Window};
 
 /// The BMI2 build's result, or `None` (having done nothing) when the CPU lacks BMI2.
-pub(crate) fn deflate_decompress_bmi2(
+pub(crate) fn deflate_decompress_bmi2<W: Window>(
     d: &mut Decompressor,
     input: &[u8],
     out: &mut [u8],
     actual_in_nbytes_ret: Option<&mut usize>,
     actual_out_nbytes_ret: Option<&mut usize>,
+    window: &mut W,
 ) -> Option<LibdeflateResult> {
     use std::sync::OnceLock;
     static BMI2: OnceLock<bool> = OnceLock::new();
@@ -29,16 +30,32 @@ pub(crate) fn deflate_decompress_bmi2(
         return None;
     }
     // SAFETY: the CPU has BMI2.
-    Some(unsafe { decompress(d, input, out, actual_in_nbytes_ret, actual_out_nbytes_ret) })
+    Some(unsafe {
+        decompress(
+            d,
+            input,
+            out,
+            actual_in_nbytes_ret,
+            actual_out_nbytes_ret,
+            window,
+        )
+    })
 }
 
 #[target_feature(enable = "bmi2")]
-fn decompress(
+fn decompress<W: Window>(
     d: &mut Decompressor,
     input: &[u8],
     out: &mut [u8],
     actual_in_nbytes_ret: Option<&mut usize>,
     actual_out_nbytes_ret: Option<&mut usize>,
+    window: &mut W,
 ) -> LibdeflateResult {
-    d.decompress_template(input, out, actual_in_nbytes_ret, actual_out_nbytes_ret)
+    d.decompress_template(
+        input,
+        out,
+        actual_in_nbytes_ret,
+        actual_out_nbytes_ret,
+        window,
+    )
 }

@@ -397,9 +397,26 @@ pub struct Decompressor {
     sorted_syms: [u16; DEFLATE_MAX_NUM_SYMS],
     static_codes_loaded: bool,
     litlen_tablebits: u32,
-    /// How many bytes were written when the last stream ran out of room (`InsufficientSpace`;
-    /// no upstream counterpart).
-    pub(crate) reached: usize,
+}
+
+/// What becomes of the output when its buffer fills (no upstream counterpart).
+pub(crate) trait Window {
+    /// Whether anything does: `false` is upstream's decompressor, which stops there.
+    const SLIDES: bool;
+    /// Takes the bytes of `out` up to `next` that it has not taken yet and moves the last ones,
+    /// as far as a match can reach, to the front; where the output goes on. `None` when the
+    /// stream has more bytes than it should.
+    fn slide(&mut self, out: &mut [u8], next: usize) -> Option<usize>;
+}
+
+/// The output is all of the stream's.
+pub(crate) struct Whole;
+
+impl Window for Whole {
+    const SLIDES: bool = false;
+    fn slide(&mut self, _: &mut [u8], _: usize) -> Option<usize> {
+        None
+    }
 }
 
 impl std::fmt::Debug for Decompressor {
@@ -430,7 +447,6 @@ impl Decompressor {
             sorted_syms: [0; DEFLATE_MAX_NUM_SYMS],
             static_codes_loaded: false,
             litlen_tablebits: 0,
-            reached: 0,
         }
     }
 
@@ -514,21 +530,55 @@ impl Decompressor {
             out,
             actual_in_nbytes_ret.as_deref_mut(),
             actual_out_nbytes_ret.as_deref_mut(),
+            &mut Whole,
         ) {
             return r;
         }
-        self.decompress_template(input, out, actual_in_nbytes_ret, actual_out_nbytes_ret)
+        self.decompress_template(
+            input,
+            out,
+            actual_in_nbytes_ret,
+            actual_out_nbytes_ret,
+            &mut Whole,
+        )
+    }
+
+    /// [`Self::deflate_decompress_ex`] with an output that `window` takes a piece at a time
+    /// (no upstream counterpart): `out_next` gets where the last piece ends in `out`.
+    pub(crate) fn deflate_decompress_through(
+        &mut self,
+        input: &[u8],
+        out: &mut [u8],
+        in_next: &mut usize,
+        out_next: &mut usize,
+        window: &mut impl Window,
+    ) -> LibdeflateResult {
+        #[cfg(target_arch = "x86_64")]
+        if let Some(r) = crate::decompress_bmi2::deflate_decompress_bmi2(
+            self,
+            input,
+            out,
+            Some(in_next),
+            Some(out_next),
+            window,
+        ) {
+            return r;
+        }
+        self.decompress_template(input, out, Some(in_next), Some(out_next), window)
     }
 
     /// The body of `decompress_template.h` (lines 44-772 @ libdeflate v1.26), inlined into each
-    /// build of it: the portable one and the BMI2 one.
+    /// build of it: the portable one and the BMI2 one. Where `window` slides, the output goes on
+    /// at the front of `out` when it is nearly full; upstream's stops there, and so does this
+    /// with [`Whole`].
     #[inline(always)]
-    pub(crate) fn decompress_template(
+    pub(crate) fn decompress_template<W: Window>(
         &mut self,
         input: &[u8],
         out: &mut [u8],
         actual_in_nbytes_ret: Option<&mut usize>,
         actual_out_nbytes_ret: Option<&mut usize>,
+        window: &mut W,
     ) -> LibdeflateResult {
         let d = self;
         let out_end = out.len();
@@ -597,6 +647,16 @@ impl Decompressor {
             ($src:expr, $dst:expr) => {
                 let w: [u8; WORDBYTES] = out[$src..$src + WORDBYTES].try_into().unwrap();
                 out[$dst..$dst + WORDBYTES].copy_from_slice(&w);
+            };
+        }
+
+        // Makes room in a window that slides.
+        macro_rules! slide {
+            () => {
+                match window.slide(out, out_next) {
+                    Some(next) => out_next = next,
+                    None => return LibdeflateResult::InsufficientSpace,
+                }
             };
         }
 
@@ -724,12 +784,19 @@ impl Decompressor {
                 in_next += 4;
 
                 safety_check!(len == !nlen);
-                let len = len as usize;
+                let mut len = len as usize;
+                if W::SLIDES {
+                    safety_check!(len <= in_end - in_next);
+                    while len > out_end - out_next {
+                        let n = out_end - out_next;
+                        out[out_next..].copy_from_slice(&input[in_next..in_next + n]);
+                        in_next += n;
+                        out_next += n;
+                        len -= n;
+                        slide!();
+                    }
+                }
                 if len > out_end - out_next {
-                    // (as much of it as fits, for `zlib_decompress_front`)
-                    let n = (out_end - out_next).min(in_end - in_next);
-                    out[out_next..out_next + n].copy_from_slice(&input[in_next..in_next + n]);
-                    d.reached = out_next + n;
                     return LibdeflateResult::InsufficientSpace;
                 }
                 safety_check!(len <= in_end - in_next);
@@ -770,33 +837,26 @@ impl Decompressor {
                 // have_decode_tables:
                 let litlen_tablemask = bitmask(d.litlen_tablebits);
 
-                // The "fastloop" for decoding literals and matches. Its loop conditions bound
-                // in_next and out_next, so the body needs no other bounds checks.
-                if !(in_next >= in_fastloop_end || out_next >= out_fastloop_end) {
-                    refill_bits_branchless!();
-                    entry = d.litlen_decode_table[(bitbuf & litlen_tablemask) as usize];
-                    'fast: loop {
-                        // a `continue` of the C do-while: on to the loop condition
-                        'item: {
-                            // Consume the bits for the litlen decode table entry. Save the
-                            // original bitbuf for later, in case the extra match length bits
-                            // need to be extracted from it.
-                            saved_bitbuf = bitbuf;
-                            consume!(entry);
-
-                            // Begin by checking for a "fast" literal, i.e. a literal that
-                            // doesn't need a subtable. On 64-bit platforms, up to 2 extra fast
-                            // literals are decoded in addition to the primary item.
-                            if entry & HUFFDEC_LITERAL != 0 {
-                                // 1st extra fast literal
-                                let lit = (entry >> 16) as u8;
-                                entry = d.litlen_decode_table[(bitbuf & litlen_tablemask) as usize];
+                'block: loop {
+                    // The "fastloop" for decoding literals and matches. Its loop conditions bound
+                    // in_next and out_next, so the body needs no other bounds checks.
+                    if !(in_next >= in_fastloop_end || out_next >= out_fastloop_end) {
+                        refill_bits_branchless!();
+                        entry = d.litlen_decode_table[(bitbuf & litlen_tablemask) as usize];
+                        'fast: loop {
+                            // a `continue` of the C do-while: on to the loop condition
+                            'item: {
+                                // Consume the bits for the litlen decode table entry. Save the
+                                // original bitbuf for later, in case the extra match length bits
+                                // need to be extracted from it.
                                 saved_bitbuf = bitbuf;
                                 consume!(entry);
-                                out[out_next] = lit;
-                                out_next += 1;
+
+                                // Begin by checking for a "fast" literal, i.e. a literal that
+                                // doesn't need a subtable. On 64-bit platforms, up to 2 extra fast
+                                // literals are decoded in addition to the primary item.
                                 if entry & HUFFDEC_LITERAL != 0 {
-                                    // 2nd extra fast literal
+                                    // 1st extra fast literal
                                     let lit = (entry >> 16) as u8;
                                     entry =
                                         d.litlen_decode_table[(bitbuf & litlen_tablemask) as usize];
@@ -805,9 +865,48 @@ impl Decompressor {
                                     out[out_next] = lit;
                                     out_next += 1;
                                     if entry & HUFFDEC_LITERAL != 0 {
-                                        // Another fast literal, but this one is in lieu of the
-                                        // primary item, so it doesn't count as one of the
-                                        // extras.
+                                        // 2nd extra fast literal
+                                        let lit = (entry >> 16) as u8;
+                                        entry = d.litlen_decode_table
+                                            [(bitbuf & litlen_tablemask) as usize];
+                                        saved_bitbuf = bitbuf;
+                                        consume!(entry);
+                                        out[out_next] = lit;
+                                        out_next += 1;
+                                        if entry & HUFFDEC_LITERAL != 0 {
+                                            // Another fast literal, but this one is in lieu of the
+                                            // primary item, so it doesn't count as one of the
+                                            // extras.
+                                            let lit = (entry >> 16) as u8;
+                                            entry = d.litlen_decode_table
+                                                [(bitbuf & litlen_tablemask) as usize];
+                                            refill_bits_branchless!();
+                                            out[out_next] = lit;
+                                            out_next += 1;
+                                            break 'item;
+                                        }
+                                    }
+                                }
+
+                                // It's not a literal entry, so it can be a length entry, a subtable
+                                // pointer entry, or an end-of-block entry.
+                                if entry & HUFFDEC_EXCEPTIONAL != 0 {
+                                    // Subtable pointer or end-of-block entry
+                                    if entry & HUFFDEC_END_OF_BLOCK != 0 {
+                                        block_done = true;
+                                        break 'fast;
+                                    }
+
+                                    // A subtable is required. Load and consume the subtable entry,
+                                    // of any type: literal, length, or end-of-block.
+                                    entry = d.litlen_decode_table[((entry >> 16) as u64
+                                        + (bitbuf & bitmask((entry >> 8) & 0x3F)))
+                                        as usize];
+                                    saved_bitbuf = bitbuf;
+                                    consume!(entry);
+
+                                    if entry & HUFFDEC_LITERAL != 0 {
+                                        // Decode a literal that required a subtable.
                                         let lit = (entry >> 16) as u8;
                                         entry = d.litlen_decode_table
                                             [(bitbuf & litlen_tablemask) as usize];
@@ -816,216 +915,190 @@ impl Decompressor {
                                         out_next += 1;
                                         break 'item;
                                     }
-                                }
-                            }
-
-                            // It's not a literal entry, so it can be a length entry, a subtable
-                            // pointer entry, or an end-of-block entry.
-                            if entry & HUFFDEC_EXCEPTIONAL != 0 {
-                                // Subtable pointer or end-of-block entry
-                                if entry & HUFFDEC_END_OF_BLOCK != 0 {
-                                    block_done = true;
-                                    break 'fast;
+                                    if entry & HUFFDEC_END_OF_BLOCK != 0 {
+                                        block_done = true;
+                                        break 'fast;
+                                    }
+                                    // Else, it's a length that required a subtable.
                                 }
 
-                                // A subtable is required. Load and consume the subtable entry,
-                                // of any type: literal, length, or end-of-block.
-                                entry = d.litlen_decode_table[((entry >> 16) as u64
-                                    + (bitbuf & bitmask((entry >> 8) & 0x3F)))
-                                    as usize];
-                                saved_bitbuf = bitbuf;
-                                consume!(entry);
+                                // Decode the match length: the length base value plus the extra
+                                // length bits, already consumed with the entry.
+                                let mut length = entry >> 16;
+                                length += ((saved_bitbuf & bitmask(u32::from(entry as u8)))
+                                    >> u32::from((entry >> 8) as u8))
+                                    as u32;
 
-                                if entry & HUFFDEC_LITERAL != 0 {
-                                    // Decode a literal that required a subtable.
-                                    let lit = (entry >> 16) as u8;
-                                    entry =
-                                        d.litlen_decode_table[(bitbuf & litlen_tablemask) as usize];
-                                    refill_bits_branchless!();
-                                    out[out_next] = lit;
-                                    out_next += 1;
-                                    break 'item;
-                                }
-                                if entry & HUFFDEC_END_OF_BLOCK != 0 {
-                                    block_done = true;
-                                    break 'fast;
-                                }
-                                // Else, it's a length that required a subtable.
-                            }
-
-                            // Decode the match length: the length base value plus the extra
-                            // length bits, already consumed with the entry.
-                            let mut length = entry >> 16;
-                            length += ((saved_bitbuf & bitmask(u32::from(entry as u8)))
-                                >> u32::from((entry >> 8) as u8))
-                                as u32;
-
-                            // Decode the match offset. We may need to refill once, but then we
-                            // can decode the whole offset and preload the next litlen entry.
-                            entry = d.offset_decode_table
-                                [(bitbuf & bitmask(OFFSET_TABLEBITS)) as usize];
-                            if entry & HUFFDEC_EXCEPTIONAL != 0 {
-                                // Offset codeword requires a subtable
-                                if (bitsleft as u8 as u32)
-                                    < OFFSET_MAXBITS + LITLEN_TABLEBITS - PRELOAD_SLACK
+                                // Decode the match offset. We may need to refill once, but then we
+                                // can decode the whole offset and preload the next litlen entry.
+                                entry = d.offset_decode_table
+                                    [(bitbuf & bitmask(OFFSET_TABLEBITS)) as usize];
+                                if entry & HUFFDEC_EXCEPTIONAL != 0 {
+                                    // Offset codeword requires a subtable
+                                    if (bitsleft as u8 as u32)
+                                        < OFFSET_MAXBITS + LITLEN_TABLEBITS - PRELOAD_SLACK
+                                    {
+                                        refill_bits_branchless!();
+                                    }
+                                    bitbuf >>= OFFSET_TABLEBITS;
+                                    bitsleft = bitsleft.wrapping_sub(OFFSET_TABLEBITS);
+                                    entry = d.offset_decode_table[((entry >> 16) as u64
+                                        + (bitbuf & bitmask((entry >> 8) & 0x3F)))
+                                        as usize];
+                                } else if (bitsleft as u8 as u32)
+                                    < OFFSET_MAXFASTBITS + LITLEN_TABLEBITS - PRELOAD_SLACK
                                 {
                                     refill_bits_branchless!();
                                 }
-                                bitbuf >>= OFFSET_TABLEBITS;
-                                bitsleft = bitsleft.wrapping_sub(OFFSET_TABLEBITS);
-                                entry = d.offset_decode_table[((entry >> 16) as u64
-                                    + (bitbuf & bitmask((entry >> 8) & 0x3F)))
-                                    as usize];
-                            } else if (bitsleft as u8 as u32)
-                                < OFFSET_MAXFASTBITS + LITLEN_TABLEBITS - PRELOAD_SLACK
-                            {
+                                saved_bitbuf = bitbuf;
+                                consume!(entry);
+                                let mut offset = entry >> 16;
+                                offset += ((saved_bitbuf & bitmask(u32::from(entry as u8)))
+                                    >> u32::from((entry >> 8) as u8))
+                                    as u32;
+
+                                // Validate the match offset; needed even in the fastloop.
+                                safety_check!(offset as usize <= out_next);
+                                let offset = offset as usize;
+                                let mut src = out_next - offset;
+                                let mut dst = out_next;
+                                out_next += length as usize;
+
+                                // Before copying the match, refill the bitbuffer and preload the
+                                // litlen decode table entry for the next loop iteration.
+                                entry = d.litlen_decode_table[(bitbuf & litlen_tablemask) as usize];
                                 refill_bits_branchless!();
-                            }
-                            saved_bitbuf = bitbuf;
-                            consume!(entry);
-                            let mut offset = entry >> 16;
-                            offset += ((saved_bitbuf & bitmask(u32::from(entry as u8)))
-                                >> u32::from((entry >> 8) as u8))
-                                as u32;
 
-                            // Validate the match offset; needed even in the fastloop.
-                            safety_check!(offset as usize <= out_next);
-                            let offset = offset as usize;
-                            let mut src = out_next - offset;
-                            let mut dst = out_next;
-                            out_next += length as usize;
-
-                            // Before copying the match, refill the bitbuffer and preload the
-                            // litlen decode table entry for the next loop iteration.
-                            entry = d.litlen_decode_table[(bitbuf & litlen_tablemask) as usize];
-                            refill_bits_branchless!();
-
-                            // Copy the match a word at a time, writing past the match 'length'
-                            // (there is output space left for the overrun).
-                            if offset >= WORDBYTES {
-                                for _ in 0..5 {
-                                    copy_word!(src, dst);
-                                    src += WORDBYTES;
-                                    dst += WORDBYTES;
-                                }
-                                while dst < out_next {
+                                // Copy the match a word at a time, writing past the match 'length'
+                                // (there is output space left for the overrun).
+                                if offset >= WORDBYTES {
                                     for _ in 0..5 {
                                         copy_word!(src, dst);
                                         src += WORDBYTES;
                                         dst += WORDBYTES;
                                     }
-                                }
-                            } else if offset == 1 {
-                                let v = (0x0101_0101_0101_0101u64
-                                    .wrapping_mul(u64::from(out[src])))
-                                .to_ne_bytes();
-                                for _ in 0..4 {
-                                    out[dst..dst + WORDBYTES].copy_from_slice(&v);
-                                    dst += WORDBYTES;
-                                }
-                                while dst < out_next {
+                                    while dst < out_next {
+                                        for _ in 0..5 {
+                                            copy_word!(src, dst);
+                                            src += WORDBYTES;
+                                            dst += WORDBYTES;
+                                        }
+                                    }
+                                } else if offset == 1 {
+                                    let v = (0x0101_0101_0101_0101u64
+                                        .wrapping_mul(u64::from(out[src])))
+                                    .to_ne_bytes();
                                     for _ in 0..4 {
                                         out[dst..dst + WORDBYTES].copy_from_slice(&v);
                                         dst += WORDBYTES;
                                     }
-                                }
-                            } else {
-                                copy_word!(src, dst);
-                                src += offset;
-                                dst += offset;
-                                copy_word!(src, dst);
-                                src += offset;
-                                dst += offset;
-                                loop {
+                                    while dst < out_next {
+                                        for _ in 0..4 {
+                                            out[dst..dst + WORDBYTES].copy_from_slice(&v);
+                                            dst += WORDBYTES;
+                                        }
+                                    }
+                                } else {
                                     copy_word!(src, dst);
                                     src += offset;
                                     dst += offset;
                                     copy_word!(src, dst);
                                     src += offset;
                                     dst += offset;
-                                    if dst >= out_next {
-                                        break;
+                                    loop {
+                                        copy_word!(src, dst);
+                                        src += offset;
+                                        dst += offset;
+                                        copy_word!(src, dst);
+                                        src += offset;
+                                        dst += offset;
+                                        if dst >= out_next {
+                                            break;
+                                        }
                                     }
                                 }
                             }
-                        }
-                        if !(in_next < in_fastloop_end && out_next < out_fastloop_end) {
-                            break 'fast;
+                            if !(in_next < in_fastloop_end && out_next < out_fastloop_end) {
+                                break 'fast;
+                            }
                         }
                     }
-                }
 
-                // The generic loop for decoding literals and matches, near the ends of the
-                // buffers.
-                if !block_done {
-                    loop {
-                        refill_bits!();
-                        entry = d.litlen_decode_table[(bitbuf & litlen_tablemask) as usize];
-                        saved_bitbuf = bitbuf;
-                        consume!(entry);
-                        if entry & HUFFDEC_SUBTABLE_POINTER != 0 {
-                            entry = d.litlen_decode_table[((entry >> 16) as u64
-                                + (bitbuf & bitmask((entry >> 8) & 0x3F)))
-                                as usize];
+                    // The generic loop for decoding literals and matches, near the ends of the
+                    // buffers.
+                    if !block_done {
+                        loop {
+                            if W::SLIDES && out_next >= out_fastloop_end {
+                                slide!();
+                                continue 'block;
+                            }
+                            refill_bits!();
+                            entry = d.litlen_decode_table[(bitbuf & litlen_tablemask) as usize];
                             saved_bitbuf = bitbuf;
                             consume!(entry);
-                        }
-                        let mut length = entry >> 16;
-                        if entry & HUFFDEC_LITERAL != 0 {
-                            if out_next == out_end {
-                                d.reached = out_next;
+                            if entry & HUFFDEC_SUBTABLE_POINTER != 0 {
+                                entry = d.litlen_decode_table[((entry >> 16) as u64
+                                    + (bitbuf & bitmask((entry >> 8) & 0x3F)))
+                                    as usize];
+                                saved_bitbuf = bitbuf;
+                                consume!(entry);
+                            }
+                            let mut length = entry >> 16;
+                            if entry & HUFFDEC_LITERAL != 0 {
+                                if out_next == out_end {
+                                    return LibdeflateResult::InsufficientSpace;
+                                }
+                                out[out_next] = length as u8;
+                                out_next += 1;
+                                continue;
+                            }
+                            if entry & HUFFDEC_END_OF_BLOCK != 0 {
+                                break;
+                            }
+                            length += ((saved_bitbuf & bitmask(u32::from(entry as u8)))
+                                >> u32::from((entry >> 8) as u8))
+                                as u32;
+                            if length as usize > out_end - out_next {
                                 return LibdeflateResult::InsufficientSpace;
                             }
-                            out[out_next] = length as u8;
-                            out_next += 1;
-                            continue;
-                        }
-                        if entry & HUFFDEC_END_OF_BLOCK != 0 {
-                            break;
-                        }
-                        length += ((saved_bitbuf & bitmask(u32::from(entry as u8)))
-                            >> u32::from((entry >> 8) as u8))
-                            as u32;
-                        if length as usize > out_end - out_next {
-                            d.reached = out_next;
-                            return LibdeflateResult::InsufficientSpace;
-                        }
 
-                        entry =
-                            d.offset_decode_table[(bitbuf & bitmask(OFFSET_TABLEBITS)) as usize];
-                        if entry & HUFFDEC_EXCEPTIONAL != 0 {
-                            bitbuf >>= OFFSET_TABLEBITS;
-                            bitsleft = bitsleft.wrapping_sub(OFFSET_TABLEBITS);
-                            entry = d.offset_decode_table[((entry >> 16) as u64
-                                + (bitbuf & bitmask((entry >> 8) & 0x3F)))
-                                as usize];
-                        }
-                        let mut offset = entry >> 16;
-                        offset += ((bitbuf & bitmask(u32::from(entry as u8)))
-                            >> u32::from((entry >> 8) as u8))
-                            as u32;
-                        consume!(entry);
+                            entry = d.offset_decode_table
+                                [(bitbuf & bitmask(OFFSET_TABLEBITS)) as usize];
+                            if entry & HUFFDEC_EXCEPTIONAL != 0 {
+                                bitbuf >>= OFFSET_TABLEBITS;
+                                bitsleft = bitsleft.wrapping_sub(OFFSET_TABLEBITS);
+                                entry = d.offset_decode_table[((entry >> 16) as u64
+                                    + (bitbuf & bitmask((entry >> 8) & 0x3F)))
+                                    as usize];
+                            }
+                            let mut offset = entry >> 16;
+                            offset += ((bitbuf & bitmask(u32::from(entry as u8)))
+                                >> u32::from((entry >> 8) as u8))
+                                as u32;
+                            consume!(entry);
 
-                        safety_check!(offset as usize <= out_next);
-                        let mut src = out_next - offset as usize;
-                        let mut dst = out_next;
-                        out_next += length as usize;
+                            safety_check!(offset as usize <= out_next);
+                            let mut src = out_next - offset as usize;
+                            let mut dst = out_next;
+                            out_next += length as usize;
 
-                        out[dst] = out[src];
-                        dst += 1;
-                        src += 1;
-                        out[dst] = out[src];
-                        dst += 1;
-                        src += 1;
-                        loop {
                             out[dst] = out[src];
                             dst += 1;
                             src += 1;
-                            if dst >= out_next {
-                                break;
+                            out[dst] = out[src];
+                            dst += 1;
+                            src += 1;
+                            loop {
+                                out[dst] = out[src];
+                                dst += 1;
+                                src += 1;
+                                if dst >= out_next {
+                                    break;
+                                }
                             }
                         }
                     }
+                    break;
                 }
             }
 

@@ -554,9 +554,12 @@ section. An entry says:
   fits (`crates/openexr-core/src/internal_dwa_direct.rs`):
   - only the wanted channels (and the others of their colour set) are decoded, a row of 8x8
     blocks at a time from AC values to the caller's lines, within the CPU's cache;
-  - Huffman-coded AC values are decoded, and the unknown data inflated, only as far as the
-    last wanted channel's; the DC values, the RLE data and AC values stored with deflate are
-    inflated whole when a wanted channel needs them, and not at all otherwise;
+  - Huffman-coded AC values are decoded only as far as the last wanted channel's; the unknown
+    data, the DC values, the RLE data and AC values stored with deflate are inflated whole, and
+    their checksums compared, when a wanted channel needs them, and not at all otherwise (of
+    the unknown data only the wanted channels' bytes are kept: `zlib_decompress_pieces`).
+    Until 2026-12-27 the unknown data was inflated only as far as the last wanted channel's,
+    its checksum not compared: damaged pixels could pass for good ones;
   - where that leaves out some channels of a large chunk, only the front of it (its counters and
     rules) and the sections needed are read from the file;
   - on CPUs with AVX2 and F16C, one kernel does the inverse DCT of up to three channels'

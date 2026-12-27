@@ -81,34 +81,88 @@ fn stored_blocks_round_trip() {
     }
 }
 
-/// The front of a stream, whatever its blocks: every byte said to be there is the stream's.
+/// A stream through a window, whatever its blocks: every byte, in order and once; and what
+/// [`Decompressor::zlib_decompress_ex`] says of it, damaged, too long or too short.
 #[test]
-fn the_front_of_a_stream() {
+fn a_stream_in_pieces() {
     let mut d = Decompressor::new();
-    let mut runs = data(150_000);
+    let mut runs = data(700_000);
     for (i, b) in runs.iter_mut().enumerate() {
         if (i / 700) % 3 > 0 {
             *b = (i / 5000) as u8;
         }
     }
-    let mut streams = vec![(runs.clone(), zlib(&runs, &stored(&runs, 40_000)))];
-    for level in [1, 6] {
-        let mut c = openexr_deflate::Compressor::new(level).unwrap();
-        let mut z = vec![0u8; openexr_deflate::zlib_compress_bound(runs.len())];
-        let n = c.zlib_compress(&runs, &mut z);
-        streams.push((runs.clone(), z[..n].to_vec()));
-    }
-    for (payload, z) in &streams {
-        for want in [
-            0, 1, 257, 300, 39_999, 40_001, 90_000, 149_999, 150_000, 150_300,
-        ] {
-            let mut out = vec![0xCDu8; want];
-            let n = d.zlib_decompress_front(z, &mut out).unwrap();
-            assert!(n + 257 >= want.min(payload.len()), "{n} of {want}");
-            assert!(out[..n] == payload[..n], "{want}");
+    // long matches from as far back as they go, and one run (little input for much output)
+    let far: Vec<u8> = (0..500_000).map(|i| runs[i % 32_768]).collect();
+    let zeros = vec![0u8; 1_000_000];
+    let mut streams = Vec::new();
+    for payload in [&runs, &far, &zeros, &runs[..65_536].to_vec(), &vec![7; 1]] {
+        streams.push((payload.clone(), zlib(payload, &stored(payload, 40_000))));
+        for level in [1, 6, 12] {
+            let mut c = openexr_deflate::Compressor::new(level).unwrap();
+            let mut z = vec![0u8; openexr_deflate::zlib_compress_bound(payload.len())];
+            let n = c.zlib_compress(payload, &mut z);
+            streams.push((payload.clone(), z[..n].to_vec()));
         }
-        assert_eq!(d.zlib_decompress_front(&z[..1], &mut [0; 9]), None);
     }
+    let mut pieces = |z: &[u8], size: usize, window: usize| {
+        let (mut got, mut read) = (Vec::new(), 0);
+        let r = d.zlib_decompress_pieces(z, size, &mut vec![0; window], &mut read, |at, p| {
+            assert_eq!(at, got.len());
+            got.extend_from_slice(p);
+        });
+        (r, got, read)
+    };
+    let mut x = 0x5eed_u64;
+    for (payload, z) in &streams {
+        let n = payload.len();
+        for window in [65_536, 65_537, 100_003, 262_144, 2_000_000] {
+            let (r, got, read) = pieces(z, n, window);
+            assert_eq!(r, LibdeflateResult::Success, "{n} bytes, window {window}");
+            assert!(
+                got == *payload && read == z.len(),
+                "{n} bytes, window {window}"
+            );
+            // more bytes than said, and fewer
+            let short = pieces(z, n - 1, window);
+            assert_eq!(short.0, LibdeflateResult::InsufficientSpace);
+            assert_eq!(pieces(z, n + 1, window).0, LibdeflateResult::ShortOutput);
+        }
+        for _ in 0..60 {
+            x = x
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            let mut bad = z.clone();
+            let at = (x >> 33) as usize % bad.len();
+            bad[at] ^= 1 << ((x >> 20) & 7);
+            let mut out = vec![0u8; n];
+            let (mut used, mut out_used) = (0, 0);
+            let whole = Decompressor::new().zlib_decompress_ex(
+                &bad,
+                &mut out,
+                Some(&mut used),
+                Some(&mut out_used),
+            );
+            let (r, got, read) = pieces(&bad, n, 65_536);
+            let good = whole == LibdeflateResult::Success && out_used == n;
+            assert_eq!(
+                r == LibdeflateResult::Success,
+                good,
+                "byte {at} of {}",
+                bad.len()
+            );
+            if good {
+                assert!(got == out && read == used);
+            }
+        }
+    }
+    // a window without room for what matches reach
+    let z = &streams[0].1;
+    assert_eq!(
+        pieces(z, 700_000, 65_535).0,
+        LibdeflateResult::InsufficientSpace
+    );
+    assert_eq!(pieces(&z[..5], 9, 65_536).0, LibdeflateResult::BadData);
 }
 
 #[test]
