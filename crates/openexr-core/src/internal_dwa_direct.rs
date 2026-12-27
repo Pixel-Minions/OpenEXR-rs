@@ -294,8 +294,13 @@ fn run(decode: &DecodePipeline<'_>, outs: &mut [&mut [u8]], read: bool) -> Optio
                 let room = usize::try_from(size.min(end + 258)).ok()?;
                 let mut b = Kept::<u8>::reused(room);
                 let data = packed.get(unknown_part)?;
-                let n = Decompressor::new().zlib_decompress_front(data, &mut b)? as u64;
-                (n == size || (n >= end && end < size)).then_some(Some(b))?
+                if end < size {
+                    let n = Decompressor::new().zlib_decompress_front(data, &mut b)? as u64;
+                    (n >= end).then_some(Some(b))?
+                } else {
+                    // all of it: a stream that goes on past its size is damaged
+                    (uncompress_buffer(data, &mut b).ok()? as u64 == size).then_some(Some(b))?
+                }
             }
             false => None,
         },
