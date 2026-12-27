@@ -972,7 +972,7 @@ fn decompress_4x2_using_dtable(dst: &mut [u8], c_src: &[u8], dtable: &HufDTable)
 /// Port of `HUF_DecompressFastArgs` (external/zstd/lib/decompress/huf_decompress.c:160-181
 /// @ zstd v1.5.7), its pointers as offsets: `ip` and `iend` into the source (whose start is
 /// `ilowest`), `op` and `oend` into the output.
-struct FastArgs {
+pub(crate) struct FastArgs {
     ip: [usize; 4],
     op: [usize; 4],
     bits: [u64; 4],
@@ -1092,7 +1092,8 @@ fn init_remaining_dstream<'a>(
 /// `HUF_DECODER_FAST_TABLELOG`, which `fast_args_init` requires), so that no lookup needs a
 /// bound check; and each iteration's 5 bytes of each stream written through a window of 5,
 /// the streams' segments being disjoint and in order. The same symbols, bits and stores.
-fn fast_c_loop_4x1(dst: &mut [u8], src: &[u8], dt: &[DEltX1], args: &mut FastArgs) {
+#[inline(always)]
+pub(crate) fn fast_c_loop_4x1(dst: &mut [u8], src: &[u8], dt: &[DEltX1], args: &mut FastArgs) {
     let Some(dt) = dt.get(..1 << HUF_DECODER_FAST_TABLELOG) else {
         return; // (never: the finishing loops then decode every symbol, to the same bytes)
     };
@@ -1181,7 +1182,7 @@ fn decompress_4x1_fast(dst: &mut [u8], src: &[u8], dtable: &HufDTable) -> ZResul
     let Some(mut args) = fast_args_init(dst_size, src, dtable)? else {
         return Ok(0);
     };
-    fast_c_loop_4x1(dst, src, &dtable.x1, &mut args);
+    crate::bmi2::fast_loop_4x1(dst, src, &dtable.x1, &mut args);
 
     // finish bit streams one by one.
     for (i, segment_end) in segment_ends(dst_size).into_iter().enumerate() {
@@ -1205,7 +1206,8 @@ fn decompress_4x1_fast(dst: &mut [u8], src: &[u8], dtable: &HufDTable) -> ZResul
 /// (external/zstd/lib/decompress/huf_decompress.c:1523-1664 @ zstd v1.5.7): five lookups per
 /// stream per iteration (one or two symbols each), the last stream decoded between the
 /// reloads.
-fn fast_c_loop_4x2(dst: &mut [u8], src: &[u8], dt: &[DEltX2], args: &mut FastArgs) {
+#[inline(always)]
+pub(crate) fn fast_c_loop_4x2(dst: &mut [u8], src: &[u8], dt: &[DEltX2], args: &mut FastArgs) {
     let (mut bits, mut ip, mut op) = (args.bits, args.ip, args.op);
     let oend = [op[1], op[2], op[3], args.oend];
 
@@ -1274,7 +1276,7 @@ fn decompress_4x2_fast(dst: &mut [u8], src: &[u8], dtable: &HufDTable) -> ZResul
     let Some(mut args) = fast_args_init(dst_size, src, dtable)? else {
         return Ok(0);
     };
-    fast_c_loop_4x2(dst, src, &dtable.x2, &mut args);
+    crate::bmi2::fast_loop_4x2(dst, src, &dtable.x2, &mut args);
 
     // finish bitStreams one by one
     for (i, segment_end) in segment_ends(dst_size).into_iter().enumerate() {

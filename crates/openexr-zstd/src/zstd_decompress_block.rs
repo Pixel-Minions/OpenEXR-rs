@@ -82,6 +82,15 @@ pub(crate) fn get_c_block_size(src: &[u8], bp: &mut BlockProperties) -> ZResult<
     Ok(c_size as usize)
 }
 
+/// The first `n` bytes of the literal buffer, which has [`WILDCOPY_OVERLENGTH`] more: their
+/// contents are those of an earlier block, or zeros.
+fn lit_room(lit_buffer: &mut Vec<u8>, n: usize) -> &mut [u8] {
+    if lit_buffer.len() < n + WILDCOPY_OVERLENGTH {
+        lit_buffer.resize(n + WILDCOPY_OVERLENGTH, 0);
+    }
+    &mut lit_buffer[..n]
+}
+
 /// Port of `ZSTD_decodeLiteralsBlock` (external/zstd/lib/decompress/zstd_decompress_block.c:134-340
 /// @ zstd v1.5.7): the literals section at the front of `src`, into the context's literal
 /// buffer; `dst_capacity` is the room the block's output has. Returns the section's size.
@@ -133,26 +142,26 @@ fn decode_literals_block(dctx: &mut DCtx, src: &[u8], dst_capacity: usize) -> ZR
                 return Err(ErrorCode::DstSizeTooSmall);
             }
 
-            dctx.lit_buffer.clear();
-            dctx.lit_buffer.resize(lit_size, 0);
+            let lit_buffer = lit_room(&mut dctx.lit_buffer, lit_size);
+            dctx.lit_in_block = None;
             let c_src = &istart[lh_size..lh_size + lit_c_size];
             let huf_success = if lit_enc_type == 3 {
                 if single_stream {
-                    huf_decompress_1x_using_dtable(&mut dctx.lit_buffer, c_src, &dctx.huf_table)
+                    huf_decompress_1x_using_dtable(lit_buffer, c_src, &dctx.huf_table)
                 } else {
-                    huf_decompress_4x_using_dtable(&mut dctx.lit_buffer, c_src, &dctx.huf_table)
+                    huf_decompress_4x_using_dtable(lit_buffer, c_src, &dctx.huf_table)
                 }
             } else if single_stream {
                 huf_decompress_1x1_dctx(
                     &mut dctx.huf_table,
-                    &mut dctx.lit_buffer,
+                    lit_buffer,
                     c_src,
                     HUF_DECOMPRESS_WORKSPACE_SIZE,
                 )
             } else {
                 huf_decompress_4x_huf_only(
                     &mut dctx.huf_table,
-                    &mut dctx.lit_buffer,
+                    lit_buffer,
                     c_src,
                     HUF_DECOMPRESS_WORKSPACE_SIZE,
                 )
@@ -188,9 +197,15 @@ fn decode_literals_block(dctx: &mut DCtx, src: &[u8], dst_capacity: usize) -> ZR
             if lit_size + lh_size > src_size {
                 return Err(ErrorCode::CorruptionDetected);
             }
-            dctx.lit_buffer.clear();
-            dctx.lit_buffer
-                .extend_from_slice(&istart[lh_size..lh_size + lit_size]);
+            if lh_size + lit_size + WILDCOPY_OVERLENGTH > src_size {
+                // risk reading beyond src buffer with wildcopy
+                lit_room(&mut dctx.lit_buffer, lit_size)
+                    .copy_from_slice(&istart[lh_size..lh_size + lit_size]);
+                dctx.lit_in_block = None;
+            } else {
+                // direct reference into compressed stream
+                dctx.lit_in_block = Some(lh_size);
+            }
             dctx.lit_size = lit_size;
             Ok(lh_size + lit_size)
         }
@@ -219,8 +234,8 @@ fn decode_literals_block(dctx: &mut DCtx, src: &[u8], dst_capacity: usize) -> ZR
             if expected_write_size < lit_size {
                 return Err(ErrorCode::DstSizeTooSmall);
             }
-            dctx.lit_buffer.clear();
-            dctx.lit_buffer.resize(lit_size, istart[lh_size]);
+            lit_room(&mut dctx.lit_buffer, lit_size).fill(istart[lh_size]);
+            dctx.lit_in_block = None;
             dctx.lit_size = lit_size;
             Ok(lh_size + 1)
         }
@@ -477,6 +492,10 @@ fn decode_seq_headers(dctx: &mut DCtx, nb_seq_out: &mut i32, src: &[u8]) -> ZRes
     Ok(ip)
 }
 
+/// `WILDCOPY_OVERLENGTH` (external/zstd/lib/common/zstd_internal.h:199 @ zstd v1.5.7): how far
+/// past a copy's end the copies in steps of 16 bytes may read and write.
+const WILDCOPY_OVERLENGTH: usize = 32;
+
 /// `seq_t`.
 #[derive(Debug, Clone, Copy)]
 struct Seq {
@@ -631,12 +650,141 @@ fn copy_exact(dst: &mut [u8], d: usize, src: &[u8]) {
     }
 }
 
+/// `N` bytes from `src[s..]` to `dst[d..]` (`ZSTD_copy16`, external/zstd/lib/common/zstd_internal.h:183-196
+/// @ zstd v1.5.7).
+#[inline(always)]
+fn copy_n<const N: usize>(dst: &mut [u8], d: usize, src: &[u8], s: usize) {
+    let b: [u8; N] = src[s..s + N].try_into().unwrap();
+    dst[d..d + N].copy_from_slice(&b);
+}
+
+/// `N` bytes within `dst`, from `back` before `d` (`ZSTD_copy8`, `ZSTD_copy16`): read whole, then
+/// written.
+#[inline(always)]
+fn copy_back<const N: usize>(dst: &mut [u8], d: usize, back: usize) {
+    let b: [u8; N] = dst[d - back..d - back + N].try_into().unwrap();
+    dst[d..d + N].copy_from_slice(&b);
+}
+
+/// For each offset below `N` the least multiple of it that is not below `N`: how far back a copy
+/// in steps of `N` bytes may come from once `N` bytes are written.
+const fn spread<const N: usize>() -> [u8; N] {
+    let mut t = [0; N];
+    let mut i = 1;
+    while i < N {
+        t[i] = (N.div_ceil(i) * i) as u8;
+        i += 1;
+    }
+    t
+}
+
+const SPREAD_8: [u8; 8] = spread();
+const SPREAD_16: [u8; 16] = spread();
+const SPREAD_32: [u8; 32] = spread();
+
 /// Port of `ZSTD_execSequence` (external/zstd/lib/decompress/zstd_decompress_block.c:999-1096
-/// @ zstd v1.5.7), with `ZSTD_execSequenceEnd` (lines 905-948):
-/// the sequence's literals from `*lit_ptr`, then its match, at `op` of `dst[..oend]`; returns
-/// the bytes written. Offsets reach back at most to the frame's start (no dictionary).
+/// @ zstd v1.5.7): the sequence's literals from `*lit_ptr`, then its match, at `op` of
+/// `dst[..oend]`; returns the bytes written. Offsets reach back at most to the frame's start
+/// (no dictionary). `lit` has [`WILDCOPY_OVERLENGTH`] bytes after `lit_limit`.
 #[inline(always)] // FORCE_INLINE_TEMPLATE upstream
+#[allow(clippy::too_many_arguments)]
 fn exec_sequence(
+    dst: &mut [u8],
+    prefix_start: usize,
+    op: usize,
+    oend: usize,
+    sequence: Seq,
+    lit: &[u8],
+    lit_limit: usize,
+    lit_ptr: &mut usize,
+) -> ZResult<usize> {
+    // (both lengths are under 2^18)
+    let sequence_length = sequence.lit_length.wrapping_add(sequence.match_length);
+    let i_lit_end = lit_ptr.wrapping_add(sequence.lit_length);
+    let o_match_end = op.wrapping_add(sequence_length);
+    let o_lit_end = op.wrapping_add(sequence.lit_length);
+    let offset = sequence.offset;
+
+    // Handle edge cases in a slow path: we read beyond the end of literals, the match ends
+    // within WILDCOPY_OVERLENGTH of the output's, or its offset is not one (which upstream
+    // finds after it has copied the literals)
+    if i_lit_end > lit_limit
+        || o_match_end + WILDCOPY_OVERLENGTH > oend
+        || offset.wrapping_sub(1) >= o_lit_end - prefix_start
+    {
+        return exec_sequence_end(
+            dst,
+            prefix_start,
+            op,
+            oend,
+            sequence,
+            &lit[..lit_limit],
+            lit_ptr,
+        );
+    }
+    let dst = &mut dst[..o_match_end + WILDCOPY_OVERLENGTH];
+
+    // Copy Literals: split out litLength <= 16 since it is nearly always true. +1.6% on gcc-9.
+    copy_n::<16>(dst, op, lit, *lit_ptr);
+    if sequence.lit_length > 16 {
+        let mut w = 16;
+        while w < sequence.lit_length {
+            copy_n::<16>(dst, op + w, lit, *lit_ptr + w);
+            w += 16;
+        }
+    }
+    *lit_ptr = i_lit_end; // update for next sequence
+
+    // Copy Match: the bytes of a copy of one byte after another. Upstream goes on 16 bytes at a
+    // time where the offset is 16 or more, else 8. Here the steps are longer as soon as they can
+    // be: what is written repeats every `offset` bytes, so once `n` of them are, a step may come
+    // from any multiple of the offset up to `n + offset` back that is not shorter than the step
+    // ([`spread`]).
+    let mut o = o_lit_end;
+    let mut back = offset;
+    if back < 16 {
+        // `ZSTD_overlapCopy8` (lines 797-831): 8 bytes, and the offset spread to be >= 8
+        if offset >= 8 {
+            copy_back::<8>(dst, o, offset);
+        } else {
+            let head = &mut dst[o - offset..o + 8];
+            for i in 0..8 {
+                head[offset + i] = head[i];
+            }
+            back = usize::from(SPREAD_8[offset & 7]);
+        }
+        o += 8;
+        if o >= o_match_end {
+            return Ok(sequence_length);
+        }
+        copy_back::<8>(dst, o, back);
+        o += 8;
+        back = usize::from(SPREAD_16[offset & 15]);
+    }
+    if back < 32 {
+        if o >= o_match_end {
+            return Ok(sequence_length);
+        }
+        copy_back::<16>(dst, o, back);
+        o += 16;
+        if o >= o_match_end {
+            return Ok(sequence_length);
+        }
+        copy_back::<16>(dst, o, back);
+        o += 16;
+        back = usize::from(SPREAD_32[offset & 31]);
+    }
+    while o < o_match_end {
+        copy_back::<32>(dst, o, back);
+        o += 32;
+    }
+    Ok(sequence_length)
+}
+
+/// Port of `ZSTD_execSequenceEnd` (external/zstd/lib/decompress/zstd_decompress_block.c:905-948
+/// @ zstd v1.5.7): [`exec_sequence`] where it has no room to copy past the ends, or is refused.
+#[inline(never)] // FORCE_NOINLINE upstream
+fn exec_sequence_end(
     dst: &mut [u8],
     prefix_start: usize,
     op: usize,
@@ -646,20 +794,12 @@ fn exec_sequence(
     lit_ptr: &mut usize,
 ) -> ZResult<usize> {
     let sequence_length = sequence.lit_length.wrapping_add(sequence.match_length);
-    let lit_limit = lit.len();
-
-    // the checks of ZSTD_execSequenceEnd, taken when the sequence does not fit with room
-    // for the wild copies (upstream's fast path needs none: the sequence fits)
-    let o_match_end = op.checked_add(sequence_length);
-    let i_lit_end = lit_ptr.checked_add(sequence.lit_length);
-    let fits = matches!((i_lit_end, o_match_end), (Some(i), Some(o)) if i <= lit_limit && o <= oend.saturating_sub(32));
-    if !fits {
-        if sequence_length > oend - op {
-            return Err(ErrorCode::DstSizeTooSmall); // last match must fit within dstBuffer
-        }
-        if sequence.lit_length > lit_limit - *lit_ptr {
-            return Err(ErrorCode::CorruptionDetected); // try to read beyond literal buffer
-        }
+    // bounds checks : careful of address space overflow in 32-bit mode
+    if sequence_length > oend - op {
+        return Err(ErrorCode::DstSizeTooSmall); // last match must fit within dstBuffer
+    }
+    if sequence.lit_length > lit.len() - *lit_ptr {
+        return Err(ErrorCode::CorruptionDetected); // try to read beyond literal buffer
     }
 
     // copy Literals
@@ -680,37 +820,6 @@ fn exec_sequence(
     // can come from `m`; a match not longer than its offset is one copy.
     let m = o_lit_end - sequence.offset;
     let len = sequence.match_length;
-    if sequence.offset >= 16 && len >= 16 {
-        // every 16 bytes read lie at least 16 behind the ones written, so they are final
-        // already: the forward copy's bytes, 16 at a time (as upstream's ZSTD_wildcopy for
-        // offsets of 16 or more), the last 16 ending exactly at the match's end
-        let mut w = 0;
-        while w + 16 <= len {
-            let b: [u8; 16] = dst[m + w..m + w + 16].try_into().unwrap();
-            dst[o_lit_end + w..o_lit_end + w + 16].copy_from_slice(&b);
-            w += 16;
-        }
-        if w < len {
-            let b: [u8; 16] = dst[m + len - 16..m + len].try_into().unwrap();
-            dst[o_lit_end + len - 16..o_lit_end + len].copy_from_slice(&b);
-        }
-        return Ok(sequence_length);
-    }
-    if sequence.offset >= 8 && len >= 8 {
-        // as above, 8 bytes at a time (upstream's ZSTD_overlapCopy8 and wild copy for offsets
-        // of 8 or more): each 8 bytes read lie at least 8 behind the ones written
-        let mut w = 0;
-        while w + 8 <= len {
-            let b: [u8; 8] = dst[m + w..m + w + 8].try_into().unwrap();
-            dst[o_lit_end + w..o_lit_end + w + 8].copy_from_slice(&b);
-            w += 8;
-        }
-        if w < len {
-            let b: [u8; 8] = dst[m + len - 8..m + len].try_into().unwrap();
-            dst[o_lit_end + len - 8..o_lit_end + len].copy_from_slice(&b);
-        }
-        return Ok(sequence_length);
-    }
     if sequence.offset >= len && len > 0 {
         // the match does not overlap its source: a plain copy
         let (before, after) = dst.split_at_mut(o_lit_end);
@@ -728,90 +837,121 @@ fn exec_sequence(
 }
 
 /// Port of `ZSTD_decompressSequences_body` (external/zstd/lib/decompress/zstd_decompress_block.c:1613-1690
-/// @ zstd v1.5.7): the block's sequences executed into `dst[op_start..op_start + max_dst_size]`;
-/// returns the bytes written.
+/// @ zstd v1.5.7): the sequences of `block`, which start at `seq_at`, executed into
+/// `dst[op_start..op_start + max_dst_size]`; returns the bytes written.
 #[inline(always)]
 pub(crate) fn decompress_sequences_body(
     dctx: &mut DCtx,
     dst: &mut [u8],
     op_start: usize,
     max_dst_size: usize,
+    block: &[u8],
+    seq_at: usize,
+    nb_seq: i32,
+) -> ZResult<usize> {
+    let lit_buffer = std::mem::take(&mut dctx.lit_buffer);
+    let lit_end = dctx.lit_size;
+    // (`WILDCOPY_OVERLENGTH` bytes at least after the literals)
+    let lit = match dctx.lit_in_block {
+        Some(at) => &block[at..],
+        None => &lit_buffer[..],
+    };
+    let seq_src = &block[seq_at..];
+    let result = run_sequences(
+        dctx,
+        dst,
+        op_start,
+        max_dst_size,
+        seq_src,
+        nb_seq,
+        lit,
+        lit_end,
+    );
+    dctx.lit_buffer = lit_buffer;
+    result
+}
+
+/// [`decompress_sequences_body`] with the literals `lit[..lit_end]`. (Always inlined, not a
+/// closure of its caller's: it is to be compiled with the features of the build it is in.)
+#[inline(always)]
+#[allow(clippy::too_many_arguments)]
+fn run_sequences(
+    dctx: &mut DCtx,
+    dst: &mut [u8],
+    op_start: usize,
+    max_dst_size: usize,
     seq_src: &[u8],
     mut nb_seq: i32,
+    lit: &[u8],
+    lit_end: usize,
 ) -> ZResult<usize> {
     let oend = op_start + max_dst_size;
     let mut op = op_start;
-    let lit = std::mem::take(&mut dctx.lit_buffer);
-    let lit_end = dctx.lit_size;
     let mut lit_ptr = 0usize;
     let prefix_start = dctx.prefix_start;
 
-    let result = (|| -> ZResult<usize> {
-        // Regen sequences
-        if nb_seq != 0 {
-            dctx.fse_entropy = true;
-            let mut prev_offset = dctx.rep.map(|r| r as usize);
-            let (mut d, _) =
-                BitDStream::init(seq_src).map_err(|_| ErrorCode::CorruptionDetected)?;
-            let ll_t: &[SeqSymbol] = match dctx.ll_ptr {
-                TableSel::Default => &LL_DEFAULT_DTABLE,
-                TableSel::Own => &dctx.ll_table,
-            };
-            let of_t: &[SeqSymbol] = match dctx.of_ptr {
-                TableSel::Default => &OF_DEFAULT_DTABLE,
-                TableSel::Own => &dctx.of_table,
-            };
-            let ml_t: &[SeqSymbol] = match dctx.ml_ptr {
-                TableSel::Default => &ML_DEFAULT_DTABLE,
-                TableSel::Own => &dctx.ml_table,
-            };
-            let mut state_ll = FseState::init(&mut d, ll_t);
-            let mut state_offb = FseState::init(&mut d, of_t);
-            let mut state_ml = FseState::init(&mut d, ml_t);
+    // Regen sequences
+    if nb_seq != 0 {
+        dctx.fse_entropy = true;
+        let mut prev_offset = dctx.rep.map(|r| r as usize);
+        let (mut d, _) = BitDStream::init(seq_src).map_err(|_| ErrorCode::CorruptionDetected)?;
+        let ll_t: &[SeqSymbol] = match dctx.ll_ptr {
+            TableSel::Default => &LL_DEFAULT_DTABLE,
+            TableSel::Own => &dctx.ll_table,
+        };
+        let of_t: &[SeqSymbol] = match dctx.of_ptr {
+            TableSel::Default => &OF_DEFAULT_DTABLE,
+            TableSel::Own => &dctx.of_table,
+        };
+        let ml_t: &[SeqSymbol] = match dctx.ml_ptr {
+            TableSel::Default => &ML_DEFAULT_DTABLE,
+            TableSel::Own => &dctx.ml_table,
+        };
+        let mut state_ll = FseState::init(&mut d, ll_t);
+        let mut state_offb = FseState::init(&mut d, of_t);
+        let mut state_ml = FseState::init(&mut d, ml_t);
 
-            while nb_seq != 0 {
-                let sequence = decode_sequence(
-                    &mut d,
-                    &mut state_ll,
-                    &mut state_ml,
-                    &mut state_offb,
-                    &mut prev_offset,
-                    nb_seq == 1,
-                );
-                let one_seq_size = exec_sequence(
-                    dst,
-                    prefix_start,
-                    op,
-                    oend,
-                    sequence,
-                    &lit[..lit_end],
-                    &mut lit_ptr,
-                )?;
-                op += one_seq_size;
-                nb_seq -= 1;
-            }
-
-            // check if reached exact end
-            if !d.end_of_stream() {
-                return Err(ErrorCode::CorruptionDetected);
-            }
-            // save reps for next block
-            for i in 0..3 {
-                dctx.rep[i] = prev_offset[i] as u32;
-            }
+        while nb_seq != 0 {
+            let sequence = decode_sequence(
+                &mut d,
+                &mut state_ll,
+                &mut state_ml,
+                &mut state_offb,
+                &mut prev_offset,
+                nb_seq == 1,
+            );
+            let one_seq_size = exec_sequence(
+                dst,
+                prefix_start,
+                op,
+                oend,
+                sequence,
+                lit,
+                lit_end,
+                &mut lit_ptr,
+            )?;
+            op += one_seq_size;
+            nb_seq -= 1;
         }
 
-        // last literal segment
-        let last_ll_size = lit_end - lit_ptr;
-        if last_ll_size > oend - op {
-            return Err(ErrorCode::DstSizeTooSmall);
+        // check if reached exact end
+        if !d.end_of_stream() {
+            return Err(ErrorCode::CorruptionDetected);
         }
-        dst[op..op + last_ll_size].copy_from_slice(&lit[lit_ptr..lit_end]);
-        op += last_ll_size;
-        Ok(op - op_start)
-    })();
-    dctx.lit_buffer = lit;
-    result
+        // save reps for next block
+        for i in 0..3 {
+            dctx.rep[i] = prev_offset[i] as u32;
+        }
+    }
+
+    // last literal segment
+    let last_ll_size = lit_end - lit_ptr;
+    if last_ll_size > oend - op {
+        return Err(ErrorCode::DstSizeTooSmall);
+    }
+    dst[op..op + last_ll_size].copy_from_slice(&lit[lit_ptr..lit_end]);
+    op += last_ll_size;
+    Ok(op - op_start)
 }
 
 /// Port of `ZSTD_decompressBlock_internal` (external/zstd/lib/decompress/zstd_decompress_block.c:2065-2174
@@ -835,11 +975,49 @@ pub(crate) fn decompress_block_internal(
     // Build Decoding Tables
     let mut nb_seq = 0i32;
     let seq_h_size = decode_seq_headers(dctx, &mut nb_seq, ip)?;
-    let ip = &ip[seq_h_size..];
+    let seq_at = lit_c_size + seq_h_size;
 
     if dst_capacity == 0 && nb_seq > 0 {
         return Err(ErrorCode::DstSizeTooSmall);
     }
 
-    decompress_sequences(dctx, dst, op, dst_capacity, ip, nb_seq)
+    decompress_sequences(dctx, dst, op, dst_capacity, src, seq_at, nb_seq)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A match's bytes are those of a copy of one byte after another, which is what a sequence
+    /// means, for every offset, length and room after it, and the literals before it theirs.
+    #[test]
+    fn a_match_is_a_copy_byte_after_byte() {
+        let lit: Vec<u8> = (0..200u32).map(|i| (i * 37 + 11) as u8).collect();
+        let start: Vec<u8> = (0..100u32).map(|i| (i * i * 7 + i) as u8).collect();
+        for offset in 1..=100 {
+            for match_length in 3..150 {
+                for (lit_length, room) in [(0, 0), (0, 40), (5, 31), (16, 32), (17, 33), (40, 90)] {
+                    let size = lit_length + match_length;
+                    let mut want = start.clone();
+                    want.extend_from_slice(&lit[7..7 + lit_length]);
+                    for _ in 0..match_length {
+                        want.push(want[want.len() - offset]);
+                    }
+                    let mut dst = start.clone();
+                    dst.resize(start.len() + size + room, 0xEE);
+                    let (oend, mut lit_ptr) = (dst.len(), 7);
+                    let sequence = Seq {
+                        lit_length,
+                        match_length,
+                        offset,
+                    };
+                    let op = start.len();
+                    let n = exec_sequence(&mut dst, 0, op, oend, sequence, &lit, 100, &mut lit_ptr);
+                    assert_eq!(n.ok(), Some(size));
+                    assert_eq!(lit_ptr, 7 + lit_length);
+                    assert_eq!(dst[..want.len()], want, "{offset} {match_length} {room}");
+                }
+            }
+        }
+    }
 }

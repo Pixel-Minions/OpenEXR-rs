@@ -188,88 +188,75 @@ fn row_next_cached_hash(ms: &mut MatchState, src: &[u8], idx: u32, mls: u32) -> 
 /// Port of `ZSTD_row_update_internalImpl` (external/zstd/lib/compress/zstd_lazy.c:883-910
 /// @ zstd v1.5.7): positions `[start, end)` inserted in their rows.
 /// (As upstream's template is instantiated, one copy for each match length and row log.)
-#[allow(clippy::too_many_arguments)]
-fn row_update_internal_impl(
-    ms: &mut MatchState,
-    src: &[u8],
-    update_start_idx: u32,
-    update_end_idx: u32,
-    mls: u32,
-    row_log: u32,
-    row_mask: u32,
-    use_cache: bool,
-) {
-    debug_assert_eq!(row_mask, (1 << row_log) - 1);
-    macro_rules! inst {
-        ($($m:literal, $r:literal);*) => {
-            match (mls, row_log) {
-                $(($m, $r) => row_update_internal_impl_t::<$m, $r>(ms, src, update_start_idx, update_end_idx, use_cache),)*
-                _ => unreachable!("mls {mls}, row log {row_log}"),
-            }
-        };
-    }
-    inst!(4, 4; 4, 5; 4, 6; 5, 4; 5, 5; 5, 6; 6, 4; 6, 5; 6, 6)
-}
-
 #[inline(always)]
-fn row_update_internal_impl_t<const MLS: u32, const ROW_LOG: u32>(
+fn row_update_internal_impl<const MLS: u32, const ROW_LOG: u32>(
     ms: &mut MatchState,
     src: &[u8],
     mut update_start_idx: u32,
     update_end_idx: u32,
-    use_cache: bool,
 ) {
     let (mls, row_log, row_mask) = (MLS, ROW_LOG, (1u32 << ROW_LOG) - 1);
+    let entries = 1usize << ROW_LOG;
+    // (the state's fields in locals: what the loop writes is not among them)
+    let (hash_bits, hash_salt) = (ms.row_hash_log + ZSTD_ROW_HASH_TAG_BITS, ms.hash_salt);
+    let (window, cache) = (&ms.window, &mut ms.hash_cache);
+    let (tag_table, hash_table) = (&mut ms.tag_table[..], &mut ms.hash_table[..]);
     while update_start_idx < update_end_idx {
-        let hash = if use_cache {
-            row_next_cached_hash(ms, src, update_start_idx, mls)
-        } else {
-            hash_ptr_salted(
-                src,
-                ms.window.pos(update_start_idx),
-                ms.row_hash_log + ZSTD_ROW_HASH_TAG_BITS,
-                mls,
-                ms.hash_salt,
-            ) as u32
-        };
+        let hash_of =
+            |idx: u32| hash_ptr_salted(src, window.pos(idx), hash_bits, mls, hash_salt) as u32;
+        // `ZSTD_row_nextCachedHash`
+        let new_hash = hash_of(update_start_idx + ZSTD_ROW_HASH_CACHE_SIZE);
+        let slot = (update_start_idx & ZSTD_ROW_HASH_CACHE_MASK) as usize;
+        let hash = std::mem::replace(&mut cache[slot], new_hash);
         let rel_row = ((hash >> ZSTD_ROW_HASH_TAG_BITS) << row_log) as usize;
-        let pos = row_next_index(&mut ms.tag_table, rel_row, row_mask) as usize;
-        ms.tag_table[rel_row + pos] = (hash & ZSTD_ROW_HASH_TAG_MASK) as u8;
-        ms.hash_table[rel_row + pos] = update_start_idx;
+        let tag_row = &mut tag_table[rel_row..rel_row + entries];
+        let hash_row = &mut hash_table[rel_row..rel_row + entries];
+        let pos = row_next_index(tag_row, 0, row_mask) as usize;
+        tag_row[pos] = (hash & ZSTD_ROW_HASH_TAG_MASK) as u8;
+        hash_row[pos] = update_start_idx;
         update_start_idx += 1;
     }
 }
 
 /// Port of `ZSTD_row_update_internal` (external/zstd/lib/compress/zstd_lazy.c:914-942
-/// @ zstd v1.5.7): the rows updated up to `ip`, skipping the middle of long matches.
-fn row_update_internal(
+/// @ zstd v1.5.7), with the hash cache (`ZSTD_row_update`, without it, is for dictionaries): the
+/// rows updated up to `ip`, skipping the middle of long matches.
+#[inline(always)]
+fn row_update_internal<const MLS: u32, const ROW_LOG: u32>(
     ms: &mut MatchState,
     src: &[u8],
     ip: usize,
-    mls: u32,
-    row_log: u32,
-    row_mask: u32,
-    use_cache: bool,
 ) {
     let mut idx = ms.next_to_update;
     let target = ms.window.idx(ip);
     const K_SKIP_THRESHOLD: u32 = 384;
+    // Only skip positions when using hash cache, i.e. if we are loading a dict, don't skip
+    // anything.
+    if target - idx > K_SKIP_THRESHOLD {
+        idx = row_update_skipping::<MLS, ROW_LOG>(ms, src, ip, idx, target);
+    }
+    row_update_internal_impl::<MLS, ROW_LOG>(ms, src, idx, target);
+    ms.next_to_update = target;
+}
+
+/// [`row_update_internal`] after a long match: only a set number of positions at the beginning
+/// and end of it. Returns where the last ones start.
+#[cold]
+#[inline(never)]
+fn row_update_skipping<const MLS: u32, const ROW_LOG: u32>(
+    ms: &mut MatchState,
+    src: &[u8],
+    ip: usize,
+    idx: u32,
+    target: u32,
+) -> u32 {
     const K_MAX_MATCH_START_POSITIONS_TO_UPDATE: u32 = 96;
     const K_MAX_MATCH_END_POSITIONS_TO_UPDATE: u32 = 32;
-
-    if use_cache {
-        // Only skip positions when using hash cache, i.e. if we are loading a dict, don't
-        // skip anything. If we decide to skip, then we only update a set number of positions
-        // at the beginning and end of the match.
-        if target - idx > K_SKIP_THRESHOLD {
-            let bound = idx + K_MAX_MATCH_START_POSITIONS_TO_UPDATE;
-            row_update_internal_impl(ms, src, idx, bound, mls, row_log, row_mask, use_cache);
-            idx = target - K_MAX_MATCH_END_POSITIONS_TO_UPDATE;
-            row_fill_hash_cache(ms, src, mls, idx, ip + 1);
-        }
-    }
-    row_update_internal_impl(ms, src, idx, target, mls, row_log, row_mask, use_cache);
-    ms.next_to_update = target;
+    let bound = idx + K_MAX_MATCH_START_POSITIONS_TO_UPDATE;
+    row_update_internal_impl::<MLS, ROW_LOG>(ms, src, idx, bound);
+    let idx = target - K_MAX_MATCH_END_POSITIONS_TO_UPDATE;
+    row_fill_hash_cache(ms, src, MLS, idx, ip + 1);
+    idx
 }
 
 /// Port of `ZSTD_row_getMatchMask` (external/zstd/lib/compress/zstd_lazy.c:1059-1123
@@ -326,6 +313,7 @@ fn row_get_match_mask_swar(tag_row: &[u8], tag: u8, head_grouped: u32, row_entri
 /// Port of `ZSTD_RowFindBestMatch` (external/zstd/lib/compress/zstd_lazy.c:1139-1352
 /// @ zstd v1.5.7), without a dictionary: the longest match among the row's entries with
 /// `ip`'s tag, its offBase in `offset_ptr`.
+/// (As upstream's template is instantiated, one copy for each match length and row log.)
 fn row_find_best_match(
     ms: &mut MatchState,
     src: &[u8],
@@ -335,6 +323,26 @@ fn row_find_best_match(
     mls: u32,
     row_log: u32,
 ) -> usize {
+    macro_rules! inst {
+        ($($m:literal, $r:literal);*) => {
+            match (mls, row_log) {
+                $(($m, $r) => row_find_best_match_t::<$m, $r, { 1 << $r }>(ms, src, ip, i_limit, offset_ptr),)*
+                _ => unreachable!("mls {mls}, row log {row_log}"),
+            }
+        };
+    }
+    inst!(4, 4; 4, 5; 4, 6; 5, 4; 5, 5; 5, 6; 6, 4; 6, 5; 6, 6)
+}
+
+#[inline(always)]
+fn row_find_best_match_t<const MLS: u32, const ROW_LOG: u32, const ENTRIES: usize>(
+    ms: &mut MatchState,
+    src: &[u8],
+    ip: usize,
+    i_limit: usize,
+    offset_ptr: &mut usize,
+) -> usize {
+    let (mls, row_log) = (MLS, ROW_LOG);
     let curr = ms.window.idx(ip);
     let max_distance = 1u32 << ms.cparams.window_log;
     let lowest_valid = ms.window.low_limit;
@@ -359,7 +367,7 @@ fn row_find_best_match(
 
     // Update the hashTable and tagTable up to (but not including) ip
     let hash = if !ms.lazy_skipping {
-        row_update_internal(ms, src, ip, mls, row_log, row_mask, true);
+        row_update_internal::<MLS, ROW_LOG>(ms, src, ip);
         row_next_cached_hash(ms, src, curr, mls)
     } else {
         // Stop inserting every position when in the lazy skipping mode. The hash cache is
@@ -379,20 +387,17 @@ fn row_find_best_match(
     // Get the hash for ip, compute the appropriate row
     let rel_row = ((hash >> ZSTD_ROW_HASH_TAG_BITS) << row_log) as usize;
     let tag = hash & ZSTD_ROW_HASH_TAG_MASK;
-    let head_grouped = (u32::from(ms.tag_table[rel_row]) & row_mask) * group_width;
-    let mut match_buffer = [0u32; ZSTD_ROW_HASH_MAX_ENTRIES];
+    let tag_row = &mut ms.tag_table[rel_row..rel_row + ENTRIES];
+    let hash_row = &mut ms.hash_table[rel_row..rel_row + ENTRIES];
+    let head_grouped = (u32::from(tag_row[0]) & row_mask) * group_width;
+    let mut match_buffer = [0u32; ENTRIES];
     let mut num_matches = 0;
-    let mut matches = row_get_match_mask(
-        &ms.tag_table[rel_row..],
-        tag as u8,
-        head_grouped,
-        row_entries,
-    );
+    let mut matches = row_get_match_mask(tag_row, tag as u8, head_grouped, row_entries);
 
     // Cycle through the matches
     while (matches > 0) && (nb_attempts > 0) {
         let match_pos = ((head_grouped + matches.trailing_zeros()) / group_width) & row_mask;
-        let match_index = ms.hash_table[rel_row + match_pos as usize];
+        let match_index = hash_row[match_pos as usize];
         matches &= matches - 1;
         if match_pos == 0 {
             continue;
@@ -408,9 +413,9 @@ fn row_find_best_match(
     // Speed opt: insert current byte into hashtable too. This allows us to avoid one
     // iteration of the loop in ZSTD_row_update_internal() at the next search.
     {
-        let pos = row_next_index(&mut ms.tag_table, rel_row, row_mask) as usize;
-        ms.tag_table[rel_row + pos] = tag as u8;
-        ms.hash_table[rel_row + pos] = ms.next_to_update;
+        let pos = row_next_index(tag_row, 0, row_mask) as usize;
+        tag_row[pos] = tag as u8;
+        hash_row[pos] = ms.next_to_update;
         ms.next_to_update += 1;
     }
 

@@ -33,7 +33,8 @@ pub(crate) struct BitDStream<'a> {
     pub(crate) bit_container: u64,
     pub(crate) bits_consumed: u32,
     src: &'a [u8],
-    /// `ptr - start`; meaningless once `zeroed` is set.
+    /// `ptr - start`; 0 once `zeroed` is set, so that no stream past its end is taken for one
+    /// above its limit.
     ptr: usize,
     /// `ptr` points at upstream's static zeroed register.
     zeroed: bool,
@@ -152,11 +153,7 @@ impl<'a> BitDStream<'a> {
     /// The register read at `ptr` (`MEM_readLEST`).
     #[inline]
     fn load(&mut self) {
-        self.bit_container = if self.zeroed {
-            0
-        } else {
-            read_le64(&self.src[self.ptr..])
-        };
+        self.bit_container = read_le64(&self.src[self.ptr..]);
     }
 
     /// Port of `BIT_reloadDStream_internal` (external/zstd/lib/common/bitstream.h:384-392
@@ -174,7 +171,7 @@ impl<'a> BitDStream<'a> {
     /// to be followed by [`Self::reload`].
     #[inline(always)] // FORCE_INLINE_ATTR upstream
     pub(crate) fn reload_fast(&mut self) -> BitDStreamStatus {
-        if self.zeroed || self.ptr < CONTAINER_BYTES {
+        if self.ptr < CONTAINER_BYTES {
             return BitDStreamStatus::Overflow;
         }
         self.reload_internal()
@@ -184,43 +181,72 @@ impl<'a> BitDStream<'a> {
     /// refills the register without reading before the stream's start.
     #[inline(always)] // FORCE_INLINE_ATTR upstream
     pub(crate) fn reload(&mut self) -> BitDStreamStatus {
-        // note : once in overflow mode, a bitstream remains in this mode until it's reset
-        if self.bits_consumed > 64 {
-            // overflow detected, erroneous scenario or end of stream: no update
-            self.zeroed = true;
-            return BitDStreamStatus::Overflow;
-        }
-
-        if self.zeroed || self.ptr >= CONTAINER_BYTES {
-            // (a zeroed stream is past its limit: upstream's static register compares as an
-            // unrelated address; the port keeps reading zeros)
-            if self.zeroed {
-                self.bits_consumed &= 7;
-                self.load();
-                return BitDStreamStatus::Unfinished;
-            }
+        // (the usual case first: upstream tests for the overflow before the limit)
+        if self.bits_consumed <= 64 && self.ptr >= CONTAINER_BYTES {
             return self.reload_internal();
         }
-        if self.ptr == 0 {
+        let (ptr, container, consumed, zeroed, status) = Self::reload_near_start(
+            self.src,
+            self.ptr,
+            self.bit_container,
+            self.bits_consumed,
+            self.zeroed,
+        );
+        self.ptr = ptr;
+        self.bit_container = container;
+        self.bits_consumed = consumed;
+        self.zeroed = zeroed;
+        status
+    }
+
+    /// [`Self::reload`] where the stream has overflowed or is within 8 bytes of its start: once
+    /// a stream. (By values, so that the caller's stream stays in registers.)
+    #[cold]
+    #[inline(never)]
+    fn reload_near_start(
+        src: &[u8],
+        ptr: usize,
+        container: u64,
+        consumed: u32,
+        zeroed: bool,
+    ) -> (usize, u64, u32, bool, BitDStreamStatus) {
+        // note : once in overflow mode, a bitstream remains in this mode until it's reset
+        if consumed > 64 {
+            // overflow detected, erroneous scenario or end of stream: no update
+            return (0, container, consumed, true, BitDStreamStatus::Overflow);
+        }
+        if zeroed {
+            // (a zeroed stream is past its limit: upstream's static register compares as an
+            // unrelated address; the port keeps reading zeros)
+            return (0, 0, consumed & 7, true, BitDStreamStatus::Unfinished);
+        }
+        if ptr == 0 {
             // reached end of bitStream => no update
-            if self.bits_consumed < 64 {
-                return BitDStreamStatus::EndOfBuffer;
-            }
-            return BitDStreamStatus::Completed;
+            let status = if consumed < 64 {
+                BitDStreamStatus::EndOfBuffer
+            } else {
+                BitDStreamStatus::Completed
+            };
+            return (0, container, consumed, false, status);
         }
         // start < ptr < limitPtr => cautious update
-        let mut nb_bytes = (self.bits_consumed >> 3) as usize;
-        let mut result = BitDStreamStatus::Unfinished;
-        if self.ptr < nb_bytes {
+        let mut nb_bytes = (consumed >> 3) as usize;
+        let mut status = BitDStreamStatus::Unfinished;
+        if ptr < nb_bytes {
             // ptr > start
-            nb_bytes = self.ptr;
-            result = BitDStreamStatus::EndOfBuffer;
+            nb_bytes = ptr;
+            status = BitDStreamStatus::EndOfBuffer;
         }
-        self.ptr -= nb_bytes;
-        self.bits_consumed -= nb_bytes as u32 * 8;
+        let ptr = ptr - nb_bytes;
         // reminder : srcSize > sizeof(bitD->bitContainer), otherwise bitD->ptr == bitD->start
-        self.load();
-        result
+        let container = read_le64(&src[ptr..]);
+        (
+            ptr,
+            container,
+            consumed - nb_bytes as u32 * 8,
+            false,
+            status,
+        )
     }
 
     /// Port of `BIT_endOfDStream` (external/zstd/lib/common/bitstream.h:449-452 @ zstd v1.5.7):

@@ -332,6 +332,8 @@ pub(crate) struct DCtx {
     /// both, as room allows; their values are the same).
     pub(crate) lit_buffer: Vec<u8>,
     pub(crate) lit_size: usize,
+    /// Where in the block its literals are, if they are not in `lit_buffer`.
+    pub(crate) lit_in_block: Option<usize>,
     /// `prefixStart`: where the current frame's output starts.
     pub(crate) prefix_start: usize,
 }
@@ -357,6 +359,7 @@ impl DCtx {
             validate_checksum: false,
             lit_buffer: Vec::new(),
             lit_size: 0,
+            lit_in_block: None,
             prefix_start: 0,
         }
     }

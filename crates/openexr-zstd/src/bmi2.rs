@@ -21,7 +21,7 @@
 use crate::error_private::ZResult;
 use crate::fse_compress::FseCTable;
 use crate::huf_compress::HufCTable;
-use crate::huf_decompress::HufDTable;
+use crate::huf_decompress::{DEltX1, DEltX2, FastArgs, HufDTable};
 use crate::zstd_compress_internal::SeqDef;
 use crate::zstd_decompress_internal::{DCtx, SeqSymbol};
 
@@ -91,6 +91,15 @@ bmi2_build!(pub(crate) fn decompress_4x2_using_dtable_body =
         dst: &mut [u8], c_src: &[u8], dtable: &HufDTable,
     ) -> ZResult<usize>;);
 
+// (for BMI2 upstream has the fast loops in assembly, huf_decompress_amd64.S)
+bmi2_build!(pub(crate) fn fast_loop_4x1 = crate::huf_decompress::fast_c_loop_4x1(
+    dst: &mut [u8], src: &[u8], dt: &[DEltX1], args: &mut FastArgs,
+) -> (););
+
+bmi2_build!(pub(crate) fn fast_loop_4x2 = crate::huf_decompress::fast_c_loop_4x2(
+    dst: &mut [u8], src: &[u8], dt: &[DEltX2], args: &mut FastArgs,
+) -> (););
+
 bmi2_build!(pub(crate) fn build_fse_table = crate::zstd_decompress_block::build_fse_table_body(
     dt: &mut [SeqSymbol], normalized_counter: &[i16], max_symbol_value: u32,
     base_value: &[u32], nb_additional_bits: &[u8], table_log: u32,
@@ -99,7 +108,7 @@ bmi2_build!(pub(crate) fn build_fse_table = crate::zstd_decompress_block::build_
 bmi2_build!(pub(crate) fn decompress_sequences =
     crate::zstd_decompress_block::decompress_sequences_body(
         dctx: &mut DCtx, dst: &mut [u8], op_start: usize, max_dst_size: usize,
-        seq_src: &[u8], nb_seq: i32,
+        block: &[u8], seq_at: usize, nb_seq: i32,
     ) -> ZResult<usize>;);
 
 bmi2_build!(pub(crate) fn zstd_encode_sequences =
