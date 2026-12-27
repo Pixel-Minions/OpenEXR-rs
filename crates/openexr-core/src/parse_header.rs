@@ -52,6 +52,13 @@ pub(crate) struct Scratch {
     pub(crate) fileoff: u64,
 }
 
+impl Scratch {
+    /// `scratch->fileoff - (uint64_t) scratch->navail`: the file position of the next byte.
+    fn position(&self) -> u64 {
+        self.fileoff.wrapping_sub(self.navail as u64)
+    }
+}
+
 impl Parser<'_> {
     fn print_error(&self, code: impl Into<ExrResult>, fmt: &str, args: &[Arg<'_>]) -> Error {
         self.core.print_error(code, fmt, args)
@@ -289,7 +296,7 @@ impl Parser<'_> {
         Ok(())
     }
 
-    /// Port of `extract_attr_chlist` (src/lib/OpenEXRCore/parse_header.c:351-420 @ v3.5.3).
+    /// Port of `extract_attr_chlist` (src/lib/OpenEXRCore/parse_header.c:351-426 @ v3.5.5).
     fn extract_attr_chlist(
         &self,
         scr: &mut Scratch,
@@ -299,6 +306,10 @@ impl Parser<'_> {
         mut attrsz: i32,
     ) -> Result<(), Error> {
         let maxlen = i32::from(self.core.max_name_length);
+        let mut attrend = scr.position();
+        if attrsz > 0 {
+            attrend = attrend.wrapping_add(attrsz as u64);
+        }
         let mut rv = self
             .check_bad_attrsz(scr, attrsz, 1, aname, tname)
             .map(|_| ());
@@ -349,7 +360,11 @@ impl Parser<'_> {
                 ysamp,
             );
         }
-        let _ = self.seq_skip(scr, attrsz);
+        // a failed read may have consumed part of the value, so skip by position
+        let curpos = scr.position();
+        if curpos < attrend {
+            let _ = self.seq_skip(scr, (attrend - curpos) as i32);
+        }
         rv
     }
 
@@ -707,8 +722,7 @@ impl Parser<'_> {
         Ok(())
     }
 
-    /// Port of `extract_attr_preview` (src/lib/OpenEXRCore/parse_header.c:852-931 @ v3.5.3).
-    /// `4 * sz[0] * sz[1]` is computed in `uint32_t`, as upstream computes it, and wraps.
+    /// Port of `extract_attr_preview` (src/lib/OpenEXRCore/parse_header.c:860-937 @ v3.5.5).
     fn extract_attr_preview(
         &self,
         scr: &mut Scratch,
@@ -737,8 +751,11 @@ impl Parser<'_> {
         }
         let sz0 = u32::from_le_bytes([b[0], b[1], b[2], b[3]]);
         let sz1 = u32::from_le_bytes([b[4], b[5], b[6], b[7]]);
-        let bytes = u64::from(4u32.wrapping_mul(sz0).wrapping_mul(sz1));
-        if attrsz as i64 as u64 != 8 + bytes {
+        // (4 * (uint64_t) sz[0] * (uint64_t) sz[1], and 8 + bytes, wrap as uint64_t does)
+        let bytes = 4u64
+            .wrapping_mul(u64::from(sz0))
+            .wrapping_mul(u64::from(sz1));
+        if attrsz as i64 as u64 != bytes.wrapping_add(8) {
             return Err(self.print_error(
                 ErrorCode::InvalidAttr,
                 "Attribute '%s': Invalid size %d (exp '%s' %u x %u * 4 + sizevals)",
@@ -1449,7 +1466,7 @@ impl Parser<'_> {
         Some(r)
     }
 
-    /// Port of `pull_attr` (src/lib/OpenEXRCore/parse_header.c:2039-2293 @ v3.5.3): reads one
+    /// Port of `pull_attr` (src/lib/OpenEXRCore/parse_header.c:2269-2332 @ v3.5.5): reads one
     /// attribute, whose name starts with `init_byte`, into the part.
     fn pull_attr(&self, part: &mut Part, init_byte: u8, scr: &mut Scratch) -> Result<(), Error> {
         let maxlen = i32::from(self.core.max_name_length);
@@ -1484,18 +1501,45 @@ impl Parser<'_> {
                 ));
             }
         };
-        if let Some(r) = self.check_req_attr(part, scr, &name, &type_, attrsz) {
+        // absolute file position of the start of the attribute value
+        let attrstart = scr.position();
+
+        let rv = self.pull_attr_value(part, scr, &name, &type_, attrsz);
+        if rv.is_err() && attrsz > 0 {
+            // The extractors may have consumed only part of the declared value when validation
+            // failed. In non-strict mode parsing continues with the next attribute, so skip
+            // whatever is left of this one to stay aligned with the file structure.
+            let attrend = attrstart.wrapping_add(attrsz as u64);
+            let curpos = scr.position();
+            if curpos < attrend {
+                let _ = self.seq_skip(scr, (attrend - curpos) as i32);
+            }
+        }
+        rv
+    }
+
+    /// Port of `pull_attr_value` (src/lib/OpenEXRCore/parse_header.c:2047-2265 @ v3.5.5): the
+    /// value of the attribute `name`, of `attrsz` bytes in the file.
+    fn pull_attr_value(
+        &self,
+        part: &mut Part,
+        scr: &mut Scratch,
+        name: &[u8],
+        type_: &[u8],
+        attrsz: i32,
+    ) -> Result<(), Error> {
+        if let Some(r) = self.check_req_attr(part, scr, name, type_, attrsz) {
             return r;
         }
 
         // not a required attr, just a normal one, optimize for string type to avoid double
         // malloc
         let added = if type_ == b"string" {
-            let n = self.check_bad_attrsz(scr, attrsz, 1, &name, &type_)?;
+            let n = self.check_bad_attrsz(scr, attrsz, 1, name, type_)?;
             self.core.attr_list_add(
                 self.handlers,
                 &mut part.attributes,
-                Some(&name),
+                Some(name),
                 AttributeType::STRING,
                 n + 1,
                 true,
@@ -1504,8 +1548,8 @@ impl Parser<'_> {
             self.core.attr_list_add_by_type(
                 self.handlers,
                 &mut part.attributes,
-                Some(&name),
-                Some(&type_),
+                Some(name),
+                Some(type_),
                 0,
                 false,
             )
@@ -1516,11 +1560,11 @@ impl Parser<'_> {
                 return Err(self.print_error(
                     e.code,
                     "Unable to initialize attribute '%s', type '%s'",
-                    &[Arg::Str(&name), Arg::Str(&type_)],
+                    &[Arg::Str(name), Arg::Str(type_)],
                 ));
             }
         };
-        let rv = self.extract_into(part, nattr, scr, &name, &type_, attrsz);
+        let rv = self.extract_into(part, nattr, scr, name, type_, attrsz);
         if rv.is_err() {
             let _ = self
                 .core
@@ -1529,7 +1573,7 @@ impl Parser<'_> {
         rv
     }
 
-    /// The `switch (nattr->type)` of `pull_attr` (src/lib/OpenEXRCore/parse_header.c:2093-2261
+    /// The `switch (nattr->type)` of `pull_attr_value` (src/lib/OpenEXRCore/parse_header.c:2093-2261
     /// @ v3.5.5).
     fn extract_into(
         &self,
