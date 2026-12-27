@@ -43,6 +43,10 @@
  *       Every level of every part, decoded into buffers of each pixel type, as the C++
  *       library's readers drive Core (cmd_levels); the planes (a deep part's counts and
  *       samples) and a manifest.
+ *
+ *   core_harness chunks <list> <out-dir> [--no-rebuild]
+ *       Every chunk of every flat part of each file of <list> read by itself, whatever became
+ *       of the others: its result, Core's message and its pixels (cmd_chunks).
  */
 
 #include <openexr.h>
@@ -1710,9 +1714,167 @@ cmd_levels (int argc, char** argv)
     return 0;
 }
 
+/* The last message Core reported (cmd_chunks). */
+static char chunks_message[1024];
+
+static void
+chunks_error (exr_const_context_t f, exr_result_t code, const char* msg)
+{
+    (void) f;
+    (void) code;
+    snprintf (chunks_message, sizeof (chunks_message), "%s", msg ? msg : "");
+}
+
+/* Reads one chunk (cmd_chunks): its line in the manifest, its pixels at the end of `pixels`. */
+static int
+chunks_one (
+    exr_const_context_t      f,
+    int                      p,
+    int                      tiled,
+    int                      x,
+    int                      y,
+    int                      lx,
+    int                      ly,
+    const exr_attr_chlist_t* chans,
+    FILE*                    manifest,
+    FILE*                    pixels)
+{
+    exr_chunk_info_t      cin;
+    exr_decode_pipeline_t dec = EXR_DECODE_PIPELINE_INITIALIZER;
+    uint8_t*              buf = NULL;
+    size_t                total = 0;
+    exr_result_t          rv;
+
+    chunks_message[0] = 0;
+    rv = tiled ? exr_read_tile_chunk_info (f, p, x, y, lx, ly, &cin)
+               : exr_read_scanline_chunk_info (f, p, y, &cin);
+    if (rv == EXR_ERR_SUCCESS) rv = exr_decoding_initialize (f, p, &cin, &dec);
+    if (rv == EXR_ERR_SUCCESS)
+    {
+        size_t at = 0;
+        for (int c = 0; c < dec.channel_count; ++c)
+            total += (size_t) dec.channels[c].width * (size_t) dec.channels[c].height *
+                     (size_t) dec.channels[c].bytes_per_element;
+        buf = (uint8_t*) calloc (total + 1, 1);
+        if (!buf) return fail ("out of memory", EXR_ERR_OUT_OF_MEMORY);
+        for (int c = 0; c < dec.channel_count; ++c)
+        {
+            exr_coding_channel_info_t* ch   = dec.channels + c;
+            int64_t                    line = (int64_t) ch->width * ch->bytes_per_element;
+            levels_point (ch, chans->entries[c].pixel_type, buf + at, line);
+            at += (size_t) line * (size_t) ch->height;
+        }
+        rv = levels_run (f, p, &dec);
+    }
+    fprintf (
+        manifest, "%d\t%d\t%d\t%d\t%d\t%d\t%s\t", p, lx, ly, tiled ? x : 0, y, (int) rv,
+        exr_get_error_code_as_string (rv));
+    if (rv == EXR_ERR_SUCCESS)
+        fwrite (buf, 1, total, pixels);
+    else
+        for (const char* m = chunks_message; *m; ++m)
+            fprintf (manifest, "%02x", (unsigned char) *m);
+    fprintf (manifest, "\t%llu\n", (unsigned long long) (rv == EXR_ERR_SUCCESS ? total : 0));
+    free (buf);
+    return 0;
+}
+
+/* core_harness chunks <list> <out-dir> [--no-rebuild]: Core's answer for each chunk alone, for
+ * readers that go on past a bad one. <list> names one file a line; the n-th (from 0) gives
+ * <out-dir>/<n>.tsv, one line a chunk of its scanline and tiled parts, a part's levels and
+ * chunks in the chunk table's order,
+ *   p  lx  ly  tile x (0 for scanlines)  tile y or first line  code  code name  last message
+ *   (hex; of a chunk that failed)  bytes
+ * and <out-dir>/<n>.bin, the pixels of the chunks that decoded, one after another: each
+ * channel's samples of the chunk in its own type, row by row. A file Core does not open gives
+ * the one line `error <code name>`. --no-rebuild is EXR_CONTEXT_FLAG_DISABLE_CHUNK_RECONSTRUCTION. */
+static int
+cmd_chunks (int argc, char** argv)
+{
+    FILE* list;
+    char  name[4096], path[4200];
+    int   n = 0;
+
+    if (argc != 2 && !(argc == 3 && !strcmp (argv[2], "--no-rebuild")))
+        return fail ("chunks: <list> <out-dir> [--no-rebuild]", EXR_ERR_INVALID_ARGUMENT);
+    list = fopen (argv[0], "r");
+    if (!list) return fail ("chunks: cannot read the list", EXR_ERR_FILE_ACCESS);
+    for (; fgets (name, sizeof (name), list); ++n)
+    {
+        exr_context_t             f;
+        exr_context_initializer_t init = EXR_DEFAULT_CONTEXT_INITIALIZER;
+        FILE *                    manifest, *pixels;
+        int                       np;
+        exr_result_t              rv;
+
+        name[strcspn (name, "\r\n")] = 0;
+        init.error_handler_fn = chunks_error;
+        if (argc == 3) init.flags = EXR_CONTEXT_FLAG_DISABLE_CHUNK_RECONSTRUCTION;
+        snprintf (path, sizeof (path), "%s/%d.tsv", argv[1], n);
+        manifest = fopen (path, "wb");
+        snprintf (path, sizeof (path), "%s/%d.bin", argv[1], n);
+        pixels = fopen (path, "wb");
+        if (!manifest || !pixels)
+            return fail ("chunks: cannot write the output", EXR_ERR_FILE_ACCESS);
+        rv = exr_start_read (&f, name, &init);
+        if (rv)
+        {
+            fprintf (manifest, "error\t%s\n", exr_get_error_code_as_string (rv));
+            fclose (manifest);
+            fclose (pixels);
+            continue;
+        }
+        CHECK (exr_get_count (f, &np));
+        for (int p = 0; p < np; ++p)
+        {
+            exr_storage_t            st;
+            exr_attr_box2i_t         dw;
+            const exr_attr_chlist_t* chans = NULL;
+
+            CHECK (exr_get_storage (f, p, &st));
+            CHECK (exr_get_data_window (f, p, &dw));
+            CHECK (exr_get_channels (f, p, &chans));
+            if (st == EXR_STORAGE_SCANLINE)
+            {
+                int32_t lpc;
+                CHECK (exr_get_scanlines_per_chunk (f, p, &lpc));
+                for (int64_t y = dw.min.y; y <= dw.max.y; y += lpc)
+                    if (chunks_one (f, p, 0, 0, (int) y, 0, 0, chans, manifest, pixels))
+                        return 2;
+            }
+            else if (st == EXR_STORAGE_TILED)
+            {
+                int32_t               nlx, nly, cx, cy;
+                uint32_t              txs, tys;
+                exr_tile_level_mode_t mode;
+                exr_tile_round_mode_t round;
+                CHECK (exr_get_tile_levels (f, p, &nlx, &nly));
+                CHECK (exr_get_tile_descriptor (f, p, &txs, &tys, &mode, &round));
+                for (int ly = 0; ly < nly; ++ly)
+                    for (int lx = 0; lx < nlx; ++lx)
+                    {
+                        if (mode == EXR_TILE_MIPMAP_LEVELS && lx != ly) continue;
+                        CHECK (exr_get_tile_counts (f, p, lx, ly, &cx, &cy));
+                        for (int y = 0; y < cy; ++y)
+                            for (int x = 0; x < cx; ++x)
+                                if (chunks_one (
+                                        f, p, 1, x, y, lx, ly, chans, manifest, pixels))
+                                    return 2;
+                    }
+            }
+        }
+        fclose (manifest);
+        fclose (pixels);
+        exr_finish (&f);
+    }
+    fclose (list);
+    return 0;
+}
+
 int
 main (int argc, char** argv)
 {
+    if (argc >= 2 && !strcmp (argv[1], "chunks")) return cmd_chunks (argc - 2, argv + 2);
     if (argc >= 2 && !strcmp (argv[1], "levels")) return cmd_levels (argc - 2, argv + 2);
     if (argc >= 2 && !strcmp (argv[1], "compress-buffer"))
         return cmd_compress_buffer (argc - 2, argv + 2);
@@ -1730,6 +1892,7 @@ main (int argc, char** argv)
         "       core_harness convert <dir>\n"
         "       core_harness bench <in> <reps> [<compression> [--zip N] [--zstd N] [--dwa F]]\n"
         "       core_harness zstd-big <dir> <width> <level>...\n"
-        "       core_harness levels <file> <out-dir>\n");
+        "       core_harness levels <file> <out-dir>\n"
+        "       core_harness chunks <list> <out-dir> [--no-rebuild]\n");
     return 2;
 }
