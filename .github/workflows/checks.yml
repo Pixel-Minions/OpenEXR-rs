@@ -43,7 +43,13 @@ jobs:
           persist-credentials: false
       - name: The corpus
         shell: bash
-        run: scripts/fetch-corpus.sh
+        run: |
+          chmod +x scripts/*.sh
+          for wait in 20 60 120 240 0; do
+            scripts/fetch-corpus.sh && exit 0
+            sleep $((wait + RANDOM % 30))
+          done
+          exit 1
       - name: The harness (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
