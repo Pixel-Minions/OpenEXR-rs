@@ -1,0 +1,91 @@
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright Contributors to the OpenEXR Project.
+#
+# `cargo xtask gate --full` in parts (a job here has 4 cores and 6 hours), on Windows and in the
+# Rocky Linux 9 container, and the emulated CPUs of scripts/sde.sh. The parts together are every
+# target `gate --full` runs: compare the counts. It checks the commits named below, not its own.
+name: checks
+on:
+  push:
+    branches: [ci-checks]
+permissions:
+  contents: read
+env:
+  FEATURES: openexr-rs/heavy,openexr-rs-core/heavy,openexr-rs-deflate/heavy,openexr-rs-openjph/heavy,openexr-rs-zstd/heavy
+jobs:
+  gate:
+    name: ${{ matrix.ref.name }} ${{ matrix.os }} ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+        ref:
+          - { name: chunk-reads, sha: b13b1b6e119a1402c7d99d15d4c3f12c42a64fae }
+          - { name: openexr-3.5.5, sha: 026563b9cfa348d0e895d11599bcd7db4fa2afab }
+        part: [fast, rest, read, decode, harness, zstd_big]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 355
+    env:
+      SHA: ${{ matrix.ref.sha }}
+      PART: ${{ matrix.part }}
+    steps: &steps
+      - name: Git settings, as the workstation's
+        shell: bash
+        run: git config --global core.autocrlf input && git config --global core.longpaths true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.ref.sha }}
+          submodules: true
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: target/ci
+          persist-credentials: false
+      - name: The corpus
+        shell: bash
+        run: scripts/fetch-corpus.sh
+      - name: The harness (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          irm https://astral.sh/uv/0.11.7/install.ps1 | iex
+          $env:PATH = "$HOME\.local\bin;$env:PATH"
+          "$HOME\.local\bin" >> $env:GITHUB_PATH
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          cmd /c "call `"$vs\VC\Auxiliary\Build\vcvars64.bat`" -vcvars_ver=14.44 && scripts\oracle-native-build.cmd Release"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-CimInstance Win32_Processor | Format-List Name, NumberOfLogicalProcessors
+          Get-CimInstance Win32_OperatingSystem | Format-List TotalVisibleMemorySize, TotalVirtualMemorySize
+      - name: The checks (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          rustup toolchain install
+          uv sync --project oracle --locked
+          bash target/ci/.github/part.sh "$PART"
+      - name: The checks (Rocky Linux 9)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          lscpu | grep 'Model name'; free -g; df -h / /mnt || true
+          sudo fallocate -l 14G /ci-swap && sudo chmod 600 /ci-swap && sudo mkswap /ci-swap && sudo swapon /ci-swap
+          docker build -t openexr-rs-rocky9:2 docker/rocky9
+          docker run --rm -v "$PWD:/work" -e FEATURES -e PART \
+            -e UV_PROJECT_ENVIRONMENT=/work/target/rocky9/oracle-venv \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
+            openexr-rs-rocky9:2 bash -c 'scripts/oracle-native-build.sh Release && uv sync --project oracle --locked && bash target/ci/.github/part.sh "$PART"'
+  sde:
+    name: chunk-reads ${{ matrix.os }} ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+        ref:
+          - { name: chunk-reads, sha: b13b1b6e119a1402c7d99d15d4c3f12c42a64fae }
+        part: [sde-nhm, sde-snb, sde-ivb, sde-hsw]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 355
+    env:
+      SHA: ${{ matrix.ref.sha }}
+      PART: ${{ matrix.part }}
+    steps: *steps
