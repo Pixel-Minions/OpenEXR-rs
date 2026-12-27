@@ -86,9 +86,13 @@ fn interleave(out: &mut [u8], source: &[u8]) {
 
 /// Port of `internal_zip_reconstruct_bytes` (src/lib/OpenEXRCore/internal_zip.c:248-253
 /// @ v3.5.5): `source`'s first `out.len()` bytes, unpredicted in place, then interleaved into
-/// `out`.
+/// `out`; in one pass, `source` left as it was, where the CPU can (docs/improvements.md, I-45).
+/// (No codec reads `source` again.)
 pub(crate) fn internal_zip_reconstruct_bytes(out: &mut [u8], source: &mut [u8]) {
     let count = out.len();
+    if crate::internal_zip_simd::reconstruct_interleaved(out, &source[..count]) {
+        return;
+    }
     reconstruct(&mut source[..count]);
     interleave(out, &source[..count]);
 }
@@ -250,6 +254,30 @@ pub(crate) fn internal_exr_apply_zip(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// One pass gives what the scalar versions (src/lib/OpenEXRCore/internal_zip.c:145-156,
+    /// 222-243 @ v3.5.5) give one after the other, for every length up to some vectors.
+    #[test]
+    fn one_pass_gives_the_bytes_of_two() {
+        let mut rng = openexr_testkit::probe::Rng::new(45);
+        for n in (0..400).chain([4096, 4097, 65_535, 100_002]) {
+            let source: Vec<u8> = (0..n).map(|_| rng.next_u32() as u8).collect();
+            let mut t = source.clone();
+            for i in 1..n {
+                t[i] = (i32::from(t[i - 1]) + i32::from(t[i]) - 128) as u8;
+            }
+            let (a, b) = t.split_at(n.div_ceil(2));
+            let want: Vec<u8> = (0..n).map(|i| [a, b][i % 2][i / 2]).collect();
+            let mut got = vec![7; n];
+            if crate::internal_zip_simd::reconstruct_interleaved(&mut got, &source) {
+                assert!(got == want, "{n} bytes");
+            }
+            let mut in_place = source;
+            reconstruct(&mut in_place);
+            interleave(&mut got, &in_place);
+            assert!(got == want, "{n} bytes, in two");
+        }
+    }
 
     /// The predictor and reordering undo each other, for even and odd lengths.
     #[test]
