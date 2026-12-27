@@ -91,16 +91,17 @@ pub(crate) fn lz_extend(
 ) -> u32 {
     let mut len = start_len as usize;
     let max_len = max_len as usize;
+    let (string, matched) = (&data[strptr..][..max_len], &data[matchptr..][..max_len]);
     // (upstream unrolls the first four word compares when 4 words remain; the bytes compared
     // and the length found are the same)
     while len + 8 <= max_len {
-        let v_word = load_word(data, matchptr + len) ^ load_word(data, strptr + len);
+        let v_word = load_word(matched, len) ^ load_word(string, len);
         if v_word != 0 {
             return (len + (v_word.trailing_zeros() >> 3) as usize) as u32;
         }
         len += 8;
     }
-    while len < max_len && data[matchptr + len] == data[strptr + len] {
+    while len < max_len && matched[len] == string[len] {
         len += 1;
     }
     len as u32

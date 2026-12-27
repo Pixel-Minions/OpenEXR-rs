@@ -19,7 +19,7 @@
 
 use crate::bt_matchfinder::{BT_MATCHFINDER_REQUIRED_NBYTES, BtMatchfinder, LzMatch};
 use crate::deflate_constants::*;
-use crate::hc_matchfinder::HcMatchfinder;
+use crate::hc_matchfinder::{Base, HcMatchfinder, NextString};
 use crate::ht_matchfinder::{HT_MATCHFINDER_REQUIRED_NBYTES, HtMatchfinder};
 use crate::matchfinder_common::MATCHFINDER_WINDOW_SIZE;
 
@@ -1671,14 +1671,17 @@ impl Compressor {
     /// Port of `deflate_compress_greedy`(external/deflate/lib/deflate_compress.c:2528-2602
     /// @ libdeflate v1.26): the "greedy" DEFLATE compressor, which always chooses the longest
     /// match.
+    #[inline(never)] // (its loop needs every register)
     fn deflate_compress_greedy(&mut self, data: &[u8], os: &mut OutputBitstream<'_>) {
         let in_end = data.len();
         let mut in_next = 0usize;
-        let mut in_cur_base = 0usize;
+        let mut base = Base::new(data);
         let mut max_len = DEFLATE_MAX_MATCH_LEN as u32;
         let mut nice_len = self.nice_match_length.min(max_len);
-        let mut next_hashes = [0u32; 2];
+        let mut next_string = NextString::FIRST;
         let mut mf = self.hc_mf.take().expect("the greedy parser's matchfinder");
+
+        let depth = self.max_search_depth;
 
         mf.init();
 
@@ -1690,35 +1693,26 @@ impl Compressor {
 
             self.split_stats.init();
             self.deflate_begin_sequences(seq);
-            let min_len =
-                calculate_min_match_len(&data[in_next..in_max_block_end], self.max_search_depth);
+            let min_len = calculate_min_match_len(&data[in_next..in_max_block_end], depth);
             loop {
                 let mut offset = 0u32;
 
                 adjust_max_and_nice_len(&mut max_len, &mut nice_len, in_end - in_next);
                 let length = mf.longest_match(
-                    data,
-                    &mut in_cur_base,
+                    &mut base,
                     in_next,
                     min_len - 1,
                     max_len,
                     nice_len,
-                    self.max_search_depth,
-                    &mut next_hashes,
+                    depth,
+                    &mut next_string,
                     &mut offset,
                 );
 
                 if length >= min_len && (length > DEFLATE_MIN_MATCH_LEN as u32 || offset <= 4096) {
                     // Match found
                     self.deflate_choose_match(length, offset, true, &mut seq);
-                    mf.skip_bytes(
-                        data,
-                        &mut in_cur_base,
-                        in_next + 1,
-                        in_end,
-                        length - 1,
-                        &mut next_hashes,
-                    );
+                    mf.skip_bytes(&mut base, in_next + 1, in_end, length - 1, &mut next_string);
                     in_next += length as usize;
                 } else {
                     // No match found
@@ -1757,6 +1751,7 @@ impl Compressor {
     /// v1.26): before choosing a match, look for a better one at the next position (and, in
     /// `lazy2` mode, the one after); if there is one, output a literal and go on from there.
     /// `LAZY2` is a constant, as upstream's `forceinline` makes it in each caller.
+    #[inline(never)] // (its loop needs every register)
     fn deflate_compress_lazy_generic<const LAZY2: bool>(
         &mut self,
         data: &[u8],
@@ -1764,10 +1759,10 @@ impl Compressor {
     ) {
         let in_end = data.len();
         let mut in_next = 0usize;
-        let mut in_cur_base = 0usize;
+        let mut base = Base::new(data);
         let mut max_len = DEFLATE_MAX_MATCH_LEN as u32;
         let mut nice_len = self.nice_match_length.min(max_len);
-        let mut next_hashes = [0u32; 2];
+        let mut next_string = NextString::FIRST;
         let mut mf = self.hc_mf.take().expect("the lazy parser's matchfinder");
         let depth = self.max_search_depth;
 
@@ -1797,14 +1792,13 @@ impl Compressor {
                     adjust_max_and_nice_len(&mut max_len, &mut nice_len, in_end - in_next);
                     let mut cur_offset = 0u32;
                     let mut cur_len = mf.longest_match(
-                        data,
-                        &mut in_cur_base,
+                        &mut base,
                         in_next,
                         min_len - 1,
                         max_len,
                         nice_len,
                         depth,
-                        &mut next_hashes,
+                        &mut next_string,
                         &mut cur_offset,
                     );
                     if cur_len < min_len
@@ -1824,12 +1818,11 @@ impl Compressor {
                         if cur_len >= nice_len {
                             self.deflate_choose_match(cur_len, cur_offset, true, &mut seq);
                             mf.skip_bytes(
-                                data,
-                                &mut in_cur_base,
+                                &mut base,
                                 in_next,
                                 in_end,
                                 cur_len - 1,
-                                &mut next_hashes,
+                                &mut next_string,
                             );
                             in_next += cur_len as usize - 1;
                             break 'step;
@@ -1841,14 +1834,13 @@ impl Compressor {
                         adjust_max_and_nice_len(&mut max_len, &mut nice_len, in_end - in_next);
                         let mut next_offset = 0u32;
                         let mut next_len = mf.longest_match(
-                            data,
-                            &mut in_cur_base,
+                            &mut base,
                             in_next,
                             cur_len - 1,
                             max_len,
                             nice_len,
                             depth >> 1,
-                            &mut next_hashes,
+                            &mut next_string,
                             &mut next_offset,
                         );
                         in_next += 1;
@@ -1869,14 +1861,13 @@ impl Compressor {
                             // In lazy2 mode, look ahead another position
                             adjust_max_and_nice_len(&mut max_len, &mut nice_len, in_end - in_next);
                             next_len = mf.longest_match(
-                                data,
-                                &mut in_cur_base,
+                                &mut base,
                                 in_next,
                                 cur_len - 1,
                                 max_len,
                                 nice_len,
                                 depth >> 2,
-                                &mut next_hashes,
+                                &mut next_string,
                                 &mut next_offset,
                             );
                             in_next += 1;
@@ -1898,12 +1889,11 @@ impl Compressor {
                             self.deflate_choose_match(cur_len, cur_offset, true, &mut seq);
                             if cur_len > 3 {
                                 mf.skip_bytes(
-                                    data,
-                                    &mut in_cur_base,
+                                    &mut base,
                                     in_next,
                                     in_end,
                                     cur_len - 3,
-                                    &mut next_hashes,
+                                    &mut next_string,
                                 );
                                 in_next += cur_len as usize - 3;
                             }
@@ -1911,12 +1901,11 @@ impl Compressor {
                             // No better match at the next position. Output the current match.
                             self.deflate_choose_match(cur_len, cur_offset, true, &mut seq);
                             mf.skip_bytes(
-                                data,
-                                &mut in_cur_base,
+                                &mut base,
                                 in_next,
                                 in_end,
                                 cur_len - 2,
-                                &mut next_hashes,
+                                &mut next_string,
                             );
                             in_next += cur_len as usize - 2;
                         }
