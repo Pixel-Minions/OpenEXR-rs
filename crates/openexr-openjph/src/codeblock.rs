@@ -39,6 +39,8 @@ pub(crate) struct CodedCbHeader {
 pub(crate) struct Codeblock {
     precision: u32,
     buf32: crate::mem::Pooled<u32>,
+    /// Whether `buf32` was cleared, as `push` needs it.
+    cleared: bool,
     buf64: crate::mem::Pooled<u64>,
     nominal_size: Size,
     cb_size: Size,
@@ -80,13 +82,16 @@ impl Codeblock {
         let buf_size = stride * ((nominal.h + 1) & !1);
         let len = buf_size as usize;
         let (precision, buf32, buf64) = if precision <= 32 {
-            (BUF32, crate::mem::Pooled::zeroed(len), Default::default())
+            // (cleared by `push`; decoding writes every sample it reads)
+            let buf = crate::mem::Pooled::unspecified(len);
+            (BUF32, buf, Default::default())
         } else {
             (BUF64, Default::default(), crate::mem::Pooled::zeroed(len))
         };
         Codeblock {
             precision,
             buf32,
+            cleared: false,
             buf64,
             nominal_size: nominal,
             cb_size,
@@ -116,6 +121,9 @@ impl Codeblock {
         let dp0 = (self.cur_line * self.stride) as usize;
         let w = self.cb_size.w;
         if self.precision == BUF32 {
+            if !std::mem::replace(&mut self.cleared, true) {
+                self.buf32.fill(0);
+            }
             let mut mv = self.max_val64[0] as u32;
             let dp = &mut self.buf32[dp0..];
             if (line.flags & LFT_INTEGER) != 0 {

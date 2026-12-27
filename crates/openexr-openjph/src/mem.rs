@@ -29,17 +29,41 @@ pub(crate) struct Pool<T> {
     bytes: usize,
 }
 
+impl<T> Pool<T> {
+    /// A kept buffer of a class. When there is none, as many bytes of other classes are freed as
+    /// the new one will take: so what a thread holds, in use and kept, is never more than what
+    /// it held in use at once at some moment (the estimate of a read's memory rests on it).
+    fn take(&mut self, class: usize) -> Option<Vec<T>> {
+        if let Some(v) = self.free.get_mut(&class).and_then(Vec::pop) {
+            self.bytes -= class * size_of::<T>();
+            return Some(v);
+        }
+        let mut need = class * size_of::<T>();
+        while need > 0 && self.bytes > 0 {
+            let held = |(&c, v): (&usize, &Vec<Vec<T>>)| (c * v.len(), c);
+            let (_, c) = self.free.iter().map(held).max()?;
+            self.free.get_mut(&c).and_then(Vec::pop)?;
+            self.bytes -= c * size_of::<T>();
+            need = need.saturating_sub(c * size_of::<T>());
+        }
+        None
+    }
+}
+
 /// An element type a [`Pooled`] buffer holds, with its thread's pool.
 pub(crate) trait Poolable: Copy + Default + 'static {
+    /// What heavy-tier builds fill an unspecified buffer with.
+    const PATTERN: Self;
     fn with_pool<R>(f: impl FnOnce(&mut Pool<Self>) -> R) -> Option<R>;
 }
 
 macro_rules! poolable {
-    ($t:ty, $pool:ident) => {
+    ($t:ty, $pool:ident, $pattern:expr) => {
         thread_local! {
             static $pool: RefCell<Pool<$t>> = RefCell::new(Pool { free: HashMap::new(), bytes: 0 });
         }
         impl Poolable for $t {
+            const PATTERN: $t = $pattern;
             fn with_pool<R>(f: impl FnOnce(&mut Pool<Self>) -> R) -> Option<R> {
                 $pool
                     .try_with(|p| p.try_borrow_mut().ok().map(|mut p| f(&mut p)))
@@ -50,12 +74,12 @@ macro_rules! poolable {
     };
 }
 
-poolable!(i32, POOL_I32);
-poolable!(i64, POOL_I64);
-poolable!(u8, POOL_U8);
-poolable!(f32, POOL_F32);
-poolable!(u32, POOL_U32);
-poolable!(u64, POOL_U64);
+poolable!(i32, POOL_I32, 0x25A5_A5A5);
+poolable!(i64, POOL_I64, 0x25A5_A5A5_25A5_A5A5);
+poolable!(u8, POOL_U8, 0xA5);
+poolable!(f32, POOL_F32, 1.0e9);
+poolable!(u32, POOL_U32, 0xA5A5_A5A5);
+poolable!(u64, POOL_U64, 0xA5A5_A5A5_A5A5_A5A5);
 
 /// A buffer of `T`s taken zeroed from the thread's [`Pool`] and given back to it when dropped.
 #[derive(Default)]
@@ -64,21 +88,26 @@ pub(crate) struct Pooled<T: Poolable>(Vec<T>);
 impl<T: Poolable> Pooled<T> {
     /// `n` zeros: a buffer of that size class the thread kept, cleared, or a new one.
     pub(crate) fn zeroed(n: usize) -> Self {
+        let mut b = Self::unspecified(n);
+        b.0.fill(T::default());
+        b
+    }
+
+    /// `n` elements whose contents are unspecified, as upstream leaves its own: for a buffer
+    /// written before it is read. Heavy-tier builds fill it with a pattern, so that a read of
+    /// an element not written first would change an output the checks compare.
+    pub(crate) fn unspecified(n: usize) -> Self {
         if n == 0 {
             return Pooled(Vec::new());
         }
         let class = n.next_power_of_two();
-        let kept = T::with_pool(|p| {
-            let v = p.free.get_mut(&class).and_then(Vec::pop);
-            if v.is_some() {
-                p.bytes -= class * size_of::<T>();
-            }
-            v
-        })
-        .flatten();
+        let kept = T::with_pool(|p| p.take(class)).flatten();
         let mut v = kept.unwrap_or_else(|| Vec::with_capacity(class));
-        v.clear();
+        v.truncate(n);
         v.resize(n, T::default());
+        if cfg!(feature = "heavy") {
+            v.fill(T::PATTERN);
+        }
         Pooled(v)
     }
 }
@@ -125,6 +154,61 @@ impl<T: Poolable> DerefMut for Pooled<T> {
 impl<T: Poolable + std::fmt::Debug> std::fmt::Debug for Pooled<T> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         self.0.fmt(f)
+    }
+}
+
+thread_local! {
+    static SCRATCH: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+}
+
+/// The most bytes of precinct scratch a thread keeps: what the streams the library writes need
+/// is 5.4 MiB.
+const SCRATCH_BYTES: usize = 8 << 20;
+
+/// A codestream's precinct scratch, megabytes of which a precinct uses a few bytes: the
+/// thread's, taken by one codestream after another. Its contents are unspecified, as
+/// upstream's; every tag tree is written before it is read.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Scratch(Vec<u8>);
+
+impl Scratch {
+    pub(crate) fn of(n: usize) -> Self {
+        let mut v = SCRATCH.try_with(RefCell::take).unwrap_or_default();
+        if v.len() < n {
+            drop(v);
+            v = vec![0; n];
+        }
+        if cfg!(feature = "heavy") {
+            v[..n].fill(0xA5);
+        }
+        Scratch(v)
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let v = std::mem::take(&mut self.0);
+        if (1..=SCRATCH_BYTES).contains(&v.len()) {
+            let _ = SCRATCH.try_with(|s| {
+                let mut s = s.borrow_mut();
+                if s.len() < v.len() {
+                    *s = v;
+                }
+            });
+        }
+    }
+}
+
+impl Deref for Scratch {
+    type Target = [u8];
+    fn deref(&self) -> &[u8] {
+        &self.0
+    }
+}
+
+impl DerefMut for Scratch {
+    fn deref_mut(&mut self) -> &mut [u8] {
+        &mut self.0
     }
 }
 

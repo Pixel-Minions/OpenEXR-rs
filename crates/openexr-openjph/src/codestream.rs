@@ -15,7 +15,7 @@
 use crate::arch::div_ceil;
 use crate::base::{Point, Rect, Size};
 use crate::file::{Infile, Outfile};
-use crate::mem::LineBuf;
+use crate::mem::{LineBuf, Scratch};
 use crate::message::{Arg, OjphResult, error, info, warn};
 use crate::params::{
     AtkSet, CodSet, DWT_REV53, DfsSet, NltSet, OJPH_COD_DEFAULT, ParamAtk, ParamCap, ParamCod,
@@ -127,7 +127,7 @@ fn skip_marker(
 #[derive(Debug, Clone)]
 pub struct Codestream {
     precinct_scratch_needed_bytes: u32,
-    precinct_scratch: Vec<u8>,
+    precinct_scratch: Scratch,
     cur_line: u32,
     cur_comp: u32,
     cur_tile_row: u32,
@@ -173,7 +173,7 @@ impl Codestream {
     pub fn new() -> Self {
         let mut cs = Codestream {
             precinct_scratch_needed_bytes: 0,
-            precinct_scratch: Vec::new(),
+            precinct_scratch: Scratch::default(),
             cur_line: 0,
             cur_comp: 0,
             cur_tile_row: 0,
@@ -408,7 +408,8 @@ impl Codestream {
     /// Port of `codestream::finalize_alloc`
     /// (external/OpenJPH/src/core/codestream/ojph_codestream_local.cpp:221-289 @ OpenJPH 0.33.0).
     fn finalize_alloc(&mut self) -> OjphResult<()> {
-        self.precinct_scratch = vec![0; self.precinct_scratch_needed_bytes as usize];
+        self.precinct_scratch = Scratch::default(); // (the last one goes back first)
+        self.precinct_scratch = Scratch::of(self.precinct_scratch_needed_bytes as usize);
 
         let mut tiles = Vec::with_capacity(self.num_tiles.area() as usize);
         let mut num_tileparts = 0u32;
