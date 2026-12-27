@@ -2,8 +2,8 @@
 // Copyright (c) 2019, Aous Naman
 
 //! Port of `ojph_precinct.cpp` (external/OpenJPH/src/core/codestream/ojph_precinct.cpp:1-575
-//! @ OpenJPH 0.32.0) and `ojph_precinct.h`
-//! (external/OpenJPH/src/core/codestream/ojph_precinct.h:1-81 @ OpenJPH 0.32.0), the decoding
+//! @ OpenJPH 0.33.0) and `ojph_precinct.h`
+//! (external/OpenJPH/src/core/codestream/ojph_precinct.h:1-81 @ OpenJPH 0.33.0), the decoding
 //! side: a precinct's packet, its header parsed with tag trees and its codeblocks' data read.
 
 use crate::arch::count_leading_zeros;
@@ -16,7 +16,7 @@ use crate::message::{OjphError, OjphResult};
 use crate::subband::Subband;
 
 /// Port of `tag_tree` (external/OpenJPH/src/core/codestream/ojph_precinct.cpp:56-84
-/// @ OpenJPH 0.32.0): a tree whose levels are at offsets into the precinct scratch.
+/// @ OpenJPH 0.33.0): a tree whose levels are at offsets into the precinct scratch.
 struct TagTree {
     levs: [usize; 16],
     width: u32,
@@ -56,14 +56,14 @@ impl TagTree {
 }
 
 /// Port of `log2ceil` (external/OpenJPH/src/core/codestream/ojph_precinct.cpp:87-91
-/// @ OpenJPH 0.32.0).
+/// @ OpenJPH 0.33.0).
 fn log2ceil(x: u32) -> u32 {
     let t = 31u32.wrapping_sub(count_leading_zeros(x));
     t + u32::from((x & x.wrapping_sub(1)) != 0)
 }
 
 /// Port of `precinct` (external/OpenJPH/src/core/codestream/ojph_precinct.h:52-75
-/// @ OpenJPH 0.32.0). Its subbands are its resolution's, and its scratch the codestream's;
+/// @ OpenJPH 0.33.0). Its subbands are its resolution's, and its scratch the codestream's;
 /// both are passed to `parse`, `prepare_precinct` and `write`. `coded` is its packet header.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Precinct {
@@ -84,7 +84,7 @@ fn fail(data_left: &mut u32, msg: &'static str) -> OjphError {
 
 impl Precinct {
     /// Port of `precinct::prepare_precinct`
-    /// (external/OpenJPH/src/core/codestream/ojph_precinct.cpp:94-278 @ OpenJPH 0.32.0): the
+    /// (external/OpenJPH/src/core/codestream/ojph_precinct.cpp:94-278 @ OpenJPH 0.33.0): the
     /// packet header, coded with tag trees; the packet's bytes.
     pub(crate) fn prepare_precinct(
         &mut self,
@@ -252,7 +252,7 @@ impl Precinct {
     }
 
     /// Port of `precinct::write` (external/OpenJPH/src/core/codestream/ojph_precinct.cpp:281-325
-    /// @ OpenJPH 0.32.0): the packet header and the codeblocks' data (upstream ignores the
+    /// @ OpenJPH 0.33.0): the packet header and the codeblocks' data (upstream ignores the
     /// writes' results).
     pub(crate) fn write(&self, bands: &[Subband], file: &mut dyn Outfile) {
         match &self.coded {
@@ -286,7 +286,7 @@ impl Precinct {
     }
 
     /// Port of `precinct::parse` (external/OpenJPH/src/core/codestream/ojph_precinct.cpp:328-571
-    /// @ OpenJPH 0.32.0): the packet header, then the codeblocks' data (skipped when the
+    /// @ OpenJPH 0.33.0): the packet header, then the codeblocks' data (skipped when the
     /// resolution is not read).
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn parse(

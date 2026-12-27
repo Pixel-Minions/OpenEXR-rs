@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `internal_zip.c` (src/lib/OpenEXRCore/internal_zip.c:1-444 @ v3.5.3): the ZIP and
+//! Port of `internal_zip.c` (src/lib/OpenEXRCore/internal_zip.c:1-444 @ v3.5.5): the ZIP and
 //! ZIPS codecs, deflate (libdeflate, `openexr_deflate`) around a byte reordering and a delta
 //! predictor.
 //!
@@ -25,7 +25,7 @@ fn add_bytes(a: u64, b: u64) -> u64 {
     ((a & LOW7) + (b & LOW7)) ^ ((a ^ b) & !LOW7)
 }
 
-/// Port of `reconstruct` (src/lib/OpenEXRCore/internal_zip.c:50-94 @ v3.5.3, the SSE4.1 version
+/// Port of `reconstruct` (src/lib/OpenEXRCore/internal_zip.c:50-94 @ v3.5.5, the SSE4.1 version
 /// MSVC's x86-64 builds use): that kernel (`internal_zip_simd`) where the CPU has it, else in
 /// eight-byte words: undoes the delta predictor, each byte the
 /// previous one plus its difference, offset by 128 (the scalar version, lines 145-156). As
@@ -66,7 +66,7 @@ fn reconstruct(buf: &mut [u8]) {
     }
 }
 
-/// Port of `interleave` (src/lib/OpenEXRCore/internal_zip.c:161-190 @ v3.5.3, the SSE2 version;
+/// Port of `interleave` (src/lib/OpenEXRCore/internal_zip.c:161-190 @ v3.5.5, the SSE2 version;
 /// the scalar one is lines 222-243), the kernel itself on x86-64 (`internal_zip_simd`): the first half of `source` (the larger, for an odd size)
 /// into the even bytes of `out`, the second into the odd ones, two bytes at a time.
 fn interleave(out: &mut [u8], source: &[u8]) {
@@ -85,7 +85,7 @@ fn interleave(out: &mut [u8], source: &[u8]) {
 }
 
 /// Port of `internal_zip_reconstruct_bytes` (src/lib/OpenEXRCore/internal_zip.c:248-253
-/// @ v3.5.3): `source`'s first `out.len()` bytes, unpredicted in place, then interleaved into
+/// @ v3.5.5): `source`'s first `out.len()` bytes, unpredicted in place, then interleaved into
 /// `out`.
 pub(crate) fn internal_zip_reconstruct_bytes(out: &mut [u8], source: &mut [u8]) {
     let count = out.len();
@@ -94,7 +94,7 @@ pub(crate) fn internal_zip_reconstruct_bytes(out: &mut [u8], source: &mut [u8]) 
 }
 
 /// Port of `internal_zip_deconstruct_bytes` (src/lib/OpenEXRCore/internal_zip.c:257-286
-/// @ v3.5.3): the inverse of [`internal_zip_reconstruct_bytes`], `source` into `scratch`.
+/// @ v3.5.5): the inverse of [`internal_zip_reconstruct_bytes`], `source` into `scratch`.
 pub(crate) fn internal_zip_deconstruct_bytes(scratch: &mut [u8], source: &[u8]) {
     let count = source.len();
     let (mut t1, mut t2) = (0usize, count.div_ceil(2));
@@ -122,7 +122,7 @@ pub(crate) fn internal_zip_deconstruct_bytes(scratch: &mut [u8], source: &[u8]) 
     }
 }
 
-/// Port of `undo_zip_impl` (src/lib/OpenEXRCore/internal_zip.c:289-325 @ v3.5.3): inflates
+/// Port of `undo_zip_impl` (src/lib/OpenEXRCore/internal_zip.c:289-325 @ v3.5.5): inflates
 /// `compressed` into `scratch` (all of it, which may be larger than the output) and
 /// reconstructs exactly `uncompressed.len()` bytes into `uncompressed`.
 fn undo_zip_impl(
@@ -151,7 +151,7 @@ fn undo_zip_impl(
     Ok(())
 }
 
-/// Port of `internal_exr_undo_zip` (src/lib/OpenEXRCore/internal_zip.c:328-365 @ v3.5.3): the
+/// Port of `internal_exr_undo_zip` (src/lib/OpenEXRCore/internal_zip.c:328-365 @ v3.5.5): the
 /// ZIP and ZIPS decompressor of the decode pipeline, `compressed` into all of `uncompressed`.
 pub(crate) fn internal_exr_undo_zip(
     decode: &mut DecodePipeline<'_>,
@@ -174,7 +174,7 @@ pub(crate) fn internal_exr_undo_zip(
     rv
 }
 
-/// Port of `apply_zip_impl` (src/lib/OpenEXRCore/internal_zip.c:366-417 @ v3.5.3): deflates the
+/// Port of `apply_zip_impl` (src/lib/OpenEXRCore/internal_zip.c:366-417 @ v3.5.5): deflates the
 /// reordered and predicted packed bytes into the compressed buffer at the part's ZIP level;
 /// data deflate would not shrink is stored as it is.
 fn apply_zip_impl(encode: &mut EncodePipeline, ctxt: &Context) -> Result<(), Error> {
@@ -224,7 +224,7 @@ fn apply_zip_impl(encode: &mut EncodePipeline, ctxt: &Context) -> Result<(), Err
     }
 }
 
-/// Port of `internal_exr_apply_zip` (src/lib/OpenEXRCore/internal_zip.c:419-444 @ v3.5.3): the
+/// Port of `internal_exr_apply_zip` (src/lib/OpenEXRCore/internal_zip.c:419-444 @ v3.5.5): the
 /// ZIP and ZIPS compressor of the encode pipeline.
 pub(crate) fn internal_exr_apply_zip(
     encode: &mut EncodePipeline,

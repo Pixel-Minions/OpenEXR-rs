@@ -5,7 +5,7 @@
 //! sample counts and samples, bit for bit.
 //!
 //! The wheel reads a deep part's counts, then its samples, into one array of samples per
-//! pixel (PyOpenEXR.cpp:745-875 @ v3.5.3; `oracle/dump_pixels.py`, which writes them pixel
+//! pixel (PyOpenEXR.cpp:745-875 @ v3.5.5; `oracle/dump_pixels.py`, which writes them pixel
 //! after pixel). The images are deep files the wheel writes with each compression a deep part
 //! may have (`oracle/write_deep.py`), the deep files of upstream's test tree, and the decode
 //! set (the corpus's deep files among them, and damaged copies). Each deep part is read here

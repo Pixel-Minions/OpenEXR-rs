@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `part_attr.c` (src/lib/OpenEXRCore/part_attr.c:1-2558 @ v3.5.3), so far the read
+//! Port of `part_attr.c` (src/lib/OpenEXRCore/part_attr.c:1-2558 @ v3.5.5), so far the read
 //! side: the attribute list queries, the getters of the required attributes and the typed
 //! `exr_attr_get_*` family. The setters and declarations need write contexts (Phase 6).
 //!
@@ -19,7 +19,7 @@ use crate::openexr_attr::{
     Box2i, Compression, LineOrder, PerceptualTreatment, PixelType, V2f, V2i,
 };
 
-/// Port of `exr_attr_list_access_mode_t` (src/lib/OpenEXRCore/openexr_part.h:293-297 @ v3.5.3).
+/// Port of `exr_attr_list_access_mode_t` (src/lib/OpenEXRCore/openexr_part.h:293-297 @ v3.5.5).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AttrListAccessMode {
     /// Order they appear in the file
@@ -73,7 +73,7 @@ macro_rules! req_get {
 
 impl Context {
     /// `EXR_LOCK_WRITE_AND_DEFINE_PART` (src/lib/OpenEXRCore/internal_structs.h:305-318
-    /// @ v3.5.3): part `part_index`, or an out-of-range error.
+    /// @ v3.5.5): part `part_index`, or an out-of-range error.
     pub(crate) fn part_ref(&self, part_index: i32) -> Result<&Part, Error> {
         if part_index < 0 || part_index as usize >= self.parts.len() {
             return Err(self.print_error(
@@ -85,7 +85,7 @@ impl Context {
         Ok(&self.parts[part_index as usize])
     }
 
-    /// `ATTR_FIND_ATTR` (src/lib/OpenEXRCore/part_attr.c:1139-1161 @ v3.5.3): the attribute
+    /// `ATTR_FIND_ATTR` (src/lib/OpenEXRCore/part_attr.c:1139-1161 @ v3.5.5): the attribute
     /// `name` of type `t`; `entry` is the union member upstream's messages name.
     fn attr_find_attr(
         &self,
@@ -117,7 +117,7 @@ impl Context {
     }
 
     /// The common part of `REQ_ATTR_GET_IMPL` and `REQ_ATTR_GET_IMPL_DEREF`
-    /// (src/lib/OpenEXRCore/part_attr.c:585-621 @ v3.5.3): the required attribute in `slot`,
+    /// (src/lib/OpenEXRCore/part_attr.c:585-621 @ v3.5.5): the required attribute in `slot`,
     /// checked to be of type `t`; `EXR_ERR_NO_ATTR_BY_NAME` (unreported) when it is not set.
     fn req_attr(
         &self,
@@ -140,12 +140,12 @@ impl Context {
         Ok(attr)
     }
 
-    /// Port of `exr_get_attribute_count` (src/lib/OpenEXRCore/part_attr.c:19-33 @ v3.5.3).
+    /// Port of `exr_get_attribute_count` (src/lib/OpenEXRCore/part_attr.c:19-33 @ v3.5.5).
     pub fn get_attribute_count(&self, part_index: i32) -> Result<i32, Error> {
         Ok(self.part_ref(part_index)?.attributes.num_attributes)
     }
 
-    /// Port of `exr_get_attribute_by_index` (src/lib/OpenEXRCore/part_attr.c:36-66 @ v3.5.3).
+    /// Port of `exr_get_attribute_by_index` (src/lib/OpenEXRCore/part_attr.c:36-66 @ v3.5.5).
     pub fn get_attribute_by_index(
         &self,
         part_index: i32,
@@ -166,7 +166,7 @@ impl Context {
         })
     }
 
-    /// Port of `exr_get_attribute_by_name` (src/lib/OpenEXRCore/part_attr.c:69-91 @ v3.5.3);
+    /// Port of `exr_get_attribute_by_name` (src/lib/OpenEXRCore/part_attr.c:69-91 @ v3.5.5);
     /// a missing attribute is `EXR_ERR_NO_ATTR_BY_NAME`, unreported.
     pub fn get_attribute_by_name(
         &self,
@@ -179,7 +179,7 @@ impl Context {
         Ok(part.attributes.get(id).expect("found"))
     }
 
-    /// Port of `exr_get_attribute_list` (src/lib/OpenEXRCore/part_attr.c:94-128 @ v3.5.3): all
+    /// Port of `exr_get_attribute_list` (src/lib/OpenEXRCore/part_attr.c:94-128 @ v3.5.5): all
     /// of the part's attributes, in `mode` order.
     pub fn get_attribute_list(
         &self,
@@ -194,48 +194,48 @@ impl Context {
     }
 
     req_get!(
-        /// Port of `exr_get_channels` (src/lib/OpenEXRCore/part_attr.c:649-654 @ v3.5.3).
+        /// Port of `exr_get_channels` (src/lib/OpenEXRCore/part_attr.c:649-654 @ v3.5.5).
         get_channels, channels, "channels", CHLIST, Chlist, &AttrChlist, |v| v
     );
     req_get!(
-        /// Port of `exr_get_compression` (src/lib/OpenEXRCore/part_attr.c:707-712 @ v3.5.3).
+        /// Port of `exr_get_compression` (src/lib/OpenEXRCore/part_attr.c:707-712 @ v3.5.5).
         get_compression, compression, "compression", COMPRESSION, Compression, Compression,
         |v| Compression(i32::from(*v))
     );
     req_get!(
-        /// Port of `exr_get_data_window` (src/lib/OpenEXRCore/part_attr.c:733-738 @ v3.5.3).
+        /// Port of `exr_get_data_window` (src/lib/OpenEXRCore/part_attr.c:733-738 @ v3.5.5).
         get_data_window, data_window_attr, "dataWindow", BOX2I, Box2i, Box2i, |v| *v
     );
     req_get!(
-        /// Port of `exr_get_display_window` (src/lib/OpenEXRCore/part_attr.c:769-774 @ v3.5.3).
+        /// Port of `exr_get_display_window` (src/lib/OpenEXRCore/part_attr.c:769-774 @ v3.5.5).
         get_display_window, display_window_attr, "displayWindow", BOX2I, Box2i, Box2i, |v| *v
     );
     req_get!(
-        /// Port of `exr_get_lineorder` (src/lib/OpenEXRCore/part_attr.c:802-807 @ v3.5.3).
+        /// Port of `exr_get_lineorder` (src/lib/OpenEXRCore/part_attr.c:802-807 @ v3.5.5).
         get_lineorder, line_order, "lineOrder", LINEORDER, LineOrder, LineOrder,
         |v| LineOrder(i32::from(*v))
     );
     req_get!(
         /// Port of `exr_get_pixel_aspect_ratio` (src/lib/OpenEXRCore/part_attr.c:837-842
-        /// @ v3.5.3).
+        /// @ v3.5.5).
         get_pixel_aspect_ratio, pixel_aspect_ratio, "pixelAspectRatio", FLOAT, Float, f32, |v| *v
     );
     req_get!(
         /// Port of `exr_get_screen_window_center` (src/lib/OpenEXRCore/part_attr.c:856-861
-        /// @ v3.5.3).
+        /// @ v3.5.5).
         get_screen_window_center, screen_window_center, "screenWindowCenter", V2F, V2f, V2f, |v| *v
     );
     req_get!(
         /// Port of `exr_get_screen_window_width` (src/lib/OpenEXRCore/part_attr.c:884-889
-        /// @ v3.5.3).
+        /// @ v3.5.5).
         get_screen_window_width, screen_window_width, "screenWindowWidth", FLOAT, Float, f32, |v| *v
     );
     req_get!(
-        /// Port of `exr_get_version` (src/lib/OpenEXRCore/part_attr.c:1102-1106 @ v3.5.3).
+        /// Port of `exr_get_version` (src/lib/OpenEXRCore/part_attr.c:1102-1106 @ v3.5.5).
         get_version, version, "version", INT, Int, i32, |v| *v
     );
 
-    /// Port of `exr_get_tile_descriptor` (src/lib/OpenEXRCore/part_attr.c:903-930 @ v3.5.3):
+    /// Port of `exr_get_tile_descriptor` (src/lib/OpenEXRCore/part_attr.c:903-930 @ v3.5.5):
     /// `(x_size, y_size, level mode, round mode)`.
     pub fn get_tile_descriptor(
         &self,
@@ -248,7 +248,7 @@ impl Context {
         Ok((t.x_size, t.y_size, t.level_mode(), t.round_mode()))
     }
 
-    /// Port of `exr_get_name` (src/lib/OpenEXRCore/part_attr.c:999-1019 @ v3.5.3): the bytes of
+    /// Port of `exr_get_name` (src/lib/OpenEXRCore/part_attr.c:999-1019 @ v3.5.5): the bytes of
     /// the part's name.
     pub fn get_name(&self, part_index: i32) -> Result<&[u8], Error> {
         let attr = self.req_attr(part_index, |p| p.name, "name", AttributeType::STRING)?;
@@ -259,126 +259,126 @@ impl Context {
     }
 
     attr_get!(
-        /// Port of `exr_attr_get_box2i` (src/lib/OpenEXRCore/part_attr.c:1233-1241 @ v3.5.3).
+        /// Port of `exr_attr_get_box2i` (src/lib/OpenEXRCore/part_attr.c:1233-1241 @ v3.5.5).
         attr_get_box2i, BOX2I, Box2i, "box2i", Box2i, |v| *v
     );
     attr_get!(
-        /// Port of `exr_attr_get_box2f` (src/lib/OpenEXRCore/part_attr.c:1262-1270 @ v3.5.3).
+        /// Port of `exr_attr_get_box2f` (src/lib/OpenEXRCore/part_attr.c:1262-1270 @ v3.5.5).
         attr_get_box2f, BOX2F, Box2f, "box2f", Box2f, |v| *v
     );
     attr_get!(
-        /// Port of `exr_attr_get_bytes` (src/lib/OpenEXRCore/part_attr.c:1284-1292 @ v3.5.3).
+        /// Port of `exr_attr_get_bytes` (src/lib/OpenEXRCore/part_attr.c:1284-1292 @ v3.5.5).
         attr_get_bytes, BYTES, Bytes, "bytes", crate::bytes::AttrBytes, |v| v.clone()
     );
     attr_get!(
-        /// Port of `exr_attr_get_channels` (src/lib/OpenEXRCore/part_attr.c:1407-1415 @ v3.5.3).
+        /// Port of `exr_attr_get_channels` (src/lib/OpenEXRCore/part_attr.c:1407-1415 @ v3.5.5).
         attr_get_channels, CHLIST, Chlist, "chlist", &AttrChlist, |v| v
     );
     attr_get!(
         /// Port of `exr_attr_get_chromaticities` (src/lib/OpenEXRCore/part_attr.c:1469-1477
-        /// @ v3.5.3).
+        /// @ v3.5.5).
         attr_get_chromaticities, CHROMATICITIES, Chromaticities, "chromaticities", Chromaticities,
         |v| *v
     );
     attr_get!(
         /// Port of `exr_attr_get_compression` (src/lib/OpenEXRCore/part_attr.c:1491-1499
-        /// @ v3.5.3).
+        /// @ v3.5.5).
         attr_get_compression, COMPRESSION, Compression, "uc", Compression,
         |v| Compression(i32::from(*v))
     );
     attr_get!(
-        /// Port of `exr_attr_get_double` (src/lib/OpenEXRCore/part_attr.c:1529-1534 @ v3.5.3).
+        /// Port of `exr_attr_get_double` (src/lib/OpenEXRCore/part_attr.c:1529-1534 @ v3.5.5).
         attr_get_double, DOUBLE, Double, "d", f64, |v| *v
     );
     attr_get!(
-        /// Port of `exr_attr_get_envmap` (src/lib/OpenEXRCore/part_attr.c:1545-1553 @ v3.5.3).
+        /// Port of `exr_attr_get_envmap` (src/lib/OpenEXRCore/part_attr.c:1545-1553 @ v3.5.5).
         attr_get_envmap, ENVMAP, Envmap, "uc", Envmap, |v| Envmap(i32::from(*v))
     );
     attr_get!(
-        /// Port of `exr_attr_get_float` (src/lib/OpenEXRCore/part_attr.c:1577-1582 @ v3.5.3).
+        /// Port of `exr_attr_get_float` (src/lib/OpenEXRCore/part_attr.c:1577-1582 @ v3.5.5).
         attr_get_float, FLOAT, Float, "f", f32, |v| *v
     );
     attr_get!(
         /// Port of `exr_attr_get_float_vector` (src/lib/OpenEXRCore/part_attr.c:1598-1610
-        /// @ v3.5.3): `(length, values)`.
+        /// @ v3.5.5): `(length, values)`.
         attr_get_float_vector, FLOAT_VECTOR, FloatVector, "floatvector", (i32, &[f32]),
         |v| (v.length, v.arr())
     );
     attr_get!(
-        /// Port of `exr_attr_get_int` (src/lib/OpenEXRCore/part_attr.c:1704-1709 @ v3.5.3).
+        /// Port of `exr_attr_get_int` (src/lib/OpenEXRCore/part_attr.c:1704-1709 @ v3.5.5).
         attr_get_int, INT, Int, "i", i32, |v| *v
     );
     attr_get!(
-        /// Port of `exr_attr_get_keycode` (src/lib/OpenEXRCore/part_attr.c:1727-1735 @ v3.5.3).
+        /// Port of `exr_attr_get_keycode` (src/lib/OpenEXRCore/part_attr.c:1727-1735 @ v3.5.5).
         attr_get_keycode, KEYCODE, Keycode, "keycode", Keycode, |v| *v
     );
     attr_get!(
-        /// Port of `exr_attr_get_lineorder` (src/lib/OpenEXRCore/part_attr.c:1749-1757 @ v3.5.3).
+        /// Port of `exr_attr_get_lineorder` (src/lib/OpenEXRCore/part_attr.c:1749-1757 @ v3.5.5).
         attr_get_lineorder, LINEORDER, LineOrder, "uc", LineOrder, |v| LineOrder(i32::from(*v))
     );
     attr_get!(
-        /// Port of `exr_attr_get_m33f` (src/lib/OpenEXRCore/part_attr.c:1784-1792 @ v3.5.3).
+        /// Port of `exr_attr_get_m33f` (src/lib/OpenEXRCore/part_attr.c:1784-1792 @ v3.5.5).
         attr_get_m33f, M33F, M33f, "m33f", M33f, |v| *v
     );
     attr_get!(
-        /// Port of `exr_attr_get_m33d` (src/lib/OpenEXRCore/part_attr.c:1806-1814 @ v3.5.3).
+        /// Port of `exr_attr_get_m33d` (src/lib/OpenEXRCore/part_attr.c:1806-1814 @ v3.5.5).
         attr_get_m33d, M33D, M33d, "m33d", M33d, |v| *v
     );
     attr_get!(
-        /// Port of `exr_attr_get_m44f` (src/lib/OpenEXRCore/part_attr.c:1828-1836 @ v3.5.3).
+        /// Port of `exr_attr_get_m44f` (src/lib/OpenEXRCore/part_attr.c:1828-1836 @ v3.5.5).
         attr_get_m44f, M44F, M44f, "m44f", M44f, |v| *v
     );
     attr_get!(
-        /// Port of `exr_attr_get_m44d` (src/lib/OpenEXRCore/part_attr.c:1850-1858 @ v3.5.3).
+        /// Port of `exr_attr_get_m44d` (src/lib/OpenEXRCore/part_attr.c:1850-1858 @ v3.5.5).
         attr_get_m44d, M44D, M44d, "m44d", M44d, |v| *v
     );
     attr_get!(
-        /// Port of `exr_attr_get_preview` (src/lib/OpenEXRCore/part_attr.c:1872-1880 @ v3.5.3).
+        /// Port of `exr_attr_get_preview` (src/lib/OpenEXRCore/part_attr.c:1872-1880 @ v3.5.5).
         attr_get_preview, PREVIEW, Preview, "preview", crate::preview::AttrPreview, |v| v.clone()
     );
     attr_get!(
-        /// Port of `exr_attr_get_rational` (src/lib/OpenEXRCore/part_attr.c:1978-1986 @ v3.5.3).
+        /// Port of `exr_attr_get_rational` (src/lib/OpenEXRCore/part_attr.c:1978-1986 @ v3.5.5).
         attr_get_rational, RATIONAL, Rational, "rational", Rational, |v| *v
     );
     attr_get!(
-        /// Port of `exr_attr_get_string` (src/lib/OpenEXRCore/part_attr.c:2000-2012 @ v3.5.3):
+        /// Port of `exr_attr_get_string` (src/lib/OpenEXRCore/part_attr.c:2000-2012 @ v3.5.5):
         /// `(length, bytes up to the NUL)`.
         attr_get_string, STRING, String, "string", (i32, &[u8]), |v| (v.length, v.c_str())
     );
     attr_get!(
-        /// Port of `exr_attr_get_tiledesc` (src/lib/OpenEXRCore/part_attr.c:2281-2289 @ v3.5.3).
+        /// Port of `exr_attr_get_tiledesc` (src/lib/OpenEXRCore/part_attr.c:2281-2289 @ v3.5.5).
         attr_get_tiledesc, TILEDESC, TileDesc, "tiledesc", TileDesc, |v| *v
     );
     attr_get!(
-        /// Port of `exr_attr_get_timecode` (src/lib/OpenEXRCore/part_attr.c:2317-2325 @ v3.5.3).
+        /// Port of `exr_attr_get_timecode` (src/lib/OpenEXRCore/part_attr.c:2317-2325 @ v3.5.5).
         attr_get_timecode, TIMECODE, Timecode, "timecode", Timecode, |v| *v
     );
     attr_get!(
-        /// Port of `exr_attr_get_v2i` (src/lib/OpenEXRCore/part_attr.c:2339-2347 @ v3.5.3).
+        /// Port of `exr_attr_get_v2i` (src/lib/OpenEXRCore/part_attr.c:2339-2347 @ v3.5.5).
         attr_get_v2i, V2I, V2i, "v2i", V2i, |v| *v
     );
     attr_get!(
-        /// Port of `exr_attr_get_v2f` (src/lib/OpenEXRCore/part_attr.c:2361-2369 @ v3.5.3).
+        /// Port of `exr_attr_get_v2f` (src/lib/OpenEXRCore/part_attr.c:2361-2369 @ v3.5.5).
         attr_get_v2f, V2F, V2f, "v2f", V2f, |v| *v
     );
     attr_get!(
-        /// Port of `exr_attr_get_v2d` (src/lib/OpenEXRCore/part_attr.c:2388-2396 @ v3.5.3).
+        /// Port of `exr_attr_get_v2d` (src/lib/OpenEXRCore/part_attr.c:2388-2396 @ v3.5.5).
         attr_get_v2d, V2D, V2d, "v2d", V2d, |v| *v
     );
     attr_get!(
-        /// Port of `exr_attr_get_v3i` (src/lib/OpenEXRCore/part_attr.c:2410-2418 @ v3.5.3).
+        /// Port of `exr_attr_get_v3i` (src/lib/OpenEXRCore/part_attr.c:2410-2418 @ v3.5.5).
         attr_get_v3i, V3I, V3i, "v3i", V3i, |v| *v
     );
     attr_get!(
-        /// Port of `exr_attr_get_v3f` (src/lib/OpenEXRCore/part_attr.c:2432-2440 @ v3.5.3).
+        /// Port of `exr_attr_get_v3f` (src/lib/OpenEXRCore/part_attr.c:2432-2440 @ v3.5.5).
         attr_get_v3f, V3F, V3f, "v3f", V3f, |v| *v
     );
     attr_get!(
-        /// Port of `exr_attr_get_v3d` (src/lib/OpenEXRCore/part_attr.c:2454-2462 @ v3.5.3).
+        /// Port of `exr_attr_get_v3d` (src/lib/OpenEXRCore/part_attr.c:2454-2462 @ v3.5.5).
         attr_get_v3d, V3D, V3d, "v3d", V3d, |v| *v
     );
 
-    /// Port of `exr_attr_get_string_vector` (src/lib/OpenEXRCore/part_attr.c:2125-2154 @ v3.5.3):
+    /// Port of `exr_attr_get_string_vector` (src/lib/OpenEXRCore/part_attr.c:2125-2154 @ v3.5.5):
     /// the strings (bytes up to each NUL).
     pub fn attr_get_string_vector(
         &self,
@@ -398,7 +398,7 @@ impl Context {
         Ok(sv.strings().iter().map(|s| s.c_str()).collect())
     }
 
-    /// Port of `exr_attr_get_user` (src/lib/OpenEXRCore/part_attr.c:2476-2504 @ v3.5.3).
+    /// Port of `exr_attr_get_user` (src/lib/OpenEXRCore/part_attr.c:2476-2504 @ v3.5.5).
     pub fn attr_get_user(
         &self,
         part_index: i32,
@@ -424,7 +424,7 @@ impl Context {
         })
     }
 
-    /// Port of `exr_attr_declare_by_type` (src/lib/OpenEXRCore/part_attr.c:130-150 @ v3.5.3).
+    /// Port of `exr_attr_declare_by_type` (src/lib/OpenEXRCore/part_attr.c:130-150 @ v3.5.5).
     pub fn attr_declare_by_type(
         &mut self,
         part_index: i32,
@@ -453,7 +453,7 @@ impl Context {
         .map(|(id, _)| id)
     }
 
-    /// Port of `exr_attr_declare` (src/lib/OpenEXRCore/part_attr.c:152-172 @ v3.5.3).
+    /// Port of `exr_attr_declare` (src/lib/OpenEXRCore/part_attr.c:152-172 @ v3.5.5).
     pub fn attr_declare(
         &mut self,
         part_index: i32,
@@ -483,7 +483,7 @@ impl Context {
 
     /// The value of attribute `id` of part `part_index`, to set: what the `exr_attribute_t**`
     /// `exr_attr_declare` and `exr_attr_declare_by_type` hand back lets a C caller write
-    /// (src/lib/OpenEXRCore/openexr_part.h, `exr_attr_declare` @ v3.5.3), for a value no
+    /// (src/lib/OpenEXRCore/openexr_part.h, `exr_attr_declare` @ v3.5.5), for a value no
     /// `exr_attr_set_*` function takes (`deepImageState`).
     pub fn declared_value_mut(
         &mut self,
@@ -512,7 +512,7 @@ pub(crate) fn enum_out_of_range(v: i32, last: i32) -> bool {
 pub(crate) type ReqSlot = fn(&mut Part) -> &mut Option<AttrId>;
 
 impl Context {
-    /// `REQ_ATTR_FIND_CREATE` (src/lib/OpenEXRCore/part_attr.c:623-645 @ v3.5.3): the required
+    /// `REQ_ATTR_FIND_CREATE` (src/lib/OpenEXRCore/part_attr.c:623-645 @ v3.5.5): the required
     /// attribute `cname` of type `t` of a part open for writing, added if absent; returns it.
     fn req_attr_find_create(
         &mut self,
@@ -585,7 +585,7 @@ impl Context {
             .value
     }
 
-    /// Port of `exr_add_channel` (src/lib/OpenEXRCore/part_attr.c:658-675 @ v3.5.3).
+    /// Port of `exr_add_channel` (src/lib/OpenEXRCore/part_attr.c:658-675 @ v3.5.5).
     pub fn add_channel(
         &mut self,
         part_index: i32,
@@ -614,7 +614,7 @@ impl Context {
         core.attr_chlist_add(cl, name.map(str::as_bytes), ptype, islinear, xsamp, ysamp)
     }
 
-    /// Port of `exr_set_channels` (src/lib/OpenEXRCore/part_attr.c:679-703 @ v3.5.3): a copy of
+    /// Port of `exr_set_channels` (src/lib/OpenEXRCore/part_attr.c:679-703 @ v3.5.5): a copy of
     /// `channels` replaces the part's channel list.
     pub fn set_channels(&mut self, part_index: i32, channels: &AttrChlist) -> Result<(), Error> {
         let id = self.req_attr_find_create(
@@ -629,7 +629,7 @@ impl Context {
         Ok(())
     }
 
-    /// Port of `exr_set_compression` (src/lib/OpenEXRCore/part_attr.c:716-729 @ v3.5.3).
+    /// Port of `exr_set_compression` (src/lib/OpenEXRCore/part_attr.c:716-729 @ v3.5.5).
     pub fn set_compression(&mut self, part_index: i32, ctype: Compression) -> Result<(), Error> {
         let id = self.req_attr_find_create(
             part_index,
@@ -644,7 +644,7 @@ impl Context {
         Ok(())
     }
 
-    /// Port of `exr_set_data_window` (src/lib/OpenEXRCore/part_attr.c:742-765 @ v3.5.3): also
+    /// Port of `exr_set_data_window` (src/lib/OpenEXRCore/part_attr.c:742-765 @ v3.5.5): also
     /// recomputes the tile information.
     pub fn set_data_window(&mut self, part_index: i32, dw: Option<&Box2i>) -> Result<(), Error> {
         let Some(dw) = dw else {
@@ -666,7 +666,7 @@ impl Context {
         crate::parse_header::internal_exr_compute_tile_information(core, part, true)
     }
 
-    /// Port of `exr_set_display_window` (src/lib/OpenEXRCore/part_attr.c:778-798 @ v3.5.3).
+    /// Port of `exr_set_display_window` (src/lib/OpenEXRCore/part_attr.c:778-798 @ v3.5.5).
     pub fn set_display_window(&mut self, part_index: i32, dw: Option<&Box2i>) -> Result<(), Error> {
         let Some(dw) = dw else {
             return Err(self.report_error(
@@ -685,7 +685,7 @@ impl Context {
         Ok(())
     }
 
-    /// Port of `exr_set_lineorder` (src/lib/OpenEXRCore/part_attr.c:811-833 @ v3.5.3).
+    /// Port of `exr_set_lineorder` (src/lib/OpenEXRCore/part_attr.c:811-833 @ v3.5.5).
     pub fn set_lineorder(&mut self, part_index: i32, lo: LineOrder) -> Result<(), Error> {
         if enum_out_of_range(lo.0, LineOrder::LAST_TYPE.0) {
             return Err(self.print_error(
@@ -705,7 +705,7 @@ impl Context {
         Ok(())
     }
 
-    /// Port of `exr_set_pixel_aspect_ratio` (src/lib/OpenEXRCore/part_attr.c:846-852 @ v3.5.3).
+    /// Port of `exr_set_pixel_aspect_ratio` (src/lib/OpenEXRCore/part_attr.c:846-852 @ v3.5.5).
     pub fn set_pixel_aspect_ratio(&mut self, part_index: i32, par: f32) -> Result<(), Error> {
         let id = self.req_attr_find_create(
             part_index,
@@ -717,7 +717,7 @@ impl Context {
         Ok(())
     }
 
-    /// Port of `exr_set_screen_window_center` (src/lib/OpenEXRCore/part_attr.c:865-880 @ v3.5.3).
+    /// Port of `exr_set_screen_window_center` (src/lib/OpenEXRCore/part_attr.c:865-880 @ v3.5.5).
     pub fn set_screen_window_center(
         &mut self,
         part_index: i32,
@@ -739,7 +739,7 @@ impl Context {
         Ok(())
     }
 
-    /// Port of `exr_set_screen_window_width` (src/lib/OpenEXRCore/part_attr.c:893-899 @ v3.5.3).
+    /// Port of `exr_set_screen_window_width` (src/lib/OpenEXRCore/part_attr.c:893-899 @ v3.5.5).
     pub fn set_screen_window_width(&mut self, part_index: i32, ssw: f32) -> Result<(), Error> {
         let id = self.req_attr_find_create(
             part_index,
@@ -751,7 +751,7 @@ impl Context {
         Ok(())
     }
 
-    /// Port of `exr_initialize_required_attr` (src/lib/OpenEXRCore/part_attr.c:174-202 @ v3.5.3).
+    /// Port of `exr_initialize_required_attr` (src/lib/OpenEXRCore/part_attr.c:174-202 @ v3.5.5).
     #[allow(clippy::too_many_arguments)]
     pub fn initialize_required_attr(
         &mut self,
@@ -774,7 +774,7 @@ impl Context {
     }
 
     /// Port of `exr_initialize_required_attr_simple` (src/lib/OpenEXRCore/part_attr.c:206-227
-    /// @ v3.5.3): both windows `(0, 0) - (width - 1, height - 1)`, aspect ratio 1, centre 0,
+    /// @ v3.5.5): both windows `(0, 0) - (width - 1, height - 1)`, aspect ratio 1, centre 0,
     /// width 1, increasing Y.
     pub fn initialize_required_attr_simple(
         &mut self,

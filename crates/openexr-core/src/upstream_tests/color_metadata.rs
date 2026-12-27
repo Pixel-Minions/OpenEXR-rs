@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Ports of `src/test/OpenEXRCoreTest/color_metadata.cpp` @ v3.5.3.
+//! Ports of `src/test/OpenEXRCoreTest/color_metadata.cpp` @ v3.5.5.
 
 use crate::color_metadata::warnings::*;
 use crate::color_metadata::*;
 use crate::errors::ErrorCode;
 use crate::openexr_attr::Chromaticities;
 
-/// `allIDs` (src/test/OpenEXRCoreTest/color_metadata.cpp:19-25 @ v3.5.3).
+/// `allIDs` (src/test/OpenEXRCoreTest/color_metadata.cpp:19-25 @ v3.5.5).
 const ALL_IDS: [&str; 6] = [
     "lin_rec709_scene",
     "lin_ap0_scene",
@@ -33,7 +33,7 @@ fn to_chroma(id: &str) -> Result<Chromaticities, crate::errors::ExrResult> {
 const TOL: f32 = EXR_COLOR_INTEROP_ID_CHROMATICITIES_TOLERANCE;
 
 /// Port of `testColorInteropChromaticities`
-/// (src/test/OpenEXRCoreTest/color_metadata.cpp:146-306) @ v3.5.3. The calls with a NULL output
+/// (src/test/OpenEXRCoreTest/color_metadata.cpp:146-306) @ v3.5.5. The calls with a NULL output
 /// pointer have no Rust counterpart (PLAN.md O8).
 #[test]
 fn test_color_interop_chromaticities() {
@@ -118,7 +118,7 @@ fn test_color_interop_chromaticities() {
 }
 
 /// Port of `testColorMetadataValues` (src/test/OpenEXRCoreTest/color_metadata.cpp:308-630)
-/// @ v3.5.3. The calls with a NULL argument have no Rust counterpart (PLAN.md O8).
+/// @ v3.5.5. The calls with a NULL argument have no Rust counterpart (PLAN.md O8).
 #[test]
 fn test_color_metadata_values() {
     let ap1 = to_chroma("lin_ap1_scene").unwrap();
@@ -340,10 +340,10 @@ fn test_color_metadata_values() {
     }
 }
 
-/// `width` (src/test/OpenEXRCoreTest/color_metadata.cpp:17 @ v3.5.3).
+/// `width` (src/test/OpenEXRCoreTest/color_metadata.cpp:17 @ v3.5.5).
 const WIDTH: i32 = 4;
 
-/// Port of `writeTwoPart` (src/test/OpenEXRCoreTest/color_metadata.cpp:37-114 @ v3.5.3): a two
+/// Port of `writeTwoPart` (src/test/OpenEXRCoreTest/color_metadata.cpp:37-114 @ v3.5.5): a two
 /// part file whose parts have the given colorInteropID values, `None` leaving the attribute off
 /// a part.
 fn write_two_part(fn_: &str, first_id: Option<&str>, second_id: Option<&str>) {
@@ -450,7 +450,7 @@ fn silent_cinit() -> Option<crate::context::Initializer> {
     Some(cinit)
 }
 
-/// Port of `expectWarnings` (src/test/OpenEXRCoreTest/color_metadata.cpp:119-142 @ v3.5.3): checks
+/// Port of `expectWarnings` (src/test/OpenEXRCoreTest/color_metadata.cpp:119-142 @ v3.5.5): checks
 /// both parts of a file written by `write_two_part`.
 fn expect_warnings(fn_: &str, first_expected: u32, second_expected: u32) {
     let f = crate::context::Context::start_read(Some(fn_), silent_cinit()).expect("exr_start_read");
@@ -467,7 +467,7 @@ fn expect_warnings(fn_: &str, first_expected: u32, second_expected: u32) {
 }
 
 /// Port of `testColorMetadataFile` (src/test/OpenEXRCoreTest/color_metadata.cpp:632-717)
-/// @ v3.5.3. The call with a NULL output pointer has no Rust counterpart (PLAN.md O8).
+/// @ v3.5.5. The call with a NULL output pointer has no Rust counterpart (PLAN.md O8).
 #[test]
 fn test_color_metadata_file() {
     use crate::upstream_tests::read::make_temp_dir;

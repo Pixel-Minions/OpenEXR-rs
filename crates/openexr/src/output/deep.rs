@@ -4,13 +4,13 @@
 //! Writing a deep part: the C++ library's `DeepScanLineOutputFile` and `DeepTiledOutputFile`.
 //!
 //! The C++ library composes a deep chunk itself and has Core compress it
-//! (src/lib/OpenEXR/ImfCompressor.cpp:99-161 @ v3.5.3): the sample count table, cumulative per row, stored
+//! (src/lib/OpenEXR/ImfCompressor.cpp:99-161 @ v3.5.5): the sample count table, cumulative per row, stored
 //! little-endian and compressed as a plain buffer, kept raw where that does not make it
 //! smaller; then the samples, line by line, channel by channel, pixel by pixel, compressed
 //! with the table at hand, kept raw likewise. The chunk goes to the file through Core's raw
 //! deep chunk writers. A tiled part keeps a raw table at the size of a whole tile, as its
 //! reused table buffer holds it (`DeepTiledOutputFile`, `TileBufferTask::execute`,
-//! src/lib/OpenEXR/ImfDeepTiledOutputFile.cpp:940-985 @ v3.5.3): past an edge tile's own
+//! src/lib/OpenEXR/ImfDeepTiledOutputFile.cpp:940-985 @ v3.5.5): past an edge tile's own
 //! table, the bytes the tiles composed before it left there.
 
 use std::io::{Seek, Write};
@@ -45,7 +45,7 @@ pub(in crate::output) struct DeepLines {
 
 /// Port of the C++ library's use of a `Compressor` on a deep chunk through Core
 /// (`compress`/`compressTile` and `compressWithSampleCountTable`,
-/// src/lib/OpenEXR/ImfCompressor.cpp:99-161 @ v3.5.3): `input` compressed for the chunk of `range` at
+/// src/lib/OpenEXR/ImfCompressor.cpp:99-161 @ v3.5.5): `input` compressed for the chunk of `range` at
 /// `level` (with `table`, the raw sample count table, for the samples), as `exr_compress_chunk`
 /// gives it; `None` without a compressor.
 fn compress(
@@ -58,12 +58,12 @@ fn compress(
     table: Option<&[u8]>,
 ) -> Result<Option<Vec<u8>>> {
     // newCompressor gives no compressor for NO_COMPRESSION: the bytes stay raw
-    // (src/lib/OpenEXR/ImfCompressor.cpp:328-414 @ v3.5.3)
+    // (src/lib/OpenEXR/ImfCompressor.cpp:328-414 @ v3.5.5)
     if ctx.get_compression(p).map_err(core)? == ca::Compression::NONE {
         return Ok(None);
     }
     // nothing to compress: size 0, which never wins over the raw bytes
-    // (Compressor::runEncodeStep, src/lib/OpenEXR/ImfCompressor.cpp:183-188 @ v3.5.3)
+    // (Compressor::runEncodeStep, src/lib/OpenEXR/ImfCompressor.cpp:183-188 @ v3.5.5)
     if input.is_empty() {
         return Ok(Some(Vec::new()));
     }
@@ -149,7 +149,7 @@ fn raw_table(lines: &[(Vec<u32>, Vec<Vec<u8>>)]) -> Vec<u8> {
 
 impl<W: Write + Seek + Send + 'static> OutputPart<'_, W> {
     /// Checks `fb`'s slices against the part's channels (`setFrameBuffer`,
-    /// src/lib/OpenEXR/ImfDeepScanLineOutputFile.cpp:1046-1172 @ v3.5.3).
+    /// src/lib/OpenEXR/ImfDeepScanLineOutputFile.cpp:1046-1172 @ v3.5.5).
     fn check_deep(&self, fb: &DeepFrameBuffer<'_>, want: Storage) -> Result<()> {
         if self.file.parts[..self.index]
             .iter()
@@ -183,7 +183,7 @@ impl<W: Write + Seek + Send + 'static> OutputPart<'_, W> {
 
     /// Writes the next `lines` lines of a deep scanline part from `fb`, in the part's line
     /// order: port of `DeepScanLineOutputFile::writePixels`
-    /// (src/lib/OpenEXR/ImfDeepScanLineOutputFile.cpp:1184-1428 @ v3.5.3), a chunk composed and written once
+    /// (src/lib/OpenEXR/ImfDeepScanLineOutputFile.cpp:1184-1428 @ v3.5.5), a chunk composed and written once
     /// all its lines are given.
     pub fn write_deep_pixels(&mut self, fb: &DeepFrameBuffer<'_>, lines: i32) -> Result<()> {
         self.check_failed()?;
@@ -236,7 +236,7 @@ impl<W: Write + Seek + Send + 'static> OutputPart<'_, W> {
                     .collect();
                 // compressWithSampleCountTable's range: the data window's columns, a whole
                 // chunk's lines from its first (src/lib/OpenEXR/ImfCompressor.cpp:107-124
-                // @ v3.5.3)
+                // @ v3.5.5)
                 let lpc = ctx.get_scanlines_per_chunk(p).map_err(core)?;
                 let range = Box2i {
                     min: V2 {
@@ -294,7 +294,7 @@ impl<W: Write + Seek + Send + 'static> OutputPart<'_, W> {
 
     /// Writes tiles `dx` by `dy` of `level` of a deep tiled part from `fb`, whose window is
     /// in the level's coordinates: port of `DeepTiledOutputFile::writeTiles`
-    /// (src/lib/OpenEXR/ImfDeepTiledOutputFile.cpp:1489-1696 @ v3.5.3). Each tile is composed
+    /// (src/lib/OpenEXR/ImfDeepTiledOutputFile.cpp:1489-1696 @ v3.5.5). Each tile is composed
     /// and compressed when given, and goes to the file in the part's tile order.
     pub fn write_deep_tiles(
         &mut self,

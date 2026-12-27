@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Ports of `src/test/OpenEXRCoreTest/write.cpp` @ v3.5.3. Upstream's checks of NULL context
+//! Ports of `src/test/OpenEXRCoreTest/write.cpp` @ v3.5.5. Upstream's checks of NULL context
 //! and output pointers are n/a (PLAN.md O8): a Rust call cannot pass them.
 
 use std::sync::Arc;
@@ -16,7 +16,7 @@ use crate::openexr_attr::{
 use crate::upstream_tests::DEFAULTS;
 use crate::upstream_tests::read::{make_temp_dir, test_image_dir};
 
-/// `err_cb` (src/test/OpenEXRCoreTest/write.cpp:30-35 @ v3.5.3).
+/// `err_cb` (src/test/OpenEXRCoreTest/write.cpp:30-35 @ v3.5.5).
 fn err_cb(r: &ErrorReport<'_>) {
     eprintln!(
         "err_cb {} ({}): {}",
@@ -49,7 +49,7 @@ fn code<T: std::fmt::Debug>(r: Result<T, crate::context::Error>) -> crate::error
     r.expect_err("the call is refused").code
 }
 
-/// Port of `testWriteBadArgs` (src/test/OpenEXRCoreTest/write.cpp:37-56) @ v3.5.3. Left out:
+/// Port of `testWriteBadArgs` (src/test/OpenEXRCoreTest/write.cpp:37-56) @ v3.5.5. Left out:
 /// the NULL context pointer.
 #[test]
 fn test_write_bad_args() {
@@ -73,7 +73,7 @@ fn test_write_bad_args() {
     );
 }
 
-/// Port of `testWriteBadFiles` (src/test/OpenEXRCoreTest/write.cpp:58-60) @ v3.5.3, which is
+/// Port of `testWriteBadFiles` (src/test/OpenEXRCoreTest/write.cpp:58-60) @ v3.5.5, which is
 /// empty upstream.
 #[test]
 fn test_write_bad_files() {}
@@ -108,7 +108,7 @@ fn check_part0(outf: &Context, count: i32, storage: Storage) {
     assert_eq!(outf.get_storage(partidx).unwrap(), storage);
 }
 
-/// Port of `testStartWriteScan` (src/test/OpenEXRCoreTest/write.cpp:62-158) @ v3.5.3.
+/// Port of `testStartWriteScan` (src/test/OpenEXRCoreTest/write.cpp:62-158) @ v3.5.5.
 #[test]
 fn test_start_write_scan() {
     let tempdir = make_temp_dir();
@@ -157,7 +157,7 @@ fn test_start_write_scan() {
     let _ = std::fs::remove_file(&outfn);
 }
 
-/// Port of `testStartWriteDeepScan` (src/test/OpenEXRCoreTest/write.cpp:162-193) @ v3.5.3.
+/// Port of `testStartWriteDeepScan` (src/test/OpenEXRCoreTest/write.cpp:162-193) @ v3.5.5.
 #[test]
 fn test_start_write_deep_scan() {
     let tempdir = make_temp_dir();
@@ -178,7 +178,7 @@ fn test_start_write_deep_scan() {
     let _ = std::fs::remove_file(&outfn);
 }
 
-/// Port of `testStartWriteTile` (src/test/OpenEXRCoreTest/write.cpp:197-262) @ v3.5.3.
+/// Port of `testStartWriteTile` (src/test/OpenEXRCoreTest/write.cpp:197-262) @ v3.5.5.
 #[test]
 fn test_start_write_tile() {
     let tempdir = make_temp_dir();
@@ -195,7 +195,7 @@ fn test_start_write_tile() {
     let _ = std::fs::remove_file(&outfn);
 }
 
-/// Port of `testStartWriteDeepTile` (src/test/OpenEXRCoreTest/write.cpp:266-297) @ v3.5.3.
+/// Port of `testStartWriteDeepTile` (src/test/OpenEXRCoreTest/write.cpp:266-297) @ v3.5.5.
 #[test]
 fn test_start_write_deep_tile() {
     let tempdir = make_temp_dir();
@@ -227,7 +227,7 @@ fn add_half(outf: &mut Context, partidx: i32, name: &str) -> Result<(), crate::c
     )
 }
 
-/// Port of `testWriteBaseHeader` (src/test/OpenEXRCoreTest/write.cpp:299-697) @ v3.5.3.
+/// Port of `testWriteBaseHeader` (src/test/OpenEXRCoreTest/write.cpp:299-697) @ v3.5.5.
 #[test]
 fn test_write_base_header() {
     let _defaults = DEFAULTS.lock().unwrap_or_else(|e| e.into_inner());
@@ -492,12 +492,12 @@ fn test_write_base_header() {
     let _ = std::fs::remove_file(&outfn);
 }
 
-/// Port of `testUpdateMeta` (src/test/OpenEXRCoreTest/write.cpp:1459-1461) @ v3.5.3, which is
+/// Port of `testUpdateMeta` (src/test/OpenEXRCoreTest/write.cpp:1459-1461) @ v3.5.5, which is
 /// empty upstream.
 #[test]
 fn test_update_meta() {}
 
-/// Port of `testWriteScans` (src/test/OpenEXRCoreTest/write.cpp:1463-1465) @ v3.5.3, which is
+/// Port of `testWriteScans` (src/test/OpenEXRCoreTest/write.cpp:1463-1465) @ v3.5.5, which is
 /// empty upstream.
 #[test]
 fn test_write_scans() {}
@@ -563,7 +563,7 @@ fn test_write_tiles() {
     let _ = std::fs::remove_file(&outfn);
 }
 
-/// Port of `testWriteMultiPart` (src/test/OpenEXRCoreTest/write.cpp:1556-1611) @ v3.5.3.
+/// Port of `testWriteMultiPart` (src/test/OpenEXRCoreTest/write.cpp:1624-1679) @ v3.5.5.
 #[test]
 fn test_write_multi_part() {
     let tempdir = make_temp_dir();
@@ -594,7 +594,7 @@ fn test_write_multi_part() {
     let _ = std::fs::remove_file(&outfn);
 }
 
-/// Port of `testStartWriteUTF8` (src/test/OpenEXRCoreTest/write.cpp:1613-1688) @ v3.5.3.
+/// Port of `testStartWriteUTF8` (src/test/OpenEXRCoreTest/write.cpp:1681-1756) @ v3.5.5.
 #[test]
 fn test_start_write_utf8() {
     let _defaults = DEFAULTS.lock().unwrap_or_else(|e| e.into_inner());
@@ -674,7 +674,7 @@ macro_rules! get_cases {
 }
 
 /// `TEST_CORNER_CASE_NAME (fnt, arg, alt)` (src/test/OpenEXRCoreTest/write.cpp:838-874
-/// @ v3.5.3), for a setter taking the value by pointer and `alt` int.
+/// @ v3.5.5), for a setter taking the value by pointer and `alt` int.
 macro_rules! name_case {
     ($outf:ident, $set:ident, $get:ident, $name:literal, $val:expr) => {{
         let v = $val;
@@ -693,7 +693,7 @@ macro_rules! name_case {
 }
 
 /// `TEST_CORNER_CASE_NAME_V (fnt, arg, alt)` (src/test/OpenEXRCoreTest/write.cpp:913-946
-/// @ v3.5.3), for a setter taking the value itself.
+/// @ v3.5.5), for a setter taking the value itself.
 macro_rules! name_case_v {
     ($outf:ident, $set:ident, $get:ident, $alt:ident, $altv:expr, $name:literal, $val:expr) => {{
         let v = $val;
@@ -707,7 +707,7 @@ macro_rules! name_case_v {
     }};
 }
 
-/// Port of `testWriteAttrs` (src/test/OpenEXRCoreTest/write.cpp:757-1458) @ v3.5.3. Left out:
+/// Port of `testWriteAttrs` (src/test/OpenEXRCoreTest/write.cpp:757-1458) @ v3.5.5. Left out:
 /// the access mode 42, which `AttrListAccessMode` cannot hold.
 #[test]
 fn test_write_attrs() {
@@ -1321,7 +1321,7 @@ fn test_write_attrs() {
 }
 
 /// Port of `testCopyAttrsLongChannelName` (src/test/OpenEXRCoreTest/write.cpp:699-755)
-/// @ v3.5.3, which testWriteAttrs runs: copying a header whose channel name is longer than the
+/// @ v3.5.5, which testWriteAttrs runs: copying a header whose channel name is longer than the
 /// destination context allows must fail without leaving a dangling cached channel list.
 fn test_copy_attrs_long_channel_name(tempdir: &str) {
     let srcfn = format!("{tempdir}testcopylong.exr");

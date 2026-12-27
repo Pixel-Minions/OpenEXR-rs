@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `unpack.c` (src/lib/OpenEXRCore/unpack.c:1-1803 @ v3.5.3): the image and deep
+//! Port of `unpack.c` (src/lib/OpenEXRCore/unpack.c:1-1803 @ v3.5.5): the image and deep
 //! unpackers and `internal_exr_match_decode`, which picks among them.
 //!
 //! Each of upstream's specialized routines is kept, with its own write pattern: which
@@ -99,7 +99,7 @@ fn span<'b>(
 }
 
 /// `unpack_16bit_{3,4}chan_interleave[_rev]` and `unpack_half_to_float_{3,4}chan_interleave
-/// [_rev]` (src/lib/OpenEXRCore/unpack.c:209-389, 549-757 @ v3.5.3): `n` channels of halves
+/// [_rev]` (src/lib/OpenEXRCore/unpack.c:222-402, 562-770 @ v3.5.5): `n` channels of halves
 /// stored pixel by pixel from one pointer, channel 0's (or, reversed, channel `n - 1`'s,
 /// storing the channels last first), advancing by channel 0's line stride.
 fn interleave(
@@ -183,7 +183,7 @@ fn interleave(
 }
 
 /// `unpack_16bit_{3,4}chan_planar` and `unpack_half_to_float_{3,4}chan_planar`
-/// (src/lib/OpenEXRCore/unpack.c:393-493, 761-871 @ v3.5.3): each channel a contiguous line
+/// (src/lib/OpenEXRCore/unpack.c:406-506, 774-884 @ v3.5.5): each channel a contiguous line
 /// at its own pointer, advancing by its own line stride (a `memcpy`, or
 /// `half_to_float_buffer`).
 fn planar(
@@ -255,7 +255,7 @@ fn planar(
 }
 
 /// `half_to_float_buffer`: the kernel upstream's build would take on this machine, as
-/// `choose_half_to_float_impl` picks it (src/lib/OpenEXRCore/unpack.c:143-155 @ v3.5.3), once
+/// `choose_half_to_float_impl` picks it (src/lib/OpenEXRCore/unpack.c:143-155 @ v3.5.5), once
 /// per process. Only GCC and clang builds for x86-64 have the F16C kernel (`ENABLE_F16C_TEST`,
 /// lines 17-23); MSVC builds the scalar loop alone.
 pub(crate) fn half_to_float_buffer(out: &mut [u8], inp: &[u8]) {
@@ -271,7 +271,7 @@ pub(crate) fn half_to_float_buffer(out: &mut [u8], inp: &[u8]) {
     }
 }
 
-/// Port of the scalar `half_to_float_buffer` (src/lib/OpenEXRCore/unpack.c:157-205 @ v3.5.3),
+/// Port of the scalar `half_to_float_buffer` (src/lib/OpenEXRCore/unpack.c:157-205 @ v3.5.5),
 /// with `half_to_float4` and `half_to_float8` (lines 83-99), and of
 /// `half_to_float_buffer_impl` (lines 101-141), the same loop: `in`'s halves, as stored, to
 /// floats in native order at `out`.
@@ -288,7 +288,7 @@ fn half_to_float_buffer_impl(out: &mut [u8], inp: &[u8]) {
     }
 }
 
-/// Port of `half_to_float_buffer_f16c` (src/lib/OpenEXRCore/unpack.c:25-81 @ v3.5.3), the
+/// Port of `half_to_float_buffer_f16c` (src/lib/OpenEXRCore/unpack.c:25-81 @ v3.5.5), the
 /// `__GNUC__ >= 9` tail: eight halves at a time through `vcvtph2ps` (`_mm256_cvtph_ps`), then a
 /// last four through it (`_mm_cvtph_ps`) when four to seven remain, the rest through
 /// `half_to_float`. `vcvtph2ps` differs from `half_to_float` only in quieting a signaling NaN.
@@ -491,30 +491,30 @@ macro_rules! routine {
 }
 
 routine!(
-    /// Port of `unpack_16bit_3chan_interleave` (src/lib/OpenEXRCore/unpack.c:209-251 @ v3.5.3).
+    /// Port of `unpack_16bit_3chan_interleave` (src/lib/OpenEXRCore/unpack.c:222-264 @ v3.5.5).
     unpack_16bit_3chan_interleave, |d, o| interleave(d, o, 3, false, Conv::Copy16)
 );
 routine!(
-    /// Port of `unpack_16bit_3chan_interleave_rev` (src/lib/OpenEXRCore/unpack.c:255-297
-    /// @ v3.5.3).
+    /// Port of `unpack_16bit_3chan_interleave_rev` (src/lib/OpenEXRCore/unpack.c:268-310
+    /// @ v3.5.5).
     unpack_16bit_3chan_interleave_rev, |d, o| interleave(d, o, 3, true, Conv::Copy16)
 );
 routine!(
-    /// Port of `unpack_half_to_float_3chan_interleave` (src/lib/OpenEXRCore/unpack.c:301-343
-    /// @ v3.5.3).
+    /// Port of `unpack_half_to_float_3chan_interleave` (src/lib/OpenEXRCore/unpack.c:314-356
+    /// @ v3.5.5).
     unpack_half_to_float_3chan_interleave, |d, o| interleave(d, o, 3, false, Conv::HalfToFloat)
 );
 routine!(
-    /// Port of `unpack_half_to_float_3chan_interleave_rev` (src/lib/OpenEXRCore/unpack.c:347-389 @ v3.5.3).
+    /// Port of `unpack_half_to_float_3chan_interleave_rev` (src/lib/OpenEXRCore/unpack.c:360-402 @ v3.5.5).
     unpack_half_to_float_3chan_interleave_rev, |d, o| interleave(d, o, 3, true, Conv::HalfToFloat)
 );
 routine!(
-    /// Port of `unpack_16bit_3chan_planar` (src/lib/OpenEXRCore/unpack.c:393-445 @ v3.5.3).
+    /// Port of `unpack_16bit_3chan_planar` (src/lib/OpenEXRCore/unpack.c:406-458 @ v3.5.5).
     unpack_16bit_3chan_planar, |d, o| planar(d, o, 3, Conv::Copy16)
 );
 routine!(
-    /// Port of `unpack_half_to_float_3chan_planar` (src/lib/OpenEXRCore/unpack.c:449-493
-    /// @ v3.5.3).
+    /// Port of `unpack_half_to_float_3chan_planar` (src/lib/OpenEXRCore/unpack.c:462-506
+    /// @ v3.5.5).
     unpack_half_to_float_3chan_planar, |d, o| planar(d, o, 3, Conv::HalfToFloat)
 );
 routine!(
@@ -522,30 +522,30 @@ routine!(
     unpack_16bit_3chan, |d, o| nchan16(d, o, 3)
 );
 routine!(
-    /// Port of `unpack_16bit_4chan_interleave` (src/lib/OpenEXRCore/unpack.c:549-604 @ v3.5.3).
+    /// Port of `unpack_16bit_4chan_interleave` (src/lib/OpenEXRCore/unpack.c:562-617 @ v3.5.5).
     unpack_16bit_4chan_interleave, |d, o| interleave(d, o, 4, false, Conv::Copy16)
 );
 routine!(
-    /// Port of `unpack_16bit_4chan_interleave_rev` (src/lib/OpenEXRCore/unpack.c:608-663
-    /// @ v3.5.3).
+    /// Port of `unpack_16bit_4chan_interleave_rev` (src/lib/OpenEXRCore/unpack.c:621-676
+    /// @ v3.5.5).
     unpack_16bit_4chan_interleave_rev, |d, o| interleave(d, o, 4, true, Conv::Copy16)
 );
 routine!(
-    /// Port of `unpack_half_to_float_4chan_interleave` (src/lib/OpenEXRCore/unpack.c:667-710
-    /// @ v3.5.3).
+    /// Port of `unpack_half_to_float_4chan_interleave` (src/lib/OpenEXRCore/unpack.c:680-723
+    /// @ v3.5.5).
     unpack_half_to_float_4chan_interleave, |d, o| interleave(d, o, 4, false, Conv::HalfToFloat)
 );
 routine!(
-    /// Port of `unpack_half_to_float_4chan_interleave_rev` (src/lib/OpenEXRCore/unpack.c:714-757 @ v3.5.3).
+    /// Port of `unpack_half_to_float_4chan_interleave_rev` (src/lib/OpenEXRCore/unpack.c:727-770 @ v3.5.5).
     unpack_half_to_float_4chan_interleave_rev, |d, o| interleave(d, o, 4, true, Conv::HalfToFloat)
 );
 routine!(
-    /// Port of `unpack_16bit_4chan_planar` (src/lib/OpenEXRCore/unpack.c:761-819 @ v3.5.3).
+    /// Port of `unpack_16bit_4chan_planar` (src/lib/OpenEXRCore/unpack.c:774-832 @ v3.5.5).
     unpack_16bit_4chan_planar, |d, o| planar(d, o, 4, Conv::Copy16)
 );
 routine!(
-    /// Port of `unpack_half_to_float_4chan_planar` (src/lib/OpenEXRCore/unpack.c:823-871
-    /// @ v3.5.3).
+    /// Port of `unpack_half_to_float_4chan_planar` (src/lib/OpenEXRCore/unpack.c:836-884
+    /// @ v3.5.5).
     unpack_half_to_float_4chan_planar, |d, o| planar(d, o, 4, Conv::HalfToFloat)
 );
 routine!(
@@ -705,7 +705,7 @@ fn unpack_samples_fast(
     true
 }
 
-/// `UNPACK_SAMPLES` (src/lib/OpenEXRCore/unpack.c:1092-1237 @ v3.5.3): `samps` values of
+/// `UNPACK_SAMPLES` (src/lib/OpenEXRCore/unpack.c:1092-1237 @ v3.5.5): `samps` values of
 /// `data_type` at `inp` to `user_data_type` values `ubpc` bytes apart from `cdata`.
 pub(crate) fn unpack_samples(
     outs: &mut [&mut [u8]],
@@ -768,7 +768,7 @@ pub(crate) fn unpack_samples(
     Ok(())
 }
 
-/// Port of `generic_unpack` (src/lib/OpenEXRCore/unpack.c:1239-1299 @ v3.5.3): any image
+/// Port of `generic_unpack` (src/lib/OpenEXRCore/unpack.c:1239-1299 @ v3.5.5): any image
 /// layout, sampling and conversion, channel by channel.
 fn generic_unpack(decode: &mut DecodePipeline<'_>, outs: &mut [&mut [u8]]) -> Result<(), Error> {
     let src = decode.unpacked();
@@ -883,7 +883,7 @@ fn samp_at(table: &[u8], i: i64) -> Result<i32, Error> {
     Ok(i32::from_ne_bytes([b[0], b[1], b[2], b[3]]))
 }
 
-/// `PREPARE_SAMPLES` (src/lib/OpenEXRCore/unpack.c:1300-1308 @ v3.5.3): pixel `x`'s sample
+/// `PREPARE_SAMPLES` (src/lib/OpenEXRCore/unpack.c:1300-1308 @ v3.5.5): pixel `x`'s sample
 /// count, from the cumulative table unless the counts are individual.
 fn prepare_samples(
     table: &[u8],
@@ -1004,7 +1004,7 @@ fn deep_pass(
     Ok(())
 }
 
-/// Port of `generic_unpack_deep` (src/lib/OpenEXRCore/unpack.c:1517-1692 @ v3.5.3): each
+/// Port of `generic_unpack_deep` (src/lib/OpenEXRCore/unpack.c:1517-1692 @ v3.5.5): each
 /// channel's samples stored one after another from its pointer, the rows following the last
 /// channel's running total of samples (so a row before `user_line_begin_skip` is written at
 /// the start and overwritten, as upstream writes it).
@@ -1129,7 +1129,7 @@ fn deep_pointers_pass(
     Ok(())
 }
 
-/// Port of `generic_unpack_deep_pointers` (src/lib/OpenEXRCore/unpack.c:1310-1515 @ v3.5.3):
+/// Port of `generic_unpack_deep_pointers` (src/lib/OpenEXRCore/unpack.c:1310-1515 @ v3.5.5):
 /// each pixel's samples stored at the pointer the channel's table holds for it (a NULL one
 /// skipped). The table is one of the outputs, its pointers [`BufferRef::to_pointer`] values.
 fn generic_unpack_deep_pointers(
@@ -1142,7 +1142,7 @@ fn generic_unpack_deep_pointers(
     deep_pointers_pass(decode, outs, true, &mut regions)
 }
 
-/// Port of `internal_exr_match_decode` (src/lib/OpenEXRCore/unpack.c:1696-1803 @ v3.5.3): the
+/// Port of `internal_exr_match_decode` (src/lib/OpenEXRCore/unpack.c:1696-1803 @ v3.5.5): the
 /// unpack routine for the channels' layout.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn internal_exr_match_decode(

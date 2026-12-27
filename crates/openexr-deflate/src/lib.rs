@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright 2016 Eric Biggers
 
-//! An exact port of libdeflate v1.26 (`external/deflate` @ v3.5.3 of OpenEXR), the deflate
+//! An exact port of libdeflate v1.26 (`external/deflate` @ v3.5.5 of OpenEXR), the deflate
 //! library OpenEXRCore uses for ZIP, ZIPS, PXR24 and DWA: its decompressor
 //! (`libdeflate_deflate_decompress_ex`, `libdeflate_zlib_decompress_ex`), `libdeflate_adler32`,
 //! and its compressor at every level, 0 to 12, with its output bounds.

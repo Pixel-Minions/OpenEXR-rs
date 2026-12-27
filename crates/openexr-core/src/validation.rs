@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `validation.c` (src/lib/OpenEXRCore/validation.c:1-886 @ v3.5.3): the checks of a
+//! Port of `validation.c` (src/lib/OpenEXRCore/validation.c:1-886 @ v3.5.5): the checks of a
 //! part's header after it is read (and, from Phase 6, before it is written).
 
 use crate::attributes::{AttrId, AttrValue, AttributeList};
@@ -39,7 +39,7 @@ fn add_default(
     Ok(id)
 }
 
-/// Port of `validate_req_attr` (src/lib/OpenEXRCore/validation.c:17-277 @ v3.5.3): every
+/// Port of `validate_req_attr` (src/lib/OpenEXRCore/validation.c:17-277 @ v3.5.5): every
 /// required attribute is present with its type, or, when `adddefault`, given its default.
 fn validate_req_attr(ctxt: &mut Context, p: usize, adddefault: bool) -> Result<(), Error> {
     let is_multipart = ctxt.is_multipart;
@@ -252,7 +252,7 @@ fn validate_req_attr(ctxt: &mut Context, p: usize, adddefault: bool) -> Result<(
     Ok(())
 }
 
-/// Port of `validate_image_dimensions` (src/lib/OpenEXRCore/validation.c:281-382 @ v3.5.3).
+/// Port of `validate_image_dimensions` (src/lib/OpenEXRCore/validation.c:281-382 @ v3.5.5).
 fn validate_image_dimensions(ctxt: &Context, curpart: &Part) -> Result<(), Error> {
     // sanity check the various parts...
     let k_large_val: i64 = i64::from(i32::MAX / 2);
@@ -345,7 +345,7 @@ fn validate_image_dimensions(ctxt: &Context, curpart: &Part) -> Result<(), Error
     Ok(())
 }
 
-/// Port of `validate_channels` (src/lib/OpenEXRCore/validation.c:386-478 @ v3.5.3).
+/// Port of `validate_channels` (src/lib/OpenEXRCore/validation.c:386-478 @ v3.5.5).
 fn validate_channels(ctxt: &Context, curpart: &Part) -> Result<(), Error> {
     let channels = match value(curpart, curpart.channels) {
         None => {
@@ -435,7 +435,7 @@ fn validate_channels(ctxt: &Context, curpart: &Part) -> Result<(), Error> {
     Ok(())
 }
 
-/// Port of `validate_part_type` (src/lib/OpenEXRCore/validation.c:482-559 @ v3.5.3).
+/// Port of `validate_part_type` (src/lib/OpenEXRCore/validation.c:482-559 @ v3.5.5).
 fn validate_part_type(ctxt: &mut Context, p: usize) -> Result<(), Error> {
     let num_parts = ctxt.parts.len();
     let is_singlepart_tiled = ctxt.is_singlepart_tiled;
@@ -510,7 +510,7 @@ fn validate_part_type(ctxt: &mut Context, p: usize) -> Result<(), Error> {
     Ok(())
 }
 
-/// Port of `validate_tile_data` (src/lib/OpenEXRCore/validation.c:563-666 @ v3.5.3).
+/// Port of `validate_tile_data` (src/lib/OpenEXRCore/validation.c:563-666 @ v3.5.5).
 fn validate_tile_data(ctxt: &Context, curpart: &Part) -> Result<(), Error> {
     if curpart.storage_mode != Storage::TILED && curpart.storage_mode != Storage::DEEP_TILED {
         return Ok(());
@@ -600,7 +600,7 @@ fn check_unit_sampling(ctxt: &Context, curpart: &Part, what: &str) -> Result<(),
     Ok(())
 }
 
-/// Port of `validate_deep_data` (src/lib/OpenEXRCore/validation.c:670-703 @ v3.5.3).
+/// Port of `validate_deep_data` (src/lib/OpenEXRCore/validation.c:670-703 @ v3.5.5).
 fn validate_deep_data(ctxt: &Context, curpart: &Part) -> Result<(), Error> {
     if curpart.storage_mode != Storage::DEEP_SCANLINE && curpart.storage_mode != Storage::DEEP_TILED
     {
@@ -613,7 +613,7 @@ fn validate_deep_data(ctxt: &Context, curpart: &Part) -> Result<(), Error> {
 }
 
 /// Port of `internal_exr_validate_read_part` (src/lib/OpenEXRCore/validation.c:707-729
-/// @ v3.5.3): defaults are added for missing attributes unless the header is strict.
+/// @ v3.5.5): defaults are added for missing attributes unless the header is strict.
 pub(crate) fn internal_exr_validate_read_part(ctxt: &mut Context, p: usize) -> Result<(), Error> {
     let strict = ctxt.strict_header;
     validate_req_attr(ctxt, p, !strict)?;
@@ -626,7 +626,7 @@ pub(crate) fn internal_exr_validate_read_part(ctxt: &mut Context, p: usize) -> R
 }
 
 /// Port of `internal_exr_validate_write_part` (src/lib/OpenEXRCore/validation.c:862-886
-/// @ v3.5.3): the checks of a part about to be written (no defaults added).
+/// @ v3.5.5): the checks of a part about to be written (no defaults added).
 pub(crate) fn internal_exr_validate_write_part(ctxt: &mut Context, p: usize) -> Result<(), Error> {
     validate_req_attr(ctxt, p, false)?;
     validate_image_dimensions(ctxt, &ctxt.parts[p])?;
@@ -666,7 +666,7 @@ fn by_name<'p>(ctxt: &Context, part: &'p Part, name: &str) -> Option<&'p AttrVal
 }
 
 /// Port of `internal_exr_validate_shared_attrs` (src/lib/OpenEXRCore/validation.c:733-866
-/// @ v3.5.3): the names of the attributes that part `curpartidx` must share with part 0 but
+/// @ v3.5.5): the names of the attributes that part `curpartidx` must share with part 0 but
 /// does not (displayWindow, pixelAspectRatio, timecode, chromaticities).
 pub(crate) fn internal_exr_validate_shared_attrs(
     ctxt: &Context,
@@ -720,7 +720,7 @@ pub(crate) fn internal_exr_validate_shared_attrs(
 }
 
 /// The error `internal_exr_parse_header` reports for a part whose shared attributes differ
-/// from part 0's (src/lib/OpenEXRCore/parse_header.c:2865-2889 @ v3.5.3).
+/// from part 0's (src/lib/OpenEXRCore/parse_header.c:2907-2931 @ v3.5.5).
 pub(crate) fn shared_attrs_error(ctxt: &Context, p: usize, mismatch: &[&str]) -> Error {
     let pname: Vec<u8> = {
         let curp = &ctxt.parts[p];

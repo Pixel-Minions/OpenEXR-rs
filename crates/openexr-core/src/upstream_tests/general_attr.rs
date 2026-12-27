@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Ports of `src/test/OpenEXRCoreTest/general_attr.cpp` @ v3.5.3.
+//! Ports of `src/test/OpenEXRCoreTest/general_attr.cpp` @ v3.5.5.
 
 use crate::attributes::{AttrValue, AttributeList};
 use crate::bytes::AttrBytes;
@@ -16,7 +16,7 @@ use crate::preview::AttrPreview;
 use crate::string::AttrString;
 use crate::string_vector::AttrStringVector;
 
-/// Port of `testXDR` (src/test/OpenEXRCoreTest/general_attr.cpp:1936-1974) @ v3.5.3.
+/// Port of `testXDR` (src/test/OpenEXRCoreTest/general_attr.cpp:1936-1974) @ v3.5.5.
 #[test]
 fn test_xdr() {
     let v64: u64 = 0x123456789ABCDEF0;
@@ -53,7 +53,7 @@ fn test_xdr() {
     assert_eq!(one_to_native_float(one_from_native_float(v32f)), v32f);
 }
 
-/// Port of `createDummyFile` (src/test/OpenEXRCoreTest/general_attr.cpp:70-90 @ v3.5.3), with
+/// Port of `createDummyFile` (src/test/OpenEXRCoreTest/general_attr.cpp:70-90 @ v3.5.5), with
 /// `dummy_write` (lines 31-41): a write context whose writes all fail, with one scanline part
 /// named "dummy". Upstream's failable allocator has no counterpart (PLAN.md O8).
 pub(crate) fn create_dummy_file(test: &str) -> Context {
@@ -70,7 +70,7 @@ pub(crate) fn create_dummy_file(test: &str) -> Context {
     f
 }
 
-/// Port of `testAttrStrings` (src/test/OpenEXRCoreTest/general_attr.cpp:286-296) @ v3.5.3, with
+/// Port of `testAttrStrings` (src/test/OpenEXRCoreTest/general_attr.cpp:286-296) @ v3.5.5, with
 /// `testStringHelper` (lines 120-285). Left out: the calls with a NULL context or string object and the malloc failure (PLAN.md O8); the 2 GiB
 /// strings run in `test_string_helper_long` (heavy tier).
 #[test]
@@ -190,7 +190,7 @@ fn test_attr_string() {
 }
 
 /// The 2 GiB part of `testStringHelper` (src/test/OpenEXRCoreTest/general_attr.cpp:263-284 @
-/// v3.5.3): strings of `INT32_MAX + 1` bytes are refused. Heavy tier (it allocates 2 GiB).
+/// v3.5.5): strings of `INT32_MAX + 1` bytes are refused. Heavy tier (it allocates 2 GiB).
 #[cfg(feature = "heavy")]
 #[test]
 fn test_string_helper_long() {
@@ -214,7 +214,7 @@ fn test_string_helper_long() {
     );
 }
 
-/// Port of `testAttrSizes` (src/test/OpenEXRCoreTest/general_attr.cpp:94-118) @ v3.5.3. The
+/// Port of `testAttrSizes` (src/test/OpenEXRCoreTest/general_attr.cpp:94-118) @ v3.5.5. The
 /// structs are `#[repr(C)]`; the opaque struct's function-pointer alignment has no Rust
 /// counterpart (its unpack functions are closures, PLAN.md O8).
 #[test]
@@ -240,7 +240,7 @@ fn test_attr_sizes() {
     assert_eq!(size_of::<V3d>(), 3 * 8);
 }
 
-/// Port of `testAttrStringVectors` (src/test/OpenEXRCoreTest/general_attr.cpp:451-461) @ v3.5.3, with
+/// Port of `testAttrStringVectors` (src/test/OpenEXRCoreTest/general_attr.cpp:451-461) @ v3.5.5, with
 /// `testStringVectorHelper` (lines 298-450). Left out: NULL context and object calls and the malloc failures (PLAN.md O8); the 134M-entry vector runs
 /// in `test_string_vector_helper_huge` (heavy tier).
 #[test]
@@ -377,7 +377,7 @@ fn test_attr_string_vector() {
 }
 
 /// The last part of `testStringVectorHelper` (src/test/OpenEXRCoreTest/general_attr.cpp:437-449
-/// @ v3.5.3): a vector of `INT32_MAX / sizeof (exr_attr_string_t)` entries cannot grow. Heavy
+/// @ v3.5.5): a vector of `INT32_MAX / sizeof (exr_attr_string_t)` entries cannot grow. Heavy
 /// tier (several GiB).
 #[cfg(feature = "heavy")]
 #[test]
@@ -396,7 +396,7 @@ fn test_string_vector_helper_huge() {
     f.attr_string_vector_destroy(&mut sv);
 }
 
-/// Port of `testAttrFloatVectors` (src/test/OpenEXRCoreTest/general_attr.cpp:536-546) @ v3.5.3, with
+/// Port of `testAttrFloatVectors` (src/test/OpenEXRCoreTest/general_attr.cpp:536-546) @ v3.5.5, with
 /// `testFloatVectorHelper` (lines 463-535). Left out: NULL context and object calls and the malloc failure (PLAN.md O8). `fv.arr == fdata` becomes a
 /// comparison of the values: a static vector holds a copy here.
 #[test]
@@ -473,7 +473,7 @@ fn test_attr_float_vector() {
     f.print_context_info(true).unwrap();
 }
 
-/// Port of `testAttrPreview` (src/test/OpenEXRCoreTest/general_attr.cpp:914-924) @ v3.5.3, with
+/// Port of `testAttrPreview` (src/test/OpenEXRCoreTest/general_attr.cpp:914-924) @ v3.5.5, with
 /// `testPreviewHelper` (lines 836-913). Left out: NULL context and object calls and the malloc failures (PLAN.md O8).
 #[test]
 fn test_attr_preview() {
@@ -555,7 +555,7 @@ fn test_attr_preview() {
     f.print_context_info(true).unwrap();
 }
 
-/// Port of `testAttrBytes` (src/test/OpenEXRCoreTest/general_attr.cpp:1126-1134) @ v3.5.3, with
+/// Port of `testAttrBytes` (src/test/OpenEXRCoreTest/general_attr.cpp:1126-1134) @ v3.5.5, with
 /// `testBytesHelper` (lines 1022-1125). Left out: NULL context and object calls and the malloc failure (PLAN.md O8).
 #[test]
 fn test_attr_bytes() {
@@ -665,7 +665,7 @@ fn test_attr_bytes() {
     f.print_context_info(true).unwrap();
 }
 
-/// Port of `testAttrChlists` (src/test/OpenEXRCoreTest/general_attr.cpp:824-834) @ v3.5.3, with
+/// Port of `testAttrChlists` (src/test/OpenEXRCoreTest/general_attr.cpp:824-834) @ v3.5.5, with
 /// `testChlistHelper` (lines 548-822). Left out: NULL context and object calls and the malloc failures (PLAN.md O8).
 #[test]
 fn test_attr_chlist() {
@@ -869,7 +869,7 @@ fn test_attr_chlist() {
     f.print_context_info(true).unwrap();
 }
 
-/// Port of `testAttrOpaque` (src/test/OpenEXRCoreTest/general_attr.cpp:1010-1020) @ v3.5.3, with
+/// Port of `testAttrOpaque` (src/test/OpenEXRCoreTest/general_attr.cpp:1010-1020) @ v3.5.5, with
 /// `testOpaqueHelper` (lines 926-1008). Left out: NULL context and object calls and the malloc failure (PLAN.md O8).
 #[test]
 fn test_attr_opaque() {
@@ -945,7 +945,7 @@ fn test_attr_opaque() {
 }
 
 /// The 28 built-in types after box2i, in the order `testAttrListHelper` adds them, with the
-/// attribute names it gives them (src/test/OpenEXRCoreTest/general_attr.cpp:1527-1666 @ v3.5.3).
+/// attribute names it gives them (src/test/OpenEXRCoreTest/general_attr.cpp:1527-1666 @ v3.5.5).
 const LIST_TYPES: &[(&str, &str, AttributeType)] = &[
     ("c", "box2f", AttributeType::BOX2F),
     ("by", "bytes", AttributeType::BYTES),
@@ -981,7 +981,7 @@ fn s(x: &str) -> Option<&[u8]> {
     Some(x.as_bytes())
 }
 
-/// Port of `testAttrLists` (src/test/OpenEXRCoreTest/general_attr.cpp:1926-1935) @ v3.5.3,
+/// Port of `testAttrLists` (src/test/OpenEXRCoreTest/general_attr.cpp:1926-1935) @ v3.5.5,
 /// with `testAttrListHelper` (lines 1308-1925). Left out: NULL context, list and output
 /// arguments, `out == NULL` after a failure (a Rust error carries no attribute) and the malloc
 /// failures (PLAN.md O8). The runs of one call per built-in type are loops over `LIST_TYPES`,
@@ -1178,11 +1178,11 @@ fn test_attr_list_helper() {
 }
 
 /// `s_unpack_fail` and `s_pack_fail` (src/test/OpenEXRCoreTest/general_attr.cpp:1137-1158
-/// @ v3.5.3).
+/// @ v3.5.5).
 static S_UNPACK_FAIL: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
 static S_PACK_FAIL: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
 
-/// Port of `testAttrHandler` (src/test/OpenEXRCoreTest/general_attr.cpp:1162-1306) @ v3.5.3,
+/// Port of `testAttrHandler` (src/test/OpenEXRCoreTest/general_attr.cpp:1162-1306) @ v3.5.5,
 /// with `test_unpack`, `test_pack` and `test_hdlr_destroy` (lines 1137-1160) as closures; their
 /// identity is compared with `Arc::ptr_eq`, as upstream compares function pointers. Left out:
 /// NULL context and object calls and the malloc failures (PLAN.md O8).

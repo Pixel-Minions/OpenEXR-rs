@@ -2,8 +2,8 @@
 // Copyright Contributors to the OpenEXR Project.
 
 //! The context: ports of `openexr_context.h` (src/lib/OpenEXRCore/openexr_context.h:1-598
-//! @ v3.5.3), of the context half of `internal_structs.h` and `internal_structs.c`, and of
-//! `context.c` (src/lib/OpenEXRCore/context.c:1-745 @ v3.5.3), so far the parts that need no
+//! @ v3.5.5), of the context half of `internal_structs.h` and `internal_structs.c`, and of
+//! `context.c` (src/lib/OpenEXRCore/context.c:1-745 @ v3.5.5), so far the parts that need no
 //! file, attribute or header code: allocation, the defaults and limits, error dispatch, the
 //! part list, the temporary context and finishing.
 //!
@@ -69,7 +69,7 @@ impl fmt::Display for Error {
 impl std::error::Error for Error {}
 
 /// What an error handler is told: upstream's `(ctxt, code, msg)` (src/lib/OpenEXRCore/openexr_context.h:74-75
-/// @ v3.5.3), with the context reduced to what a handler can use of it.
+/// @ v3.5.5), with the context reduced to what a handler can use of it.
 #[derive(Debug, Clone, Copy)]
 pub struct ErrorReport<'a> {
     /// Whether a context reported it (`ctxt != NULL`).
@@ -82,11 +82,11 @@ pub struct ErrorReport<'a> {
     pub message: &'a [u8],
 }
 
-/// Port of `exr_error_handler_cb_t` (src/lib/OpenEXRCore/openexr_context.h:74-75 @ v3.5.3).
+/// Port of `exr_error_handler_cb_t` (src/lib/OpenEXRCore/openexr_context.h:74-75 @ v3.5.5).
 pub type ErrorHandler = Arc<dyn Fn(&ErrorReport<'_>) + Send + Sync>;
 
 /// The `error_cb` upstream passes to user streams (`exr_stream_error_func_ptr_t`,
-/// src/lib/OpenEXRCore/openexr_context.h:61-63 @ v3.5.3): reports a printf-formatted message through the context.
+/// src/lib/OpenEXRCore/openexr_context.h:61-63 @ v3.5.5): reports a printf-formatted message through the context.
 #[derive(Debug, Clone, Copy)]
 pub struct StreamErrors<'a> {
     ctxt: &'a ContextCore,
@@ -104,27 +104,27 @@ impl StreamErrors<'_> {
     }
 }
 
-/// Port of `exr_read_func_ptr_t` (src/lib/OpenEXRCore/openexr_context.h:132-138 @ v3.5.3): reads `buf.len()` bytes
+/// Port of `exr_read_func_ptr_t` (src/lib/OpenEXRCore/openexr_context.h:132-138 @ v3.5.5): reads `buf.len()` bytes
 /// at `offset`; returns the count read, or -1 on error.
 pub type ReadFn = Box<dyn Fn(&StreamErrors<'_>, &mut [u8], u64) -> i64 + Send + Sync>;
-/// Port of `exr_query_size_func_ptr_t` (src/lib/OpenEXRCore/openexr_context.h:101-102 @ v3.5.3).
+/// Port of `exr_query_size_func_ptr_t` (src/lib/OpenEXRCore/openexr_context.h:101-102 @ v3.5.5).
 pub type QuerySizeFn = Box<dyn Fn() -> i64 + Send + Sync>;
-/// Port of `exr_write_func_ptr_t` (src/lib/OpenEXRCore/openexr_context.h:164-170 @ v3.5.3).
+/// Port of `exr_write_func_ptr_t` (src/lib/OpenEXRCore/openexr_context.h:164-170 @ v3.5.5).
 pub type WriteFn = Box<dyn Fn(&StreamErrors<'_>, &[u8], u64) -> i64 + Send + Sync>;
-/// Port of `exr_destroy_stream_func_ptr_t` (src/lib/OpenEXRCore/openexr_context.h:88-89 @ v3.5.3): called once
+/// Port of `exr_destroy_stream_func_ptr_t` (src/lib/OpenEXRCore/openexr_context.h:88-89 @ v3.5.5): called once
 /// when the context finishes, with whether the write failed.
 pub type DestroyFn = Box<dyn FnOnce(bool) + Send + Sync>;
 
-/// `EXR_CONTEXT_FLAG_STRICT_HEADER` (src/lib/OpenEXRCore/openexr_context.h:343 @ v3.5.3).
+/// `EXR_CONTEXT_FLAG_STRICT_HEADER` (src/lib/OpenEXRCore/openexr_context.h:343 @ v3.5.5).
 pub const EXR_CONTEXT_FLAG_STRICT_HEADER: i32 = 1 << 0;
-/// `EXR_CONTEXT_FLAG_SILENT_HEADER_PARSE` (src/lib/OpenEXRCore/openexr_context.h:350 @ v3.5.3).
+/// `EXR_CONTEXT_FLAG_SILENT_HEADER_PARSE` (src/lib/OpenEXRCore/openexr_context.h:350 @ v3.5.5).
 pub const EXR_CONTEXT_FLAG_SILENT_HEADER_PARSE: i32 = 1 << 1;
-/// `EXR_CONTEXT_FLAG_DISABLE_CHUNK_RECONSTRUCTION` (src/lib/OpenEXRCore/openexr_context.h:358 @ v3.5.3).
+/// `EXR_CONTEXT_FLAG_DISABLE_CHUNK_RECONSTRUCTION` (src/lib/OpenEXRCore/openexr_context.h:358 @ v3.5.5).
 pub const EXR_CONTEXT_FLAG_DISABLE_CHUNK_RECONSTRUCTION: i32 = 1 << 2;
-/// `EXR_CONTEXT_FLAG_WRITE_LEGACY_HEADER` (src/lib/OpenEXRCore/openexr_context.h:361 @ v3.5.3).
+/// `EXR_CONTEXT_FLAG_WRITE_LEGACY_HEADER` (src/lib/OpenEXRCore/openexr_context.h:361 @ v3.5.5).
 pub const EXR_CONTEXT_FLAG_WRITE_LEGACY_HEADER: i32 = 1 << 3;
 
-/// Port of `exr_context_initializer_t` (src/lib/OpenEXRCore/openexr_context.h:193-337 @ v3.5.3), version 4. The C
+/// Port of `exr_context_initializer_t` (src/lib/OpenEXRCore/openexr_context.h:193-337 @ v3.5.5), version 4. The C
 /// struct's `size` field versions its ABI; Rust has one version, so it is gone. `user_data`
 /// is what `get_user_data` returns; the stream closures capture their own state.
 pub struct Initializer {
@@ -146,7 +146,7 @@ pub struct Initializer {
 }
 
 impl Default for Initializer {
-    /// Port of `EXR_DEFAULT_CONTEXT_INITIALIZER` (src/lib/OpenEXRCore/openexr_context.h:363-367 @ v3.5.3):
+    /// Port of `EXR_DEFAULT_CONTEXT_INITIALIZER` (src/lib/OpenEXRCore/openexr_context.h:363-367 @ v3.5.5):
     /// `{ size, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -2, -1.f, 0, 0.f, -1 }`.
     fn default() -> Self {
         Initializer {
@@ -191,7 +191,7 @@ impl fmt::Debug for Initializer {
 }
 
 /// Port of `enum _INTERNAL_EXR_CONTEXT_MODE` (src/lib/OpenEXRCore/internal_structs.h:156-164
-/// @ v3.5.3).
+/// @ v3.5.5).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub(crate) enum ContextMode {
@@ -204,14 +204,14 @@ pub(crate) enum ContextMode {
 }
 
 /// Port of `enum _INTERNAL_EXR_READ_MODE` (src/lib/OpenEXRCore/internal_structs.h:150-154
-/// @ v3.5.3).
+/// @ v3.5.5).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ReadMode {
     MustReadAll,
     AllowShortRead,
 }
 
-/// Port of `dispatch_read` (src/lib/OpenEXRCore/context.c:28-66 @ v3.5.3): reads `buf.len()`
+/// Port of `dispatch_read` (src/lib/OpenEXRCore/context.c:28-66 @ v3.5.5): reads `buf.len()`
 /// bytes at `*offsetp` through the context's read function, advancing the offset by what was
 /// read. A short or failed read is `EXR_ERR_READ_IO`, unreported (the stream reports its own
 /// failures); with [`ReadMode::AllowShortRead`] any non-negative count succeeds.
@@ -240,7 +240,7 @@ pub(crate) fn dispatch_read(
     }
 }
 
-/// Port of `dispatch_write` (src/lib/OpenEXRCore/context.c:68-93 @ v3.5.3): writes `buf` at
+/// Port of `dispatch_write` (src/lib/OpenEXRCore/context.c:68-93 @ v3.5.5): writes `buf` at
 /// `*offsetp` through the context's write function, advancing the offset by what was written;
 /// anything short of all of it is `EXR_ERR_WRITE_IO`, unreported.
 pub(crate) fn dispatch_write(
@@ -263,7 +263,7 @@ pub(crate) fn dispatch_write(
     }
 }
 
-/// Port of `exr_default_write_mode_t` (src/lib/OpenEXRCore/openexr_context.h:425-431 @ v3.5.3).
+/// Port of `exr_default_write_mode_t` (src/lib/OpenEXRCore/openexr_context.h:425-431 @ v3.5.5).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DefaultWriteMode {
     /// Overwrite filename provided directly, deleted upon error.
@@ -273,7 +273,7 @@ pub enum DefaultWriteMode {
 }
 
 /// The line `default_error_handler` prints for `r` (src/lib/OpenEXRCore/internal_structs.c:28-79
-/// @ v3.5.3), newline included: for a handler of the caller's that wants Core's own text.
+/// @ v3.5.5), newline included: for a handler of the caller's that wants Core's own text.
 pub fn default_error_line(r: &ErrorReport<'_>) -> Vec<u8> {
     let name = get_error_code_as_string(r.code);
     if r.has_context {
@@ -298,7 +298,7 @@ pub fn default_error_line(r: &ErrorReport<'_>) -> Vec<u8> {
     }
 }
 
-/// Port of `default_error_handler` (src/lib/OpenEXRCore/internal_structs.c:28-79 @ v3.5.3): one
+/// Port of `default_error_handler` (src/lib/OpenEXRCore/internal_structs.c:28-79 @ v3.5.5): one
 /// line on stderr, under a process-wide lock.
 fn default_error_handler(r: &ErrorReport<'_>) {
     static LOCK: Mutex<()> = Mutex::new(());
@@ -345,7 +345,7 @@ pub struct ContextCore {
     pub(crate) max_name_length: u8,
     /// Set while a header is parsed with `EXR_CONTEXT_FLAG_SILENT_HEADER_PARSE`: upstream then
     /// swaps the three error functions for ones that return the code and report nothing
-    /// (`silent_error` and friends, src/lib/OpenEXRCore/parse_header.c:25-48 @ v3.5.3).
+    /// (`silent_error` and friends, src/lib/OpenEXRCore/parse_header.c:25-48 @ v3.5.5).
     pub(crate) silent: AtomicBool,
     error_handler: ErrorHandler,
 }
@@ -360,7 +360,7 @@ impl fmt::Debug for ContextCore {
 }
 
 impl ContextCore {
-    /// Port of `dispatch_error` (src/lib/OpenEXRCore/internal_structs.c:81-92 @ v3.5.3):
+    /// Port of `dispatch_error` (src/lib/OpenEXRCore/internal_structs.c:81-92 @ v3.5.5):
     /// `ctxt->report_error`.
     pub(crate) fn report_error(&self, code: impl Into<ExrResult>, msg: &[u8]) -> Error {
         let code = code.into();
@@ -381,7 +381,7 @@ impl ContextCore {
     }
 
     /// Port of `dispatch_standard_error` (src/lib/OpenEXRCore/internal_structs.c:96-100
-    /// @ v3.5.3): `ctxt->standard_error`.
+    /// @ v3.5.5): `ctxt->standard_error`.
     pub(crate) fn standard_error(&self, code: impl Into<ExrResult>) -> Error {
         let code = code.into();
         if self.silent.load(Ordering::Relaxed) {
@@ -391,7 +391,7 @@ impl ContextCore {
     }
 
     /// Port of `dispatch_print_error` (src/lib/OpenEXRCore/internal_structs.c:104-142
-    /// @ v3.5.3): `ctxt->print_error`, formatting as the platform's `vsnprintf` does. Its
+    /// @ v3.5.5): `ctxt->print_error`, formatting as the platform's `vsnprintf` does. Its
     /// 256-byte stack buffer and heap fallback give the same text for every length.
     pub(crate) fn print_error(
         &self,
@@ -412,7 +412,7 @@ impl ContextCore {
     }
 }
 
-/// Port of `struct _priv_exr_part_t` (src/lib/OpenEXRCore/internal_structs.h:91-145 @ v3.5.3).
+/// Port of `struct _priv_exr_part_t` (src/lib/OpenEXRCore/internal_structs.h:91-145 @ v3.5.5).
 #[derive(Debug, Clone)]
 pub(crate) struct Part {
     pub(crate) part_index: i32,
@@ -485,7 +485,7 @@ impl Part {
 }
 
 /// Port of `struct _priv_exr_context_t` (src/lib/OpenEXRCore/internal_structs.h:166-254
-/// @ v3.5.3), so far the fields the ported functions use.
+/// @ v3.5.5), so far the fields the ported functions use.
 pub struct Context {
     pub(crate) core: ContextCore,
     pub(crate) version: u8,
@@ -561,9 +561,9 @@ pub(crate) struct Inits {
     pub(crate) zstd_level: i32,
 }
 
-/// Port of `fill_context_data` (src/lib/OpenEXRCore/context.c:110-148 @ v3.5.3) and
+/// Port of `fill_context_data` (src/lib/OpenEXRCore/context.c:110-148 @ v3.5.5) and
 /// `internal_exr_update_default_handlers` (src/lib/OpenEXRCore/internal_structs.c:499-507
-/// @ v3.5.3): every field of a version 4 initializer is taken; no initializer means the
+/// @ v3.5.5): every field of a version 4 initializer is taken; no initializer means the
 /// defaults.
 pub(crate) fn fill_context_data(ctxtdata: Option<Initializer>) -> Inits {
     let i = ctxtdata.unwrap_or_default();
@@ -600,7 +600,7 @@ fn limit(init: i32, global: i32) -> i32 {
 
 impl Context {
     /// Port of `internal_exr_alloc_context` (src/lib/OpenEXRCore/internal_structs.c:317-473
-    /// @ v3.5.3). The default file handle upstream allocates behind the context comes with
+    /// @ v3.5.5). The default file handle upstream allocates behind the context comes with
     /// the file streams (`internal_file.h`).
     pub(crate) fn alloc(inits: Inits, mode: ContextMode) -> Context {
         let (gmaxw, gmaxh) = get_default_maximum_image_size();
@@ -681,7 +681,7 @@ impl Context {
     }
 
     /// Port of `internal_exr_add_part` (src/lib/OpenEXRCore/internal_structs.c:189-266
-    /// @ v3.5.3): appends a part with upstream's "invalid" initial values and the context's
+    /// @ v3.5.5): appends a part with upstream's "invalid" initial values and the context's
     /// default codec levels; returns its index.
     pub(crate) fn internal_exr_add_part(&mut self) -> usize {
         let index = self.parts.len();
@@ -734,7 +734,7 @@ impl Context {
 
     /// Opens a context for reading `filename` with the initializer's streams, or the default
     /// file streams when it has no read function: the common part of `exr_start_read` and
-    /// `exr_test_file_header` (src/lib/OpenEXRCore/context.c:150-297 @ v3.5.3), up to
+    /// `exr_test_file_header` (src/lib/OpenEXRCore/context.c:150-297 @ v3.5.5), up to
     /// `process_query_size`.
     fn open_for_read(
         filename: Option<&str>,
@@ -768,7 +768,7 @@ impl Context {
         Ok(ret)
     }
 
-    /// Port of `exr_start_read` (src/lib/OpenEXRCore/context.c:232-297 @ v3.5.3): opens
+    /// Port of `exr_start_read` (src/lib/OpenEXRCore/context.c:232-297 @ v3.5.5): opens
     /// `filename` and parses its header. On failure the context is finished (dropped).
     pub fn start_read(
         filename: Option<&str>,
@@ -780,7 +780,7 @@ impl Context {
         Ok(ret)
     }
 
-    /// Port of `exr_test_file_header` (src/lib/OpenEXRCore/context.c:150-198 @ v3.5.3): whether
+    /// Port of `exr_test_file_header` (src/lib/OpenEXRCore/context.c:150-198 @ v3.5.5): whether
     /// `filename` starts with a valid magic number and version.
     pub fn test_file_header(
         filename: Option<&str>,
@@ -793,7 +793,7 @@ impl Context {
         rv
     }
 
-    /// Port of `exr_start_write` (src/lib/OpenEXRCore/context.c:299-362 @ v3.5.3): a context to
+    /// Port of `exr_start_write` (src/lib/OpenEXRCore/context.c:299-362 @ v3.5.5): a context to
     /// write `filename`, through the initializer's write function or Core's default file
     /// stream (optionally to a temporary file, renamed when the write finishes).
     pub fn start_write(
@@ -823,7 +823,7 @@ impl Context {
     }
 
     /// Port of `exr_start_inplace_header_update` (src/lib/OpenEXRCore/context.c:364-375
-    /// @ v3.5.3): not implemented upstream ("TODO: not yet implemented"), so it refuses every
+    /// @ v3.5.5): not implemented upstream ("TODO: not yet implemented"), so it refuses every
     /// call, without a message.
     pub fn start_inplace_header_update(
         filename: Option<&str>,
@@ -833,7 +833,7 @@ impl Context {
         Err(Error::bare(ErrorCode::InvalidArgument))
     }
 
-    /// Port of `exr_start_temporary_context` (src/lib/OpenEXRCore/context.c:379-405 @ v3.5.3):
+    /// Port of `exr_start_temporary_context` (src/lib/OpenEXRCore/context.c:379-405 @ v3.5.5):
     /// a context to build a header in, named `context_name` or `"<temporary>"`.
     pub fn start_temporary_context(
         context_name: Option<&str>,
@@ -846,7 +846,7 @@ impl Context {
         Ok(ret)
     }
 
-    /// Port of `exr_finish` (src/lib/OpenEXRCore/context.c:201-230 @ v3.5.3). Dropping a
+    /// Port of `exr_finish` (src/lib/OpenEXRCore/context.c:201-230 @ v3.5.5). Dropping a
     /// context finishes it too, discarding the result.
     pub fn finish(mut self) -> Result<(), Error> {
         self.finish_inner()
@@ -870,18 +870,18 @@ impl Context {
         rv
     }
 
-    /// Port of `exr_get_file_name` (src/lib/OpenEXRCore/context.c:410-425 @ v3.5.3).
+    /// Port of `exr_get_file_name` (src/lib/OpenEXRCore/context.c:410-425 @ v3.5.5).
     pub fn get_file_name(&self) -> Option<&str> {
         self.core.filename.as_deref()
     }
 
-    /// Port of `exr_get_user_data` (src/lib/OpenEXRCore/context.c:453-470 @ v3.5.3): the
+    /// Port of `exr_get_user_data` (src/lib/OpenEXRCore/context.c:453-470 @ v3.5.5): the
     /// initializer's `user_data`.
     pub fn get_user_data(&self) -> Option<&Arc<dyn Any + Send + Sync>> {
         self.real_user_data.as_ref()
     }
 
-    /// Port of `exr_get_count` (src/lib/OpenEXRCore/part.c:18-37 @ v3.5.3): the number of
+    /// Port of `exr_get_count` (src/lib/OpenEXRCore/part.c:18-37 @ v3.5.5): the number of
     /// parts.
     pub fn get_count(&self) -> i32 {
         self.parts.len() as i32
@@ -890,7 +890,7 @@ impl Context {
 
 impl Context {
     /// Port of `exr_get_file_version_and_flags` (src/lib/OpenEXRCore/context.c:428-450
-    /// @ v3.5.3): the version field read from the file, or the one a header written now would
+    /// @ v3.5.5): the version field read from the file, or the one a header written now would
     /// have.
     pub fn get_file_version_and_flags(&self) -> u32 {
         if self.orig_version_and_flags != 0 {
@@ -900,7 +900,7 @@ impl Context {
         }
     }
 
-    /// Port of `exr_set_longname_support` (src/lib/OpenEXRCore/context.c:573-636 @ v3.5.3):
+    /// Port of `exr_set_longname_support` (src/lib/OpenEXRCore/context.c:573-636 @ v3.5.5):
     /// allows names of up to 255 bytes (version 2 headers), or back to 31 when every existing
     /// name fits.
     pub fn set_longname_support(&mut self, onoff: bool) -> Result<(), Error> {
@@ -953,7 +953,7 @@ impl Context {
 
 impl Context {
     /// Port of `exr_register_attr_type_handler` (src/lib/OpenEXRCore/context.c:473-571
-    /// @ v3.5.3): pack and unpack functions for opaque attributes of type `type_`, given to
+    /// @ v3.5.5): pack and unpack functions for opaque attributes of type `type_`, given to
     /// the attributes of that type already in the parts and to those declared later.
     pub fn register_attr_type_handler(
         &mut self,

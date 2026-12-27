@@ -2,9 +2,9 @@
 // Copyright Contributors to the OpenEXR Project.
 
 //! The ZSTD codec's AVX2 kernels, with the intrinsics: `shuffle_decode_4_avx2` and
-//! `shuffle_decode_2_avx2` (src/lib/OpenEXRCore/internal_zstd_shuffle.c:79-161 @ v3.5.3), and
+//! `shuffle_decode_2_avx2` (src/lib/OpenEXRCore/internal_zstd_shuffle.c:79-161 @ v3.5.5), and
 //! `delta_decode_row_u16_avx2` and `delta_decode_row_u32_avx2`
-//! (src/lib/OpenEXRCore/internal_zstd_delta.c:91-217 @ v3.5.3).
+//! (src/lib/OpenEXRCore/internal_zstd_delta.c:91-217 @ v3.5.5).
 //!
 //! Upstream's GCC builds take them where `__builtin_cpu_supports ("avx2")`; MSVC's take the
 //! scalar loops. They move the same bytes and add the same values modulo 2^16 and 2^32, so
@@ -47,7 +47,7 @@ fn store(b: &mut [u8], v: __m256i) {
 }
 
 /// `exr_zstd_shuffle_decode_bytes`'s AVX2 branch (src/lib/OpenEXRCore/internal_zstd_shuffle.c:
-/// 275-305 @ v3.5.3): the planes of `shuf` into elements of `el_bytes` (4, or else 2) in
+/// 275-305 @ v3.5.5): the planes of `shuf` into elements of `el_bytes` (4, or else 2) in
 /// `dst`; false, having done nothing, without AVX2.
 pub(crate) fn shuffle_decode_bytes(dst: &mut [u8], shuf: &[u8], el_bytes: u64) -> bool {
     if !has_avx2() {
@@ -140,7 +140,7 @@ fn shuffle_decode_2_avx2(input: &[u8], out: &mut [u8]) {
     }
 }
 
-/// `delta_decode_row_u16_avx2` (src/lib/OpenEXRCore/internal_zstd_delta.c:91-160 @ v3.5.3),
+/// `delta_decode_row_u16_avx2` (src/lib/OpenEXRCore/internal_zstd_delta.c:91-160 @ v3.5.5),
 /// of the `n` 16-bit values at `p`; false, having done nothing, without AVX2.
 pub(crate) fn delta_decode_row_u16(p: &mut [u8], n: u64) -> bool {
     if !has_avx2() {
@@ -191,7 +191,7 @@ fn delta_decode_row_u16_avx2(p: &mut [u8], n: usize) {
     }
 }
 
-/// `delta_decode_row_u32_avx2` (src/lib/OpenEXRCore/internal_zstd_delta.c:183-217 @ v3.5.3),
+/// `delta_decode_row_u32_avx2` (src/lib/OpenEXRCore/internal_zstd_delta.c:183-217 @ v3.5.5),
 /// of the `n` 32-bit values at `p`; false, having done nothing, without AVX2.
 pub(crate) fn delta_decode_row_u32(p: &mut [u8], n: u64) -> bool {
     if !has_avx2() {

@@ -2,9 +2,9 @@
 // Copyright Contributors to the OpenEXR Project.
 
 //! The default file streams: ports of `internal_win32_file_impl.h`
-//! (src/lib/OpenEXRCore/internal_win32_file_impl.h:1-467 @ v3.5.3) and
-//! `internal_posix_file_impl.h` (src/lib/OpenEXRCore/internal_posix_file_impl.h:1-478
-//! @ v3.5.3), so far the read side: opening, reading at an offset, the size query and
+//! (src/lib/OpenEXRCore/internal_win32_file_impl.h:1-467 @ v3.5.5) and
+//! `internal_posix_file_impl.h` (src/lib/OpenEXRCore/internal_posix_file_impl.h:1-489
+//! @ v3.5.5), so far the read side: opening, reading at an offset, the size query and
 //! shutdown. Writing comes with the writer (Phase 6).
 //!
 //! `std::fs` makes the same system calls: on Windows `File::open` is `CreateFileW` with
@@ -24,7 +24,7 @@ use crate::context::ContextCore;
 use crate::context::{Context, Error, StreamErrors};
 use crate::errors::ErrorCode;
 
-/// Port of `print_error_helper` (src/lib/OpenEXRCore/internal_win32_file_impl.h:22-71 @ v3.5.3):
+/// Port of `print_error_helper` (src/lib/OpenEXRCore/internal_win32_file_impl.h:22-71 @ v3.5.5):
 /// `"<msg>: (<code>) <system text>"`, reported through `error_cb` when given, else the context.
 #[cfg(windows)]
 fn print_error_helper(
@@ -56,7 +56,7 @@ fn os_code(e: &io::Error) -> i32 {
 }
 
 /// Port of `default_read_func` (src/lib/OpenEXRCore/internal_win32_file_impl.h:157-220
-/// @ v3.5.3): one `ReadFile` at `offset`.
+/// @ v3.5.5): one `ReadFile` at `offset`.
 #[cfg(windows)]
 fn default_read_func(f: &File, error_cb: &StreamErrors<'_>, buf: &mut [u8], offset: u64) -> i64 {
     use std::os::windows::fs::FileExt;
@@ -86,8 +86,8 @@ fn default_read_func(f: &File, error_cb: &StreamErrors<'_>, buf: &mut [u8], offs
     }
 }
 
-/// Port of `default_read_func` (src/lib/OpenEXRCore/internal_posix_file_impl.h:98-208
-/// @ v3.5.3): `pread` until the request is filled, retrying `EINTR` and `EAGAIN`.
+/// Port of `default_read_func` (src/lib/OpenEXRCore/internal_posix_file_impl.h:109-219
+/// @ v3.5.5): `pread` until the request is filled, retrying `EINTR` and `EAGAIN`.
 #[cfg(not(windows))]
 fn default_read_func(f: &File, error_cb: &StreamErrors<'_>, buf: &mut [u8], offset: u64) -> i64 {
     use std::os::unix::fs::FileExt;
@@ -134,7 +134,7 @@ fn default_read_func(f: &File, error_cb: &StreamErrors<'_>, buf: &mut [u8], offs
 }
 
 /// Port of `default_init_read_file` (src/lib/OpenEXRCore/internal_win32_file_impl.h:290-333
-/// @ v3.5.3; on Linux, internal_posix_file_impl.h:327-359), with `default_query_size_func` and
+/// @ v3.5.5; on Linux, internal_posix_file_impl.h:338-370), with `default_query_size_func` and
 /// `default_shutdown`: opens the context's file name and installs the default read and size
 /// functions. Returns the size for `process_query_size`.
 pub(crate) fn default_init_read_file(ctxt: &mut Context) -> Result<i64, Error> {
@@ -172,7 +172,7 @@ pub(crate) fn default_init_read_file(ctxt: &mut Context) -> Result<i64, Error> {
 }
 
 /// Port of `default_write_func` (src/lib/OpenEXRCore/internal_win32_file_impl.h:222-288
-/// @ v3.5.3): one `WriteFile` at `offset`. Upstream reports a failed write as
+/// @ v3.5.5): one `WriteFile` at `offset`. Upstream reports a failed write as
 /// `EXR_ERR_READ_IO`.
 #[cfg(windows)]
 fn default_write_func(f: &File, error_cb: &StreamErrors<'_>, buf: &[u8], offset: u64) -> i64 {
@@ -200,8 +200,8 @@ fn default_write_func(f: &File, error_cb: &StreamErrors<'_>, buf: &[u8], offset:
     }
 }
 
-/// Port of `default_write_func` (src/lib/OpenEXRCore/internal_posix_file_impl.h:212-323
-/// @ v3.5.3): `pwrite` until all is written, retrying `EINTR` and `EAGAIN`.
+/// Port of `default_write_func` (src/lib/OpenEXRCore/internal_posix_file_impl.h:223-334
+/// @ v3.5.5): `pwrite` until all is written, retrying `EINTR` and `EAGAIN`.
 #[cfg(not(windows))]
 fn default_write_func(f: &File, error_cb: &StreamErrors<'_>, buf: &[u8], offset: u64) -> i64 {
     use std::os::unix::fs::FileExt;
@@ -244,7 +244,7 @@ fn default_write_func(f: &File, error_cb: &StreamErrors<'_>, buf: &[u8], offset:
 }
 
 /// Port of `default_init_write_file` (src/lib/OpenEXRCore/internal_win32_file_impl.h:335-378
-/// @ v3.5.3; on Linux, internal_posix_file_impl.h:361-402): creates (truncates) the temporary
+/// @ v3.5.5; on Linux, internal_posix_file_impl.h:372-413): creates (truncates) the temporary
 /// file name if there is one, else the file name, and installs the default write function.
 pub(crate) fn default_init_write_file(ctxt: &mut Context) -> Result<(), Error> {
     let outfn = ctxt
@@ -296,7 +296,7 @@ pub(crate) fn default_init_write_file(ctxt: &mut Context) -> Result<(), Error> {
 }
 
 /// Port of `make_temp_filename` (src/lib/OpenEXRCore/internal_win32_file_impl.h:395-466
-/// @ v3.5.3; on Linux, internal_posix_file_impl.h:422-478): `tmp.<pid>` inserted after the last
+/// @ v3.5.5; on Linux, internal_posix_file_impl.h:433-489): `tmp.<pid>` inserted after the last
 /// path separator (`\` or `/` on Windows, `/` on Linux).
 pub(crate) fn make_temp_filename(ctxt: &mut Context) -> Result<(), Error> {
     let srcfile = ctxt.core.filename.clone().unwrap_or_default();
@@ -321,7 +321,7 @@ pub(crate) fn make_temp_filename(ctxt: &mut Context) -> Result<(), Error> {
 }
 
 /// Port of `finalize_write` (src/lib/OpenEXRCore/internal_win32_file_impl.h:117-153
-/// @ v3.5.3; on Linux, internal_posix_file_impl.h:68-94): a failed write to Core's own file is
+/// @ v3.5.5; on Linux, internal_posix_file_impl.h:79-105): a failed write to Core's own file is
 /// deleted, a finished temporary file renamed to the file name.
 ///
 /// Deviation D-20 (I-30): upstream renames the temporary file while its handle is still open,

@@ -7,9 +7,9 @@
 //! The C++ library of 3.5.3 writes with its own code, not Core's, and the two lay a file out
 //! alike but for one thing: a single-part file's header. The C++ library writes every
 //! attribute the header holds, sorted by name (`Header::writeTo`, src/lib/OpenEXR/
-//! ImfHeader.cpp @ v3.5.3); Core, writing a single-part image's header as the C++ library
+//! ImfHeader.cpp @ v3.5.5); Core, writing a single-part image's header as the C++ library
 //! did before multi-part files, sorts them too but leaves out `type` and `name`
-//! (src/lib/OpenEXRCore/write_header.c:714-728 @ v3.5.3). So the writer here has Core write
+//! (src/lib/OpenEXRCore/write_header.c:714-728 @ v3.5.5). So the writer here has Core write
 //! the file through a sink of its own, which puts `type` and `name` back into such a header
 //! where they sort, and moves everything after it, the chunk offsets included, by their
 //! length: the file the C++ library writes, byte for byte.
@@ -239,9 +239,9 @@ enum Source<'f, 'a> {
 /// samples `src` holds (or, for a channel without a slice in a frame buffer, zeros): the
 /// chunk packed as Core's pack stage packs planar samples of the file's types (each line,
 /// each channel's samples of it, little-endian: `internal_exr_match_encode`,
-/// src/lib/OpenEXRCore/pack.c @ v3.5.3, checked against the wheel's files by
+/// src/lib/OpenEXRCore/pack.c @ v3.5.5, checked against the wheel's files by
 /// tests/heavy_write.rs), then compressed by `exr_compress_chunk` (the compress stage,
-/// src/lib/OpenEXRCore/encoding.c:291-297 @ v3.5.3), or left packed without a compression.
+/// src/lib/OpenEXRCore/encoding.c:291-297 @ v3.5.5), or left packed without a compression.
 /// It takes Core's context shared, so chunks compress on several threads at once; the
 /// write stage, which takes it alone, comes after ([`write_flat`]).
 fn compress_flat(
@@ -343,7 +343,7 @@ fn compress_flat(
     }
     // no compression, or nothing to compress (every channel sampled out of the chunk's
     // lines): the chunk goes as packed (`exr_encoding_run`, src/lib/OpenEXRCore/
-    // encoding.c:330-361 @ v3.5.3)
+    // encoding.c:330-361 @ v3.5.5)
     if h.compression() == crate::attribute::Compression::None || packed.is_empty() {
         return Ok(packed);
     }
@@ -418,7 +418,7 @@ fn compress_all(
 }
 
 /// Writes a compressed flat chunk: Core's write stage (`default_write_chunk`,
-/// src/lib/OpenEXRCore/encoding.c:31-94 @ v3.5.3).
+/// src/lib/OpenEXRCore/encoding.c:31-94 @ v3.5.5).
 fn write_flat(ctx: &mut Context, p: i32, at: ChunkAt, bytes: &[u8]) -> Result<()> {
     match at {
         ChunkAt::Scan(y) => ctx.write_scanline_chunk(p, y, Some(bytes)),
@@ -598,8 +598,8 @@ impl<W: Write + Seek + Send + 'static> MultiPartOutputFile<W> {
                     None
                 };
                 Ok(PartState {
-                    // OutputFile::initialize (src/lib/OpenEXR/ImfOutputFile.cpp:779-781
-                    // @ v3.5.3): any order but increasing writes from the bottom
+                    // OutputFile::initialize (src/lib/OpenEXR/ImfOutputFile.cpp:787-789
+                    // @ v3.5.5): any order but increasing writes from the bottom
                     next_y: if increasing { dw.min.y } else { dw.max.y },
                     step: if increasing { 1 } else { -1 },
                     lines_left: if tiles.is_some() {
@@ -693,7 +693,7 @@ impl<W: Write + Seek + Send + 'static> OutputPart<'_, W> {
 
     /// Writes the next `lines` lines of a scanline part from `fb`, in the part's line order
     /// (from the top for increasing Y, from the bottom otherwise): port of
-    /// `OutputFile::writePixels` (src/lib/OpenEXR/ImfOutputFile.cpp:987-1160 @ v3.5.3). A
+    /// `OutputFile::writePixels` (src/lib/OpenEXR/ImfOutputFile.cpp:995-1168 @ v3.5.5). A
     /// channel without a slice in `fb` is written as zeros; a slice must have its channel's
     /// type and sampling (`setFrameBuffer`, lines 876-985). A chunk goes to the file once
     /// all its lines are given.

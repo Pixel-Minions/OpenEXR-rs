@@ -2,9 +2,9 @@
 // Copyright (c) 2019, Aous Naman
 
 //! Port of `ojph_codeblock_fun.cpp`
-//! (external/OpenJPH/src/core/codestream/ojph_codeblock_fun.cpp:1-343 @ OpenJPH 0.32.0) and
+//! (external/OpenJPH/src/core/codestream/ojph_codeblock_fun.cpp:1-343 @ OpenJPH 0.33.0) and
 //! `ojph_codeblock_fun.h` (external/OpenJPH/src/core/codestream/ojph_codeblock_fun.h:1-122
-//! @ OpenJPH 0.32.0): a codeblock's kernels, chosen by its transform. Upstream picks SSE2 or
+//! @ OpenJPH 0.33.0): a codeblock's kernels, chosen by its transform. Upstream picks SSE2 or
 //! AVX2 conversions and the SSSE3 or AVX2 block decoder on x86-64; the conversions compute
 //! the generic ones' samples, and the block decoders decode a valid codeblock as the generic
 //! one does (their behaviour on a corrupt one is checked with them, docs/deferred.md).
@@ -19,7 +19,7 @@ fn avx2_level() -> bool {
 }
 
 /// Port of `codeblock_fun` (external/OpenJPH/src/core/codestream/ojph_codeblock_fun.h:99-115
-/// @ OpenJPH 0.32.0): the kernels of a reversible or an irreversible codeblock. The line
+/// @ OpenJPH 0.33.0): the kernels of a reversible or an irreversible codeblock. The line
 /// is an integer one when reversible, a float one otherwise (the subband's lines and the
 /// codeblock's kernels follow the same kernel), so each conversion takes its line's samples.
 #[derive(Debug, Clone, Copy, Default)]
@@ -29,7 +29,7 @@ pub(crate) struct CodeblockFun {
 
 impl CodeblockFun {
     /// Port of `codeblock_fun::init`
-    /// (external/OpenJPH/src/core/codestream/ojph_codeblock_fun.cpp:147-341 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_codeblock_fun.cpp:147-341 @ OpenJPH 0.33.0).
     pub(crate) fn init(reversible: bool) -> Self {
         CodeblockFun { reversible }
     }
@@ -54,7 +54,7 @@ impl CodeblockFun {
 
     /// `tx_to_cb32` of a float line: `gen_irv_tx_to_cb32`, or on x86-64 SSE2's and AVX2's
     /// (external/OpenJPH/src/core/codestream/ojph_codestream_sse2.cpp:129-181 and
-    /// ojph_codestream_avx2.cpp:124-167 @ OpenJPH 0.32.0), which round with `cvtps2dq` where
+    /// ojph_codestream_avx2.cpp:124-167 @ OpenJPH 0.33.0), which round with `cvtps2dq` where
     /// the generic one truncates.
     pub(crate) fn tx_to_cb32_f(
         &self,

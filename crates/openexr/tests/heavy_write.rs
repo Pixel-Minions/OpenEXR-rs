@@ -306,7 +306,7 @@ fn levels_written_read_back_through_core() {
 /// Heavy tier: every deep file the wheel writes (`oracle/write_deep.py`: scanlines and tiles,
 /// each compression a deep part may have, 1, 3 and 10 channels), read through the API and
 /// written back as the binding writes it (`writePixels (height)`; `writeTile` row by row, at
-/// level 0: PyOpenEXR.cpp:1121-1200 @ v3.5.3), byte for byte.
+/// level 0: PyOpenEXR.cpp:1136-1215 @ v3.5.5), byte for byte.
 #[test]
 fn deep_files_write_as_the_wheel_wrote_them() {
     use openexr::{DeepFrameBuffer, Image};

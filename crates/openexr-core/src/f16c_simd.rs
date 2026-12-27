@@ -4,8 +4,8 @@
 //! The F16C kernels Core's GCC builds take (no MSVC build has them): `vcvtps2ph $0` and
 //! `vcvtph2ps`, eight values at a time, with the intrinsics, for DWA's
 //! `convertFloatToHalf64_f16c` and `fromHalfZigZag_f16c`
-//! (src/lib/OpenEXRCore/internal_dwa_simd.h:397-454, 623-803 @ v3.5.3) and unpacking's
-//! `half_to_float_buffer_f16c` (src/lib/OpenEXRCore/unpack.c:25-81 @ v3.5.3).
+//! (src/lib/OpenEXRCore/internal_dwa_simd.h:397-454, 623-803 @ v3.5.5) and unpacking's
+//! `half_to_float_buffer_f16c` (src/lib/OpenEXRCore/unpack.c:25-81 @ v3.5.5).
 //!
 //! Each function runs the instructions only when the CPU has F16C and AVX and says whether it
 //! did; the callers choose these kernels as upstream does and keep the emulations

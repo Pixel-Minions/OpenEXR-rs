@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `internal_dwa_helpers.h` (src/lib/OpenEXRCore/internal_dwa_helpers.h:1-69 @ v3.5.3):
+//! Port of `internal_dwa_helpers.h` (src/lib/OpenEXRCore/internal_dwa_helpers.h:1-69 @ v3.5.5):
 //! DWA's shared enums and the layout of a chunk's size counters.
 
 /// `AcCompression`: how the AC coefficients are compressed.
@@ -60,7 +60,7 @@ pub(crate) const AC_COMPRESSION: usize = 10;
 /// `NUM_SIZES_SINGLE`.
 pub(crate) const NUM_SIZES_SINGLE: usize = 11;
 
-/// Port of `std_max` (src/lib/OpenEXRCore/internal_dwa_helpers.h:55-59 @ v3.5.3).
+/// Port of `std_max` (src/lib/OpenEXRCore/internal_dwa_helpers.h:55-59 @ v3.5.5).
 pub(crate) fn std_max(a: u64, b: u64) -> u64 {
     if a < b { b } else { a }
 }

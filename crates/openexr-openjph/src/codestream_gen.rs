@@ -2,25 +2,25 @@
 // Copyright (c) 2019, Aous Naman
 
 //! Port of `ojph_codestream_gen.cpp`
-//! (external/OpenJPH/src/core/codestream/ojph_codestream_gen.cpp:1-185 @ OpenJPH 0.32.0): the
+//! (external/OpenJPH/src/core/codestream/ojph_codestream_gen.cpp:1-185 @ OpenJPH 0.33.0): the
 //! generic conversions between a line's samples and a codeblock's sign and magnitude.
 
 use crate::arch::{cvt_f32_i32, ojph_trunc};
 
 /// Port of `gen_find_max_val32` (external/OpenJPH/src/core/codestream/ojph_codestream_gen.cpp:53
-/// @ OpenJPH 0.32.0).
+/// @ OpenJPH 0.33.0).
 pub(crate) fn find_max_val32(addr: &[u32]) -> u32 {
     addr[0]
 }
 
 /// Port of `gen_find_max_val64` (external/OpenJPH/src/core/codestream/ojph_codestream_gen.cpp:56
-/// @ OpenJPH 0.32.0).
+/// @ OpenJPH 0.33.0).
 pub(crate) fn find_max_val64(addr: &[u64]) -> u64 {
     addr[0]
 }
 
 /// Port of `gen_rev_tx_to_cb32`
-/// (external/OpenJPH/src/core/codestream/ojph_codestream_gen.cpp:59-78 @ OpenJPH 0.32.0).
+/// (external/OpenJPH/src/core/codestream/ojph_codestream_gen.cpp:59-78 @ OpenJPH 0.33.0).
 #[inline(always)]
 pub(crate) fn rev_tx_to_cb32(
     sp: &[i32],
@@ -43,7 +43,7 @@ pub(crate) fn rev_tx_to_cb32(
 }
 
 /// Port of `gen_rev_tx_to_cb64`
-/// (external/OpenJPH/src/core/codestream/ojph_codestream_gen.cpp:81-100 @ OpenJPH 0.32.0).
+/// (external/OpenJPH/src/core/codestream/ojph_codestream_gen.cpp:81-100 @ OpenJPH 0.33.0).
 #[inline(always)]
 pub(crate) fn rev_tx_to_cb64(
     sp: &[i64],
@@ -65,7 +65,7 @@ pub(crate) fn rev_tx_to_cb64(
 }
 
 /// Port of `gen_irv_tx_to_cb32`
-/// (external/OpenJPH/src/core/codestream/ojph_codestream_gen.cpp:103-121 @ OpenJPH 0.32.0): quantized by `delta_inv`.
+/// (external/OpenJPH/src/core/codestream/ojph_codestream_gen.cpp:103-121 @ OpenJPH 0.33.0): quantized by `delta_inv`.
 pub(crate) fn irv_tx_to_cb32(
     sp: &[f32],
     dp: &mut [u32],
@@ -87,7 +87,7 @@ pub(crate) fn irv_tx_to_cb32(
 
 /// `sse2_irv_tx_to_cb32` and `avx2_irv_tx_to_cb32`
 /// (external/OpenJPH/src/core/codestream/ojph_codestream_sse2.cpp:129-181 and
-/// ojph_codestream_avx2.cpp:124-167 @ OpenJPH 0.32.0) per lane: as `gen_irv_tx_to_cb32`, the
+/// ojph_codestream_avx2.cpp:124-167 @ OpenJPH 0.33.0) per lane: as `gen_irv_tx_to_cb32`, the
 /// product rounded to nearest even (`cvtps2dq`, `0x80000000` out of range). Past `count` the
 /// SIMD stores write into the codeblock's padding and keep it out of `max_val`.
 #[inline(always)]
@@ -110,7 +110,7 @@ pub(crate) fn irv_tx_to_cb32_rounded(
 }
 
 /// Port of `gen_rev_tx_from_cb32`
-/// (external/OpenJPH/src/core/codestream/ojph_codestream_gen.cpp:124-137 @ OpenJPH 0.32.0).
+/// (external/OpenJPH/src/core/codestream/ojph_codestream_gen.cpp:124-137 @ OpenJPH 0.33.0).
 #[inline(always)]
 pub(crate) fn rev_tx_from_cb32(sp: &[u32], dp: &mut [i32], k_max: u32, count: u32) {
     let shift = 31 - k_max;
@@ -121,7 +121,7 @@ pub(crate) fn rev_tx_from_cb32(sp: &[u32], dp: &mut [i32], k_max: u32, count: u3
 }
 
 /// Port of `gen_rev_tx_from_cb64`
-/// (external/OpenJPH/src/core/codestream/ojph_codestream_gen.cpp:140-153 @ OpenJPH 0.32.0).
+/// (external/OpenJPH/src/core/codestream/ojph_codestream_gen.cpp:140-153 @ OpenJPH 0.33.0).
 #[inline(always)]
 pub(crate) fn rev_tx_from_cb64(sp: &[u64], dp: &mut [i64], k_max: u32, count: u32) {
     let shift = 63 - k_max;
@@ -136,7 +136,7 @@ pub(crate) fn rev_tx_from_cb64(sp: &[u64], dp: &mut [i64], k_max: u32, count: u3
 }
 
 /// Port of `gen_irv_tx_from_cb32`
-/// (external/OpenJPH/src/core/codestream/ojph_codestream_gen.cpp:156-168 @ OpenJPH 0.32.0): dequantized by `delta`.
+/// (external/OpenJPH/src/core/codestream/ojph_codestream_gen.cpp:156-168 @ OpenJPH 0.33.0): dequantized by `delta`.
 #[inline(always)]
 pub(crate) fn irv_tx_from_cb32(sp: &[u32], dp: &mut [f32], delta: f32, count: u32) {
     for (d, &v) in dp[..count as usize].iter_mut().zip(sp) {
@@ -146,7 +146,7 @@ pub(crate) fn irv_tx_from_cb32(sp: &[u32], dp: &mut [f32], delta: f32, count: u3
 }
 
 /// Port of `gen_irv_tx_from_cb64`
-/// (external/OpenJPH/src/core/codestream/ojph_codestream_gen.cpp:171-183 @ OpenJPH 0.32.0).
+/// (external/OpenJPH/src/core/codestream/ojph_codestream_gen.cpp:171-183 @ OpenJPH 0.33.0).
 pub(crate) fn irv_tx_from_cb64(sp: &[u64], dp: &mut [f32], delta: f32, count: u32) {
     for (d, &v) in dp[..count as usize].iter_mut().zip(sp) {
         let val = (v & 0x7FFF_FFFF_FFFF_FFFF) as f32 * delta;

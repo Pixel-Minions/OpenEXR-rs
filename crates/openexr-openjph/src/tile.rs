@@ -2,8 +2,8 @@
 // Copyright (c) 2019, Aous Naman
 
 //! Port of `ojph_tile.cpp` (external/OpenJPH/src/core/codestream/ojph_tile.cpp:1-999
-//! @ OpenJPH 0.32.0) and `ojph_tile.h` (external/OpenJPH/src/core/codestream/ojph_tile.h:1-111
-//! @ OpenJPH 0.32.0), the decoding side: a tile's components, its packets parsed in their
+//! @ OpenJPH 0.33.0) and `ojph_tile.h` (external/OpenJPH/src/core/codestream/ojph_tile.h:1-111
+//! @ OpenJPH 0.33.0), the decoding side: a tile's components, its packets parsed in their
 //! progression order and its lines pulled through the colour transform and the sample
 //! conversion.
 
@@ -75,7 +75,7 @@ fn comp_rect(x0: u32, y0: u32, x1: u32, y1: u32, ds: Point) -> Rect {
 }
 
 /// Port of `tile::pre_alloc` (external/OpenJPH/src/core/codestream/ojph_tile.cpp:57-188
-/// @ OpenJPH 0.32.0), its checks: the tile parts, each component's resolutions, and the
+/// @ OpenJPH 0.33.0), its checks: the tile parts, each component's resolutions, and the
 /// colour transform's components.
 pub(crate) fn pre_alloc(
     cs: &Codestream,
@@ -144,7 +144,7 @@ pub(crate) fn pre_alloc(
     Ok(num_tileparts)
 }
 
-/// Port of `tile` (external/OpenJPH/src/core/codestream/ojph_tile.h:60-107 @ OpenJPH 0.32.0).
+/// Port of `tile` (external/OpenJPH/src/core/codestream/ojph_tile.h:60-107 @ OpenJPH 0.33.0).
 /// `nlt` holds each component's nonlinearity (upstream's pointers into the NLT segments).
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Tile {
@@ -174,7 +174,7 @@ pub(crate) struct Tile {
 
 impl Tile {
     /// Port of `tile::finalize_alloc`
-    /// (external/OpenJPH/src/core/codestream/ojph_tile.cpp:191-335 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_tile.cpp:191-335 @ OpenJPH 0.33.0).
     pub(crate) fn finalize_alloc(
         cs: &Codestream,
         tile_rect: Rect,
@@ -306,7 +306,7 @@ impl Tile {
                     rev_convert_nlt_type3(src_line, 0, tgt_line, lo, shift + 1, comp_width);
                 }
                 // `rev_decode_nlt` (external/OpenJPH/src/core/transform/ojph_colour.cpp:
-                // 460-479 @ OpenJPH 0.32.0) writes nothing: `read_headers` refuses the
+                // 460-479 @ OpenJPH 0.33.0) writes nothing: `read_headers` refuses the
                 // combination, and the line is left as it is
                 _ => {}
             }
@@ -332,7 +332,7 @@ impl Tile {
     }
 
     /// Port of `tile::pull` (external/OpenJPH/src/core/codestream/ojph_tile.cpp:457-576
-    /// @ OpenJPH 0.32.0): the next line of component `comp_num` into `tgt_line`; `false` when
+    /// @ OpenJPH 0.33.0): the next line of component `comp_num` into `tgt_line`; `false` when
     /// the tile has no more.
     pub(crate) fn pull(&mut self, tgt_line: &mut LineBuf, comp_num: u32) -> OjphResult<bool> {
         let c = comp_num as usize;
@@ -509,7 +509,7 @@ impl Tile {
     }
 
     /// Port of `tile::parse_tile_header`
-    /// (external/OpenJPH/src/core/codestream/ojph_tile.cpp:835-996 @ OpenJPH 0.32.0): a tile part's packets; a failure is reported (as an info
+    /// (external/OpenJPH/src/core/codestream/ojph_tile.cpp:835-996 @ OpenJPH 0.33.0): a tile part's packets; a failure is reported (as an info
     /// when resilient), and the file is left at the tile part's end.
     pub(crate) fn parse_tile_header(
         &mut self,
@@ -562,7 +562,7 @@ impl Tile {
     }
 }
 
-/// `SOD` (external/OpenJPH/src/core/codestream/ojph_params_local.h:146 @ OpenJPH 0.32.0).
+/// `SOD` (external/OpenJPH/src/core/codestream/ojph_params_local.h:146 @ OpenJPH 0.33.0).
 const SOD: u16 = 0xFF93;
 
 impl Tile {
@@ -584,7 +584,7 @@ impl Tile {
                     rev_convert_nlt_type3(line, lo, tc, 0, shift + 1, comp_width);
                 }
                 // `rev_encode_nlt` (external/OpenJPH/src/core/transform/ojph_colour.cpp:
-                // 444-457 @ OpenJPH 0.32.0) writes nothing: `param_nlt::check_validity`
+                // 444-457 @ OpenJPH 0.33.0) writes nothing: `param_nlt::check_validity`
                 // refuses the combination
                 _ => {}
             }
@@ -606,7 +606,7 @@ impl Tile {
     }
 
     /// Port of `tile::push` (external/OpenJPH/src/core/codestream/ojph_tile.cpp:338-454
-    /// @ OpenJPH 0.32.0): a line of component `comp_num`, `false` when the tile has all of
+    /// @ OpenJPH 0.33.0): a line of component `comp_num`, `false` when the tile has all of
     /// its lines.
     pub(crate) fn push(&mut self, line: &LineBuf, comp_num: u32) -> OjphResult<bool> {
         let c = comp_num as usize;
@@ -659,7 +659,7 @@ impl Tile {
     }
 
     /// Port of `tile::prepare_for_flush`
-    /// (external/OpenJPH/src/core/codestream/ojph_tile.cpp:579-585 @ OpenJPH 0.32.0): the packet headers; the tile's bytes.
+    /// (external/OpenJPH/src/core/codestream/ojph_tile.cpp:579-585 @ OpenJPH 0.33.0): the packet headers; the tile's bytes.
     pub(crate) fn prepare_for_flush(&mut self, scratch: &mut [u8]) {
         self.num_bytes = 0;
         for comp in &mut self.comps {
@@ -677,7 +677,7 @@ impl Tile {
     }
 
     /// Port of `tile::fill_tlm` (external/OpenJPH/src/core/codestream/ojph_tile.cpp:588-638
-    /// @ OpenJPH 0.32.0): the TLM pairs of the tile's parts.
+    /// @ OpenJPH 0.33.0): the TLM pairs of the tile's parts.
     pub(crate) fn fill_tlm(&self, tlm: &mut ParamTlm) {
         let idx = self.sot.get_tile_index();
         let num_comps = self.num_comps as usize;
@@ -741,7 +741,7 @@ impl Tile {
     }
 
     /// Port of `tile::flush` (external/OpenJPH/src/core/codestream/ojph_tile.cpp:642-832
-    /// @ OpenJPH 0.32.0): the tile's parts, their packets in the progression order.
+    /// @ OpenJPH 0.33.0): the tile's parts, their packets in the progression order.
     pub(crate) fn flush(&mut self, file: &mut dyn Outfile) -> OjphResult<()> {
         let max_decompositions = self.max_decompositions();
         let num_comps = self.num_comps as usize;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `internal_constants.h` (src/lib/OpenEXRCore/internal_constants.h:1-31 @ v3.5.3).
+//! Port of `internal_constants.h` (src/lib/OpenEXRCore/internal_constants.h:1-31 @ v3.5.5).
 
 // Ported ahead of their callers (header parsing and writing: Phases 3 and 6).
 #![allow(dead_code)]

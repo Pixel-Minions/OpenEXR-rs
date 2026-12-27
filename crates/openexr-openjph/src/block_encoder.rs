@@ -2,9 +2,9 @@
 // Copyright (c) 2019, Aous Naman
 
 //! Port of `ojph_block_encoder.cpp`
-//! (external/OpenJPH/src/core/coding/ojph_block_encoder.cpp:1-1523 @ OpenJPH 0.32.0) and
+//! (external/OpenJPH/src/core/coding/ojph_block_encoder.cpp:1-1523 @ OpenJPH 0.33.0) and
 //! `ojph_block_encoder.h` (external/OpenJPH/src/core/coding/ojph_block_encoder.h:1-88
-//! @ OpenJPH 0.32.0): the HT block encoder, the cleanup pass of a codeblock of 32- or 64-bit
+//! @ OpenJPH 0.33.0): the HT block encoder, the cleanup pass of a codeblock of 32- or 64-bit
 //! samples. Upstream's AVX2 and AVX-512 encoders, which it chooses on x86-64, write the same
 //! bytes (checked through Core's HTJ2K encoder against the wheel).
 
@@ -18,7 +18,7 @@ use crate::message::{OjphResult, error};
 const FILE: &str = "ojph_block_encoder.cpp";
 
 /// `uvlc_tbl_struct` (external/OpenJPH/src/core/coding/ojph_block_encoder.cpp:70-72
-/// @ OpenJPH 0.32.0).
+/// @ OpenJPH 0.33.0).
 #[derive(Debug, Clone, Copy, Default)]
 struct UvlcEntry {
     pre: u8,
@@ -41,7 +41,7 @@ struct EncoderTables {
 }
 
 /// One of `vlc_init_tables`' two passes
-/// (external/OpenJPH/src/core/coding/ojph_block_encoder.cpp:76-193 @ OpenJPH 0.32.0).
+/// (external/OpenJPH/src/core/coding/ojph_block_encoder.cpp:76-193 @ OpenJPH 0.33.0).
 fn vlc_init_table(tgt_tbl: &mut [u16; 2048], src_tbl: &[[u8; 7]]) {
     let mut pattern_popcnt = [0i32; 16];
     for (i, p) in pattern_popcnt.iter_mut().enumerate() {
@@ -87,7 +87,7 @@ fn vlc_init_table(tgt_tbl: &mut [u16; 2048], src_tbl: &[[u8; 7]]) {
 }
 
 /// Port of `uvlc_init_tables` (external/OpenJPH/src/core/coding/ojph_block_encoder.cpp:196-255
-/// @ OpenJPH 0.32.0).
+/// @ OpenJPH 0.33.0).
 fn uvlc_init_tables() -> [UvlcEntry; NUM_UVLC_ENTRIES] {
     let mut t = [UvlcEntry::default(); NUM_UVLC_ENTRIES];
     let set = |pre, pre_len, suf, suf_len, ext, ext_len| UvlcEntry {
@@ -114,7 +114,7 @@ fn uvlc_init_tables() -> [UvlcEntry; NUM_UVLC_ENTRIES] {
 }
 
 /// Port of `initialize_block_encoder_tables`
-/// (external/OpenJPH/src/core/coding/ojph_block_encoder.cpp:258-268 @ OpenJPH 0.32.0).
+/// (external/OpenJPH/src/core/coding/ojph_block_encoder.cpp:258-268 @ OpenJPH 0.33.0).
 fn tables() -> &'static EncoderTables {
     static T: OnceLock<EncoderTables> = OnceLock::new();
     T.get_or_init(|| {
@@ -143,7 +143,7 @@ fn imin(a: i32, b: i32) -> i32 {
 const MEL_EXP: [i32; 13] = [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 4, 5];
 
 /// Port of `mel_struct` (external/OpenJPH/src/core/coding/ojph_block_encoder.cpp:273-285
-/// @ OpenJPH 0.32.0), with `mel_init` (lines 288-299).
+/// @ OpenJPH 0.33.0), with `mel_init` (lines 288-299).
 struct Mel {
     buf: [u8; MEL_SIZE],
     pos: u32,
@@ -172,7 +172,7 @@ impl Mel {
     }
 
     /// Port of `mel_emit_bit` (external/OpenJPH/src/core/coding/ojph_block_encoder.cpp:302-317
-    /// @ OpenJPH 0.32.0).
+    /// @ OpenJPH 0.33.0).
     fn emit_bit(&mut self, v: i32) -> OjphResult<()> {
         self.tmp = (self.tmp << 1) + v;
         self.remaining_bits -= 1;
@@ -195,7 +195,7 @@ impl Mel {
     }
 
     /// Port of `mel_encode` (external/OpenJPH/src/core/coding/ojph_block_encoder.cpp:320-346
-    /// @ OpenJPH 0.32.0).
+    /// @ OpenJPH 0.33.0).
     fn encode(&mut self, bit: bool) -> OjphResult<()> {
         if !bit {
             self.run += 1;
@@ -221,7 +221,7 @@ impl Mel {
 }
 
 /// Port of `vlc_struct` (external/OpenJPH/src/core/coding/ojph_block_encoder.cpp:352-361
-/// @ OpenJPH 0.32.0), with `vlc_init` (lines 364-375): written backwards from the buffer's
+/// @ OpenJPH 0.33.0), with `vlc_init` (lines 364-375): written backwards from the buffer's
 /// last byte, `buf - pos` being `buf[VLC_SIZE - 1 - pos]`.
 struct Vlc {
     buf: [u8; VLC_SIZE],
@@ -249,7 +249,7 @@ impl Vlc {
     }
 
     /// Port of `vlc_encode` (external/OpenJPH/src/core/coding/ojph_block_encoder.cpp:378-409
-    /// @ OpenJPH 0.32.0).
+    /// @ OpenJPH 0.33.0).
     fn encode(&mut self, mut cwd: i32, mut cwd_len: i32) -> OjphResult<()> {
         while cwd_len > 0 {
             if self.pos as usize >= VLC_SIZE {
@@ -285,7 +285,7 @@ impl Vlc {
 }
 
 /// Port of `terminate_mel_vlc` (external/OpenJPH/src/core/coding/ojph_block_encoder.cpp:412-441
-/// @ OpenJPH 0.32.0).
+/// @ OpenJPH 0.33.0).
 fn terminate_mel_vlc(mel: &mut Mel, vlc: &mut Vlc) -> OjphResult<()> {
     if mel.run > 0 {
         mel.emit_bit(1)?;
@@ -332,7 +332,7 @@ fn terminate_mel_vlc(mel: &mut Mel, vlc: &mut Vlc) -> OjphResult<()> {
 }
 
 /// Port of `ms_struct` (external/OpenJPH/src/core/coding/ojph_block_encoder.cpp:446-455
-/// @ OpenJPH 0.32.0), with `ms_init` (lines 458-467).
+/// @ OpenJPH 0.33.0), with `ms_init` (lines 458-467).
 struct Ms {
     buf: crate::mem::Pooled<u8>,
     pos: u32,
@@ -353,7 +353,7 @@ impl Ms {
     }
 
     /// Port of `ms_encode` (external/OpenJPH/src/core/coding/ojph_block_encoder.cpp:470-490
-    /// @ OpenJPH 0.32.0) and `ms_encode64` (lines 493-513).
+    /// @ OpenJPH 0.33.0) and `ms_encode64` (lines 493-513).
     fn encode(&mut self, mut cwd: u64, mut cwd_len: i32, line: u32) -> OjphResult<()> {
         while cwd_len > 0 {
             if self.pos as usize >= self.buf.len() {
@@ -382,7 +382,7 @@ impl Ms {
     }
 
     /// Port of `ms_terminate` (external/OpenJPH/src/core/coding/ojph_block_encoder.cpp:516-533
-    /// @ OpenJPH 0.32.0).
+    /// @ OpenJPH 0.33.0).
     fn terminate(&mut self) -> OjphResult<()> {
         if self.used_bits != 0 {
             let t = self.max_bits - self.used_bits; // unused bits

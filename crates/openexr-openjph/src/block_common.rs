@@ -2,8 +2,8 @@
 // Copyright (c) 2019, Aous Naman
 
 //! Port of `ojph_block_common.cpp` (external/OpenJPH/src/core/coding/ojph_block_common.cpp:1-437
-//! @ OpenJPH 0.32.0) and `ojph_block_common.h`
-//! (external/OpenJPH/src/core/coding/ojph_block_common.h:1-52 @ OpenJPH 0.32.0): the HT block
+//! @ OpenJPH 0.33.0) and `ojph_block_common.h`
+//! (external/OpenJPH/src/core/coding/ojph_block_common.h:1-52 @ OpenJPH 0.33.0): the HT block
 //! decoder's VLC and UVLC tables, built once from `table0.h` and `table1.h` as upstream builds
 //! them at start-up.
 
@@ -41,7 +41,7 @@ pub(crate) fn tables() -> &'static BlockTables {
 }
 
 /// Port of `vlc_init_tables` (external/OpenJPH/src/core/coding/ojph_block_common.cpp:124-190
-/// @ OpenJPH 0.32.0), for one table: each 10-bit index (a 3-bit context and 7 bits of
+/// @ OpenJPH 0.33.0), for one table: each 10-bit index (a 3-bit context and 7 bits of
 /// codeword) gets the fields of the last source row whose context and codeword match.
 fn vlc_init_table(tbl: &mut [u16; 1024], src: &[[u8; 7]]) {
     for (i, e) in tbl.iter_mut().enumerate() {
@@ -75,7 +75,7 @@ fn pack(total_prefix: u32, total_suffix: u32, u0_suffix_len: u32, u0: u32, u1: u
 }
 
 /// Port of `uvlc_init_tables` (external/OpenJPH/src/core/coding/ojph_block_common.cpp:196-337
-/// @ OpenJPH 0.32.0).
+/// @ OpenJPH 0.33.0).
 fn uvlc_init_tables(t: &mut BlockTables) {
     for i in 0..(256 + 64) as u32 {
         let mode = i >> 6;
@@ -161,7 +161,7 @@ fn uvlc_init_tables(t: &mut BlockTables) {
 }
 
 /// Port of `uvlc_init_wide_table`
-/// (external/OpenJPH/src/core/coding/ojph_block_common.cpp:346-416 @ OpenJPH 0.32.0): the UVLC
+/// (external/OpenJPH/src/core/coding/ojph_block_common.cpp:346-416 @ OpenJPH 0.33.0): the UVLC
 /// table of non-initial rows over 10 bits of codeword; an entry packs the bits used and both
 /// u values, or 0x1F when they take more than 10 bits.
 fn uvlc_init_wide_table(tbl: &mut [u32]) {
@@ -211,7 +211,7 @@ fn uvlc_init_wide_table(tbl: &mut [u32]) {
     }
 }
 
-/// The rows of `table0.h` (external/OpenJPH/src/core/coding/table0.h:1-443 @ OpenJPH 0.32.0):
+/// The rows of `table0.h` (external/OpenJPH/src/core/coding/table0.h:1-443 @ OpenJPH 0.33.0):
 /// `c_q`, `rho`, `u_off`, `e_k`, `e_1`, `cwd`, `cwd_len`.
 #[rustfmt::skip]
 pub(crate) const TBL0: [[u8; 7]; 444] = [
@@ -660,7 +660,7 @@ pub(crate) const TBL0: [[u8; 7]; 444] = [
     [7, 0xF, 0x1, 0xF, 0x8, 0x04, 4],
     [7, 0xF, 0x1, 0xF, 0x4, 0x08, 4],
 ];
-/// The rows of `table1.h` (external/OpenJPH/src/core/coding/table1.h:1-357 @ OpenJPH 0.32.0):
+/// The rows of `table1.h` (external/OpenJPH/src/core/coding/table1.h:1-357 @ OpenJPH 0.33.0):
 /// `c_q`, `rho`, `u_off`, `e_k`, `e_1`, `cwd`, `cwd_len`.
 #[rustfmt::skip]
 pub(crate) const TBL1: [[u8; 7]; 358] = [

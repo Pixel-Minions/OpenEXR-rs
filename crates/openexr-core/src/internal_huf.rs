@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `internal_huf.c` (src/lib/OpenEXRCore/internal_huf.c:1-2000 @ v3.5.3): the Huffman
+//! Port of `internal_huf.c` (src/lib/OpenEXRCore/internal_huf.c:1-2000 @ v3.5.5): the Huffman
 //! coder of PIZ (and of DWA's AC coefficients): 16-bit symbols, code lengths up to 58 bits, a
 //! run-length pseudo-symbol; the classic decoder and the fast table-driven one (which x86-64
 //! builds of both wheels use for inputs of more than 128 bits).
@@ -17,32 +17,32 @@ use crate::cfmt::Arg;
 use crate::context::{Context, Error};
 use crate::errors::ErrorCode;
 
-/// Port of `HUF_ENCBITS` (src/lib/OpenEXRCore/internal_huf.c:18 @ v3.5.3): literal (value) bit
+/// Port of `HUF_ENCBITS` (src/lib/OpenEXRCore/internal_huf.c:18 @ v3.5.5): literal (value) bit
 /// length.
 const HUF_ENCBITS: usize = 16;
-/// Port of `HUF_DECBITS` (src/lib/OpenEXRCore/internal_huf.c:19 @ v3.5.3): decoding bit size
+/// Port of `HUF_DECBITS` (src/lib/OpenEXRCore/internal_huf.c:19 @ v3.5.5): decoding bit size
 /// (>= 8).
 const HUF_DECBITS: usize = 14;
-/// Port of `HUF_ENCSIZE` (src/lib/OpenEXRCore/internal_huf.c:21 @ v3.5.3): encoding table size.
+/// Port of `HUF_ENCSIZE` (src/lib/OpenEXRCore/internal_huf.c:21 @ v3.5.5): encoding table size.
 const HUF_ENCSIZE: usize = (1 << HUF_ENCBITS) + 1;
-/// Port of `HUF_DECSIZE` (src/lib/OpenEXRCore/internal_huf.c:22 @ v3.5.3): decoding table size.
+/// Port of `HUF_DECSIZE` (src/lib/OpenEXRCore/internal_huf.c:22 @ v3.5.5): decoding table size.
 const HUF_DECSIZE: usize = 1 << HUF_DECBITS;
-/// Port of `HUF_DECMASK` (src/lib/OpenEXRCore/internal_huf.c:23 @ v3.5.3).
+/// Port of `HUF_DECMASK` (src/lib/OpenEXRCore/internal_huf.c:23 @ v3.5.5).
 const HUF_DECMASK: u64 = (HUF_DECSIZE - 1) as u64;
 
-// src/lib/OpenEXRCore/internal_huf.c:25-28 @ v3.5.3
+// src/lib/OpenEXRCore/internal_huf.c:25-28 @ v3.5.5
 const SHORT_ZEROCODE_RUN: u64 = 59;
 const LONG_ZEROCODE_RUN: u64 = 63;
 const SHORTEST_LONG_RUN: u64 = 2 + LONG_ZEROCODE_RUN - SHORT_ZEROCODE_RUN;
 const LONGEST_LONG_RUN: u64 = 255 + SHORTEST_LONG_RUN;
 
-/// Port of `MAX_CODE_LEN` (src/lib/OpenEXRCore/internal_huf.c:1043 @ v3.5.3): the longest
+/// Port of `MAX_CODE_LEN` (src/lib/OpenEXRCore/internal_huf.c:1043 @ v3.5.5): the longest
 /// compressed code length that ImfHuf supports (58 bits).
 const MAX_CODE_LEN: usize = 58;
-/// Port of `TABLE_LOOKUP_BITS` (src/lib/OpenEXRCore/internal_huf.c:1050 @ v3.5.3): the number of
+/// Port of `TABLE_LOOKUP_BITS` (src/lib/OpenEXRCore/internal_huf.c:1050 @ v3.5.5): the number of
 /// bits in the fast decoder's acceleration table.
 const TABLE_LOOKUP_BITS: usize = 12;
-/// Port of `INDEX_BIT_SHIFT` (src/lib/OpenEXRCore/internal_huf.c:1052 @ v3.5.3).
+/// Port of `INDEX_BIT_SHIFT` (src/lib/OpenEXRCore/internal_huf.c:1052 @ v3.5.5).
 const INDEX_BIT_SHIFT: u32 = (64 - TABLE_LOOKUP_BITS) as u32;
 
 /// `hufLength`: a code's length, its low 6 bits.
@@ -61,7 +61,7 @@ fn bare(code: ErrorCode) -> Error {
     Error::bare(code)
 }
 
-/// The layout of `HufDec` (src/lib/OpenEXRCore/internal_huf.c:50-55 @ v3.5.3), for its size.
+/// The layout of `HufDec` (src/lib/OpenEXRCore/internal_huf.c:50-55 @ v3.5.5), for its size.
 #[allow(dead_code)]
 #[repr(C)]
 struct HufDecLayout {
@@ -71,7 +71,7 @@ struct HufDecLayout {
     p: usize,
 }
 
-/// Port of `HufDec` (src/lib/OpenEXRCore/internal_huf.c:50-55 @ v3.5.3): a decoding table
+/// Port of `HufDec` (src/lib/OpenEXRCore/internal_huf.c:50-55 @ v3.5.5): a decoding table
 /// entry: a short code's length and symbol, or a long code's candidates (`p`, `lit` of them).
 #[derive(Clone, Default)]
 struct HufDec {
@@ -80,7 +80,7 @@ struct HufDec {
     p: Option<Vec<u32>>,
 }
 
-/// The layout of `FastHufDecoder` (src/lib/OpenEXRCore/internal_huf.c:1084-1130 @ v3.5.3), for
+/// The layout of `FastHufDecoder` (src/lib/OpenEXRCore/internal_huf.c:1084-1130 @ v3.5.5), for
 /// its size.
 #[allow(dead_code)]
 #[repr(C)]
@@ -98,7 +98,7 @@ struct FastHufDecoderLayout {
     table_min: u64,
 }
 
-/// Port of `FastHufDecoder` (src/lib/OpenEXRCore/internal_huf.c:1084-1130 @ v3.5.3).
+/// Port of `FastHufDecoder` (src/lib/OpenEXRCore/internal_huf.c:1084-1130 @ v3.5.5).
 struct FastHufDecoder {
     /// RLE symbol written by the encoder. This could be 65536, so beware when you use shorts
     /// to hold things.
@@ -122,7 +122,7 @@ struct FastHufDecoder {
 }
 
 /// Port of `internal_exr_huf_compress_spare_bytes` (src/lib/OpenEXRCore/internal_huf.c:1823-1832
-/// @ v3.5.3).
+/// @ v3.5.5).
 pub(crate) fn internal_exr_huf_compress_spare_bytes() -> u64 {
     let mut ret: u64 = 0;
     ret += (HUF_ENCSIZE * size_of::<u64>()) as u64; // freq
@@ -133,7 +133,7 @@ pub(crate) fn internal_exr_huf_compress_spare_bytes() -> u64 {
 }
 
 /// Port of `internal_exr_huf_decompress_spare_bytes` (src/lib/OpenEXRCore/internal_huf.c:1834-1844
-/// @ v3.5.3).
+/// @ v3.5.5).
 pub(crate) fn internal_exr_huf_decompress_spare_bytes() -> u64 {
     let mut ret: u64 = 0;
     ret += (HUF_ENCSIZE * size_of::<u64>()) as u64; // freq
@@ -145,7 +145,7 @@ pub(crate) fn internal_exr_huf_decompress_spare_bytes() -> u64 {
 }
 
 /// `outputBits` and the output position of the encoder (src/lib/OpenEXRCore/internal_huf.c:98-109
-/// @ v3.5.3).
+/// @ v3.5.5).
 struct BitOut<'o> {
     c: u64,
     lc: i32,
@@ -171,13 +171,13 @@ impl BitOut<'_> {
         Ok(())
     }
 
-    /// `outputCode` (src/lib/OpenEXRCore/internal_huf.c:742-743 @ v3.5.3).
+    /// `outputCode` (src/lib/OpenEXRCore/internal_huf.c:742-743 @ v3.5.5).
     #[inline]
     fn output_code(&mut self, code: u64) -> Result<(), Error> {
         self.output_bits(huf_length(code), huf_code(code))
     }
 
-    /// `sendCode` (src/lib/OpenEXRCore/internal_huf.c:776-790 @ v3.5.3): a symbol repeated
+    /// `sendCode` (src/lib/OpenEXRCore/internal_huf.c:776-790 @ v3.5.5): a symbol repeated
     /// `run_count` more times, as a run when that is shorter.
     #[inline]
     fn send_code(&mut self, s_code: u64, mut run_count: i32, run_code: u64) -> Result<(), Error> {
@@ -199,7 +199,7 @@ impl BitOut<'_> {
     }
 }
 
-/// Port of `getBits` (src/lib/OpenEXRCore/internal_huf.c:111-124 @ v3.5.3): the next `n_bits`
+/// Port of `getBits` (src/lib/OpenEXRCore/internal_huf.c:111-124 @ v3.5.5): the next `n_bits`
 /// bits of `input` from `pos`.
 #[inline]
 fn get_bits(n_bits: u32, c: &mut u64, lc: &mut u32, input: &[u8], pos: &mut usize) -> u64 {
@@ -212,7 +212,7 @@ fn get_bits(n_bits: u32, c: &mut u64, lc: &mut u32, input: &[u8], pos: &mut usiz
     (*c >> *lc) & ((1u64 << n_bits) - 1)
 }
 
-/// Port of `hufCanonicalCodeTable` (src/lib/OpenEXRCore/internal_huf.c:146-192 @ v3.5.3): the
+/// Port of `hufCanonicalCodeTable` (src/lib/OpenEXRCore/internal_huf.c:146-192 @ v3.5.5): the
 /// canonical codes for the code lengths in `hcode`, each stored with its length.
 fn huf_canonical_code_table(hcode: &mut [u64]) {
     let mut n = [0u64; 59];
@@ -243,7 +243,7 @@ fn huf_canonical_code_table(hcode: &mut [u64]) {
     }
 }
 
-/// Port of `FHeapCompare` (src/lib/OpenEXRCore/internal_huf.c:208-212 @ v3.5.3): by frequency,
+/// Port of `FHeapCompare` (src/lib/OpenEXRCore/internal_huf.c:208-212 @ v3.5.5): by frequency,
 /// then by position in the table (upstream compares the pointers), so that the heap is the same
 /// on every platform.
 #[inline]
@@ -251,7 +251,7 @@ fn f_heap_compare(frq: &[u64], a: usize, b: usize) -> bool {
     (frq[a] > frq[b]) || ((frq[a] == frq[b]) && (a > b))
 }
 
-/// Port of `intern_push_heap` (src/lib/OpenEXRCore/internal_huf.c:214-226 @ v3.5.3).
+/// Port of `intern_push_heap` (src/lib/OpenEXRCore/internal_huf.c:214-226 @ v3.5.5).
 fn intern_push_heap(
     frq: &[u64],
     first: &mut [usize],
@@ -268,7 +268,7 @@ fn intern_push_heap(
     first[hole_index] = value;
 }
 
-/// Port of `adjust_heap` (src/lib/OpenEXRCore/internal_huf.c:228-251 @ v3.5.3).
+/// Port of `adjust_heap` (src/lib/OpenEXRCore/internal_huf.c:228-251 @ v3.5.5).
 fn adjust_heap(frq: &[u64], first: &mut [usize], mut hole_index: usize, len: usize, value: usize) {
     let top_index = hole_index;
     let mut second_child = hole_index;
@@ -291,7 +291,7 @@ fn adjust_heap(frq: &[u64], first: &mut [usize], mut hole_index: usize, len: usi
     intern_push_heap(frq, first, hole_index, top_index, value);
 }
 
-/// Port of `push_heap` (src/lib/OpenEXRCore/internal_huf.c:253-258 @ v3.5.3): `heap`'s last
+/// Port of `push_heap` (src/lib/OpenEXRCore/internal_huf.c:253-258 @ v3.5.5): `heap`'s last
 /// element into the heap before it.
 fn push_heap(frq: &[u64], heap: &mut [usize]) {
     let value = heap[heap.len() - 1];
@@ -300,7 +300,7 @@ fn push_heap(frq: &[u64], heap: &mut [usize]) {
 }
 
 /// Port of `pop_heap` and `intern_pop_heap` (src/lib/OpenEXRCore/internal_huf.c:260-276
-/// @ v3.5.3): the top of `heap` to its end, the rest a heap again.
+/// @ v3.5.5): the top of `heap` to its end, the rest a heap again.
 fn pop_heap(frq: &[u64], heap: &mut [usize]) {
     if heap.len() > 1 {
         let last = heap.len() - 1;
@@ -310,7 +310,7 @@ fn pop_heap(frq: &[u64], heap: &mut [usize]) {
     }
 }
 
-/// Port of `make_heap` (src/lib/OpenEXRCore/internal_huf.c:278-293 @ v3.5.3).
+/// Port of `make_heap` (src/lib/OpenEXRCore/internal_huf.c:278-293 @ v3.5.5).
 fn make_heap(frq: &[u64], first: &mut [usize]) {
     let len = first.len();
     if len < 2 {
@@ -327,7 +327,7 @@ fn make_heap(frq: &[u64], first: &mut [usize]) {
     }
 }
 
-/// Port of `hufBuildEncTable` (src/lib/OpenEXRCore/internal_huf.c:295-459 @ v3.5.3): the
+/// Port of `hufBuildEncTable` (src/lib/OpenEXRCore/internal_huf.c:295-459 @ v3.5.5): the
 /// Huffman codes of the frequencies in `frq` (which are destroyed), stored back into `frq` as
 /// (code, length) pairs, with the range of used symbols `[im, iM]`; symbol `iM`, one past the
 /// last used, is the run-length pseudo-symbol.
@@ -405,7 +405,7 @@ fn huf_build_enc_table(frq: &mut [u64], im: &mut u32, i_m: &mut u32) {
     frq[..HUF_ENCSIZE].copy_from_slice(&scode);
 }
 
-/// Port of `hufPackEncTable` (src/lib/OpenEXRCore/internal_huf.c:476-529 @ v3.5.3): the code
+/// Port of `hufPackEncTable` (src/lib/OpenEXRCore/internal_huf.c:476-529 @ v3.5.5): the code
 /// lengths of symbols `im` to `iM`, 6 bits each, runs of zeroes shortened, into `out` from
 /// `*pos` (which is advanced).
 fn huf_pack_enc_table(
@@ -463,7 +463,7 @@ fn huf_pack_enc_table(
     Ok(())
 }
 
-/// Port of `hufUnpackEncTable` (src/lib/OpenEXRCore/internal_huf.c:535-591 @ v3.5.3): the code
+/// Port of `hufUnpackEncTable` (src/lib/OpenEXRCore/internal_huf.c:535-591 @ v3.5.5): the code
 /// lengths [`huf_pack_enc_table`] wrote, from `*pos` of `input` with `*n_left` bytes left (both
 /// advanced), then the canonical codes, into `hcode`.
 fn huf_unpack_enc_table(
@@ -533,7 +533,7 @@ fn huf_unpack_enc_table(
     Ok(())
 }
 
-/// Port of `hufBuildDecTable` (src/lib/OpenEXRCore/internal_huf.c:615-713 @ v3.5.3): the
+/// Port of `hufBuildDecTable` (src/lib/OpenEXRCore/internal_huf.c:615-713 @ v3.5.5): the
 /// decoding table of the codes `hcode[im..=iM]`: short codes (up to `HUF_DECBITS` bits) fill
 /// every entry they prefix, long codes are listed under the entry of their first bits.
 fn huf_build_dec_table(
@@ -579,7 +579,7 @@ fn huf_build_dec_table(
     Ok(())
 }
 
-/// Port of `hufEncode` (src/lib/OpenEXRCore/internal_huf.c:796-851 @ v3.5.3): the codes of
+/// Port of `hufEncode` (src/lib/OpenEXRCore/internal_huf.c:796-851 @ v3.5.5): the codes of
 /// `input` into `out`, runs of a symbol as the run code `hcode[rlc]` and a count; returns the
 /// number of bits written.
 fn huf_encode(hcode: &[u64], input: &[u16], rlc: u32, out: &mut [u8]) -> Result<u32, Error> {
@@ -625,7 +625,7 @@ fn huf_encode(hcode: &[u64], input: &[u16], rlc: u32, out: &mut [u8]) -> Result<
 }
 
 /// `getChar` and the input of the classic decoder (src/lib/OpenEXRCore/internal_huf.c:863-865
-/// @ v3.5.3).
+/// @ v3.5.5).
 struct BitIn<'i> {
     c: u64,
     lc: i32,
@@ -643,7 +643,7 @@ impl BitIn<'_> {
     }
 }
 
-/// `getCode` (src/lib/OpenEXRCore/internal_huf.c:867-898 @ v3.5.3): symbol `po` into `out` at
+/// `getCode` (src/lib/OpenEXRCore/internal_huf.c:867-898 @ v3.5.5): symbol `po` into `out` at
 /// `*o`, or, for the run code, the previous symbol repeated by the next 8 bits.
 #[inline]
 fn get_code(
@@ -687,7 +687,7 @@ fn get_code(
     Ok(())
 }
 
-/// Port of `hufDecode` (src/lib/OpenEXRCore/internal_huf.c:902-1013 @ v3.5.3): `ni` bits of
+/// Port of `hufDecode` (src/lib/OpenEXRCore/internal_huf.c:902-1013 @ v3.5.5): `ni` bits of
 /// `input` decoded with the codes `hcode` and the table `hdecod` into all of `out`.
 fn huf_decode(
     hcode: &[u64],
@@ -783,17 +783,17 @@ fn huf_decode(
     Ok(())
 }
 
-/// Port of `writeUInt` (src/lib/OpenEXRCore/internal_huf.c:1023-1030 @ v3.5.3).
+/// Port of `writeUInt` (src/lib/OpenEXRCore/internal_huf.c:1023-1030 @ v3.5.5).
 fn write_uint(b: &mut [u8], i: u32) {
     b[..4].copy_from_slice(&i.to_le_bytes());
 }
 
-/// Port of `readUInt` (src/lib/OpenEXRCore/internal_huf.c:1032-1038 @ v3.5.3).
+/// Port of `readUInt` (src/lib/OpenEXRCore/internal_huf.c:1032-1038 @ v3.5.5).
 fn read_uint(b: &[u8]) -> u32 {
     u32::from_le_bytes([b[0], b[1], b[2], b[3]])
 }
 
-/// `READ64` (src/lib/OpenEXRCore/internal_huf.c:1060-1081 @ v3.5.3): 8 bytes, big-endian.
+/// `READ64` (src/lib/OpenEXRCore/internal_huf.c:1060-1081 @ v3.5.5): 8 bytes, big-endian.
 #[inline]
 fn read64(input: &[u8], pos: usize) -> u64 {
     let mut b = [0u8; 8];
@@ -827,7 +827,7 @@ impl FastHufDecoder {
     }
 
     /// Port of `FastHufDecoder_buildTables` (src/lib/OpenEXRCore/internal_huf.c:1132-1231
-    /// @ v3.5.3): the left justified base and offset tables, and the acceleration table of the
+    /// @ v3.5.5): the left justified base and offset tables, and the acceleration table of the
     /// codes up to `TABLE_LOOKUP_BITS` long.
     fn build_tables(
         &mut self,
@@ -896,7 +896,7 @@ impl FastHufDecoder {
         Ok(())
     }
 
-    /// Port of `fasthuf_initialize` (src/lib/OpenEXRCore/internal_huf.c:1327-1551 @ v3.5.3):
+    /// Port of `fasthuf_initialize` (src/lib/OpenEXRCore/internal_huf.c:1327-1551 @ v3.5.5):
     /// the decoder for the code table at `*table` of `input` (advanced past it; `num_bytes`
     /// left), of symbols `min_symbol` to `max_symbol`.
     #[allow(clippy::too_many_arguments)]
@@ -1095,7 +1095,7 @@ impl FastHufDecoder {
         self.build_tables(ctxt, &base, &offset)
     }
 
-    /// Port of `fasthuf_decode` (src/lib/OpenEXRCore/internal_huf.c:1597-1819 @ v3.5.3):
+    /// Port of `fasthuf_decode` (src/lib/OpenEXRCore/internal_huf.c:1597-1819 @ v3.5.5):
     /// `num_src_bits` bits of `input` from `src` decoded into all of `dst`.
     fn decode(
         &self,
@@ -1389,7 +1389,7 @@ impl<'a> HufValues<'a> {
     }
 }
 
-/// Port of `FastHufDecoder_refill` (src/lib/OpenEXRCore/internal_huf.c:1233-1311 @ v3.5.3):
+/// Port of `FastHufDecoder_refill` (src/lib/OpenEXRCore/internal_huf.c:1233-1311 @ v3.5.5):
 /// tops `buffer` (holding `num_bits`) up to 64 bits from `buffer_back`, refilling that from the
 /// stream at `*curr_byte` (`*curr_bits_left` bits left).
 #[allow(clippy::too_many_arguments)]
@@ -1453,7 +1453,7 @@ fn fast_huf_decoder_refill(
     }
 }
 
-/// Port of `fasthuf_read_bits` (src/lib/OpenEXRCore/internal_huf.c:1313-1325 @ v3.5.3).
+/// Port of `fasthuf_read_bits` (src/lib/OpenEXRCore/internal_huf.c:1313-1325 @ v3.5.5).
 #[inline]
 fn fasthuf_read_bits(
     num_bits: i32,
@@ -1471,14 +1471,14 @@ fn fasthuf_read_bits(
     (*buffer >> *buffer_num_bits) & ((1u64 << num_bits) - 1)
 }
 
-/// Port of `fasthuf_decode_enabled` (src/lib/OpenEXRCore/internal_huf.c:1553-1595 @ v3.5.3):
+/// Port of `fasthuf_decode_enabled` (src/lib/OpenEXRCore/internal_huf.c:1553-1595 @ v3.5.5):
 /// enabled for GCC on x86-64 and for MSVC on x64, the builds of both wheels.
 #[inline]
 fn fasthuf_decode_enabled() -> bool {
     cfg!(target_arch = "x86_64")
 }
 
-/// Port of `internal_huf_compress` (src/lib/OpenEXRCore/internal_huf.c:1846-1914 @ v3.5.3): the
+/// Port of `internal_huf_compress` (src/lib/OpenEXRCore/internal_huf.c:1846-1914 @ v3.5.5): the
 /// Huffman coding of `raw` into `out` (a 20-byte header: the symbol range, the table's length
 /// and the data's bits; then the code table and the data); returns the bytes written.
 pub(crate) fn internal_huf_compress(
@@ -1499,7 +1499,7 @@ pub(crate) fn internal_huf_compress(
         return Err(bare(ErrorCode::InvalidArgument));
     }
 
-    // countFrequencies (src/lib/OpenEXRCore/internal_huf.c:1015-1021 @ v3.5.3)
+    // countFrequencies (src/lib/OpenEXRCore/internal_huf.c:1015-1021 @ v3.5.5)
     let mut freq = vec![0u64; HUF_ENCSIZE];
     for &d in raw {
         freq[d as usize] += 1;
@@ -1526,7 +1526,7 @@ pub(crate) fn internal_huf_compress(
     Ok(data_start as u64 + u64::from(data_length))
 }
 
-/// Port of `internal_huf_decompress` (src/lib/OpenEXRCore/internal_huf.c:1916-2000 @ v3.5.3): the
+/// Port of `internal_huf_decompress` (src/lib/OpenEXRCore/internal_huf.c:1916-2000 @ v3.5.5): the
 /// Huffman data `compressed` decoded into all of `raw`, with the fast decoder for more than 128
 /// bits and the classic one otherwise. `ctxt` is the decode pipeline's context, which the fast
 /// decoder reports its errors through.

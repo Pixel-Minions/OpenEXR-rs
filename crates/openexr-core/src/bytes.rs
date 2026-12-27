@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `bytes.c` (src/lib/OpenEXRCore/bytes.c:1-140 @ v3.5.3) and of `exr_attr_bytes_t`
-//! (src/lib/OpenEXRCore/openexr_attr.h:343-351 @ v3.5.3).
+//! Port of `bytes.c` (src/lib/OpenEXRCore/bytes.c:1-140 @ v3.5.5) and of `exr_attr_bytes_t`
+//! (src/lib/OpenEXRCore/openexr_attr.h:343-351 @ v3.5.5).
 
 // Ported ahead of its callers (attributes, header parsing: Phases 2-3).
 #![allow(dead_code)]
@@ -11,7 +11,7 @@ use crate::cfmt::Arg;
 use crate::context::{ContextCore, Error};
 use crate::errors::ErrorCode;
 
-/// Port of `exr_attr_bytes_t` (src/lib/OpenEXRCore/openexr_attr.h:343-351 @ v3.5.3).
+/// Port of `exr_attr_bytes_t` (src/lib/OpenEXRCore/openexr_attr.h:343-351 @ v3.5.5).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AttrBytes {
     pub(crate) size: usize,
@@ -57,7 +57,7 @@ impl AttrBytes {
 }
 
 impl ContextCore {
-    /// Port of `exr_attr_bytes_init` (src/lib/OpenEXRCore/bytes.c:15-66 @ v3.5.3).
+    /// Port of `exr_attr_bytes_init` (src/lib/OpenEXRCore/bytes.c:15-66 @ v3.5.5).
     pub(crate) fn attr_bytes_init(
         &self,
         u: &mut AttrBytes,
@@ -92,7 +92,7 @@ impl ContextCore {
         Ok(())
     }
 
-    /// Port of `exr_attr_bytes_create` (src/lib/OpenEXRCore/bytes.c:70-101 @ v3.5.3). A hint or
+    /// Port of `exr_attr_bytes_create` (src/lib/OpenEXRCore/bytes.c:70-101 @ v3.5.5). A hint or
     /// data slice shorter than its stated length is refused (docs/improvements.md, U-2).
     pub(crate) fn attr_bytes_create(
         &self,
@@ -135,12 +135,12 @@ impl ContextCore {
         Ok(())
     }
 
-    /// Port of `exr_attr_bytes_destroy` (src/lib/OpenEXRCore/bytes.c:105-121 @ v3.5.3).
+    /// Port of `exr_attr_bytes_destroy` (src/lib/OpenEXRCore/bytes.c:105-121 @ v3.5.5).
     pub(crate) fn attr_bytes_destroy(&self, ud: &mut AttrBytes) {
         *ud = AttrBytes::default();
     }
 
-    /// Port of `exr_attr_bytes_copy` (src/lib/OpenEXRCore/bytes.c:125-140 @ v3.5.3).
+    /// Port of `exr_attr_bytes_copy` (src/lib/OpenEXRCore/bytes.c:125-140 @ v3.5.5).
     pub(crate) fn attr_bytes_copy(&self, ud: &mut AttrBytes, src: &AttrBytes) -> Result<(), Error> {
         self.attr_bytes_create(
             ud,

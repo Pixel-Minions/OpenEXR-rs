@@ -1,22 +1,22 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `internal_ht_common.cpp` (src/lib/OpenEXRCore/internal_ht_common.cpp:1-342 @ v3.5.3)
-//! and `internal_ht_common.h` (src/lib/OpenEXRCore/internal_ht_common.h:1-311 @ v3.5.3), the
+//! Port of `internal_ht_common.cpp` (src/lib/OpenEXRCore/internal_ht_common.cpp:1-347 @ v3.5.5)
+//! and `internal_ht_common.h` (src/lib/OpenEXRCore/internal_ht_common.h:1-311 @ v3.5.5), the
 //! HTJ2K chunk header, which maps codestream components to file channels, the transfer
 //! function of LJ2K and its NLT tables, and the conversions of legacy LJ2K files.
 
 use crate::coding::CodingChannelInfo;
 use crate::imath_half::imath_float_to_half;
 
-/// Port of `J2KChannelKind` (src/lib/OpenEXRCore/internal_ht_common.h:58-61 @ v3.5.3).
+/// Port of `J2KChannelKind` (src/lib/OpenEXRCore/internal_ht_common.h:58-61 @ v3.5.5).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum J2KChannelKind {
     Visual,
     Data,
 }
 
-/// Port of `CodestreamChannelInfo` (src/lib/OpenEXRCore/internal_ht_common.h:65-71 @ v3.5.3).
+/// Port of `CodestreamChannelInfo` (src/lib/OpenEXRCore/internal_ht_common.h:65-71 @ v3.5.5).
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct CodestreamChannelInfo {
     pub(crate) kind: J2KChannelKind,
@@ -26,7 +26,7 @@ pub(crate) struct CodestreamChannelInfo {
     pub(crate) scratch: i32,
 }
 
-/// Port of `HeaderMagic` (src/lib/OpenEXRCore/internal_ht_common.h:102-106 @ v3.5.3).
+/// Port of `HeaderMagic` (src/lib/OpenEXRCore/internal_ht_common.h:102-106 @ v3.5.5).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum HeaderMagic {
     /// used for HTJ2K256 and HTJ2K32
@@ -40,7 +40,7 @@ pub(crate) enum HeaderMagic {
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct HeaderError;
 
-/// Port of `MemoryReader` (src/lib/OpenEXRCore/internal_ht_common.cpp:208-243 @ v3.5.3).
+/// Port of `MemoryReader` (src/lib/OpenEXRCore/internal_ht_common.cpp:208-243 @ v3.5.5).
 struct MemoryReader<'a> {
     buffer: &'a [u8],
     cur: usize,
@@ -64,7 +64,7 @@ impl MemoryReader<'_> {
     }
 }
 
-/// Port of `read_header` (src/lib/OpenEXRCore/internal_ht_common.cpp:307-342 @ v3.5.3): the
+/// Port of `read_header` (src/lib/OpenEXRCore/internal_ht_common.cpp:312-347 @ v3.5.5): the
 /// channel map and the magic number; the codestream's offset in the chunk.
 pub(crate) fn read_header(
     buffer: &[u8],
@@ -116,7 +116,7 @@ pub(crate) fn read_header(
     Ok(prefix_sz + payload_sz)
 }
 
-/// Port of `tf_to_linear` (src/lib/OpenEXRCore/internal_ht_common.h:184-193 @ v3.5.3), with
+/// Port of `tf_to_linear` (src/lib/OpenEXRCore/internal_ht_common.h:184-193 @ v3.5.5), with
 /// its `float` constants widened as C widens them.
 pub(crate) fn tf_to_linear(x: f64) -> f64 {
     let sign = if x < 0.0 {
@@ -131,10 +131,10 @@ pub(crate) fn tf_to_linear(x: f64) -> f64 {
     sign * (f64::from(2.2f32) * (v - f64::from(1.0f32))).exp()
 }
 
-/// `LEGACY_INT16_HALF_FACTOR` (src/lib/OpenEXRCore/internal_ht_common.h:199 @ v3.5.3).
+/// `LEGACY_INT16_HALF_FACTOR` (src/lib/OpenEXRCore/internal_ht_common.h:199 @ v3.5.5).
 const LEGACY_INT16_HALF_FACTOR: f64 = 5424.23808866629;
 
-/// Port of `legacy_int16_to_half` (src/lib/OpenEXRCore/internal_ht_common.h:204-209 @ v3.5.3):
+/// Port of `legacy_int16_to_half` (src/lib/OpenEXRCore/internal_ht_common.h:204-209 @ v3.5.5):
 /// the half's bits (the `double` narrowed to `float`, then `half (float)`).
 pub(crate) fn legacy_int16_to_half(mut f: i32) -> u16 {
     if f > 32767 {
@@ -146,10 +146,10 @@ pub(crate) fn legacy_int16_to_half(mut f: i32) -> u16 {
     imath_float_to_half(tf_to_linear(f64::from(f) / LEGACY_INT16_HALF_FACTOR) as f32)
 }
 
-/// `LEGACY_INT32_FLOAT_FACTOR` (src/lib/OpenEXRCore/internal_ht_common.h:211 @ v3.5.3).
+/// `LEGACY_INT32_FLOAT_FACTOR` (src/lib/OpenEXRCore/internal_ht_common.h:211 @ v3.5.5).
 const LEGACY_INT32_FLOAT_FACTOR: f64 = 51961246.180338;
 
-/// Port of `legacy_int32_to_float` (src/lib/OpenEXRCore/internal_ht_common.h:216-222 @ v3.5.3).
+/// Port of `legacy_int32_to_float` (src/lib/OpenEXRCore/internal_ht_common.h:216-222 @ v3.5.5).
 pub(crate) fn legacy_int32_to_float(f: i32) -> f32 {
     let v = tf_to_linear(f64::from(f) / LEGACY_INT32_FLOAT_FACTOR);
     if v > f64::from(f32::MAX) {
@@ -161,13 +161,13 @@ pub(crate) fn legacy_int32_to_float(f: i32) -> f32 {
     v as f32
 }
 
-/// `areEqual` (src/lib/OpenEXRCore/internal_ht_common.cpp:27-33 @ v3.5.3): `_stricmp` or
+/// `areEqual` (src/lib/OpenEXRCore/internal_ht_common.cpp:27-33 @ v3.5.5): `_stricmp` or
 /// `strcasecmp`, ASCII case folded in the C locale.
 fn are_equal(a: &[u8], b: &[u8]) -> bool {
     a.eq_ignore_ascii_case(b)
 }
 
-/// `RGBChannelParams` (src/lib/OpenEXRCore/internal_ht_common.cpp:15-25 @ v3.5.3); the prefix
+/// `RGBChannelParams` (src/lib/OpenEXRCore/internal_ht_common.cpp:15-25 @ v3.5.5); the prefix
 /// is a slice of the channel's name.
 struct RgbChannelParams<'a> {
     r_suffix: &'static [u8],
@@ -187,7 +187,7 @@ fn split_name(name: &[u8]) -> (&[u8], &[u8]) {
     }
 }
 
-/// Port of `make_channel_map` (src/lib/OpenEXRCore/internal_ht_common.cpp:35-192 @ v3.5.3):
+/// Port of `make_channel_map` (src/lib/OpenEXRCore/internal_ht_common.cpp:35-192 @ v3.5.5):
 /// the codestream's components, R, G and B first when the channels have them, and whether
 /// they do.
 pub(crate) fn make_channel_map(
@@ -331,7 +331,7 @@ pub(crate) fn make_channel_map(
     is_rgb
 }
 
-/// `HEADER_SZ` (src/lib/OpenEXRCore/internal_ht_common.cpp:284 @ v3.5.3).
+/// `HEADER_SZ` (src/lib/OpenEXRCore/internal_ht_common.cpp:284 @ v3.5.5).
 const HEADER_SZ: usize = 6;
 
 /// `std::range_error` of `MemoryWriter`, which the encoder answers by storing the chunk
@@ -374,7 +374,7 @@ pub(crate) fn write_header(
     Ok(HEADER_SZ + payload)
 }
 
-/// Port of `tf_from_linear` (src/lib/OpenEXRCore/internal_ht_common.h:168-177 @ v3.5.3), with
+/// Port of `tf_from_linear` (src/lib/OpenEXRCore/internal_ht_common.h:168-177 @ v3.5.5), with
 /// its `float` constants widened as C widens them (`1.0f / 2.2f` is a `float` quotient).
 pub(crate) fn tf_from_linear(x: f64) -> f64 {
     let sign = if x < 0.0 {
@@ -389,7 +389,7 @@ pub(crate) fn tf_from_linear(x: f64) -> f64 {
     sign * (v.ln() / f64::from(2.2f32) + f64::from(1.0f32))
 }
 
-/// Port of `nlt_smag` (src/lib/OpenEXRCore/internal_ht_common.h:229-233 @ v3.5.3).
+/// Port of `nlt_smag` (src/lib/OpenEXRCore/internal_ht_common.h:229-233 @ v3.5.5).
 fn nlt_smag(v: i64, bit_depth: i32) -> i64 {
     let bias = (1i64 << (bit_depth - 1)) + 1;
     if v >= 0 { v } else { -v - bias }
@@ -400,7 +400,7 @@ fn llround(x: f64) -> i64 {
     x.round() as i64
 }
 
-/// Port of `build_nlt_lut_16` (src/lib/OpenEXRCore/internal_ht_common.h:242-265 @ v3.5.3).
+/// Port of `build_nlt_lut_16` (src/lib/OpenEXRCore/internal_ht_common.h:242-265 @ v3.5.5).
 pub(crate) fn build_nlt_lut_16(num_points: i32) -> Vec<u16> {
     const BIT_DEPTH_LIMIT: i32 = 1 << 16;
     let max_linear = 65504.0f64; // half's max finite value
@@ -420,7 +420,7 @@ pub(crate) fn build_nlt_lut_16(num_points: i32) -> Vec<u16> {
         .collect()
 }
 
-/// Port of `build_nlt_lut_32` (src/lib/OpenEXRCore/internal_ht_common.h:284-309 @ v3.5.3).
+/// Port of `build_nlt_lut_32` (src/lib/OpenEXRCore/internal_ht_common.h:284-309 @ v3.5.5).
 pub(crate) fn build_nlt_lut_32(num_points: i32, max_linear: f64) -> Vec<u32> {
     const BIT_DEPTH_LIMIT: i64 = 1 << 32;
     let int32_float_factor = f64::from(i32::MAX) / tf_from_linear(max_linear);

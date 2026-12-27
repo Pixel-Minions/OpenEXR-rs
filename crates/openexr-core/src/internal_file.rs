@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `internal_file.h` (src/lib/OpenEXRCore/internal_file.h:1-45 @ v3.5.3): the version
+//! Port of `internal_file.h` (src/lib/OpenEXRCore/internal_file.h:1-45 @ v3.5.5): the version
 //! field's flags. Its function declarations are ported where they are defined
 //! (`parse_header.rs`, `validation.rs`).
 

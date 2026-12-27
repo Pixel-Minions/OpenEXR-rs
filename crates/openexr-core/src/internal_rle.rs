@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `internal_rle.c` (src/lib/OpenEXRCore/internal_rle.c:1-230 @ v3.5.3): the RLE codec,
+//! Port of `internal_rle.c` (src/lib/OpenEXRCore/internal_rle.c:1-230 @ v3.5.5): the RLE codec,
 //! with the byte reordering and delta prediction it applies around the run-length coding.
 
 use crate::context::{Context, Error};
@@ -14,7 +14,7 @@ use crate::errors::ErrorCode;
 const MIN_RUN_LENGTH: u8 = 3;
 const MAX_RUN_LENGTH: u8 = 127;
 
-/// Port of `internal_rle_compress` (src/lib/OpenEXRCore/internal_rle.c:17-63 @ v3.5.3): the
+/// Port of `internal_rle_compress` (src/lib/OpenEXRCore/internal_rle.c:17-63 @ v3.5.5): the
 /// run-length coding of `src` into `out`; returns the coded size. Upstream checks the output
 /// size only after each run, so it can write up to a run past `out`; the port returns the
 /// same count and the same bytes inside `out`, and writes nothing past it
@@ -67,7 +67,7 @@ pub(crate) fn internal_rle_compress(out: &mut [u8], outbytes: u64, src: &[u8]) -
     outb
 }
 
-/// Port of `reorder_and_predict` (src/lib/OpenEXRCore/internal_rle.c:67-91 @ v3.5.3): the even
+/// Port of `reorder_and_predict` (src/lib/OpenEXRCore/internal_rle.c:67-91 @ v3.5.5): the even
 /// bytes of `packed` then the odd ones, each byte then stored as its difference from the
 /// previous one, offset by 128.
 pub(crate) fn reorder_and_predict(scratch: &mut [u8], packed: &[u8]) {
@@ -97,7 +97,7 @@ pub(crate) fn reorder_and_predict(scratch: &mut [u8], packed: &[u8]) {
     }
 }
 
-/// Port of `internal_exr_apply_rle` (src/lib/OpenEXRCore/internal_rle.c:93-124 @ v3.5.3): the
+/// Port of `internal_exr_apply_rle` (src/lib/OpenEXRCore/internal_rle.c:93-124 @ v3.5.5): the
 /// RLE compressor of the encode pipeline, the packed bytes into the compressed buffer; data
 /// the coding would not shrink is stored as it is.
 pub(crate) fn internal_exr_apply_rle(
@@ -147,7 +147,7 @@ pub(crate) fn internal_exr_apply_rle(
     Ok(())
 }
 
-/// Port of `internal_rle_decompress` (src/lib/OpenEXRCore/internal_rle.c:128-168 @ v3.5.3): the
+/// Port of `internal_rle_decompress` (src/lib/OpenEXRCore/internal_rle.c:128-168 @ v3.5.5): the
 /// run-length decoding of `src` into `out`; returns the decoded size, or 0 for a run that
 /// reaches past either buffer.
 pub(crate) fn internal_rle_decompress(out: &mut [u8], src: &[u8]) -> u64 {
@@ -197,7 +197,7 @@ pub(crate) fn internal_rle_decompress(out: &mut [u8], src: &[u8]) -> u64 {
     outbytes
 }
 
-/// Port of `unpredict_and_reorder` (src/lib/OpenEXRCore/internal_rle.c:170-193 @ v3.5.3): the
+/// Port of `unpredict_and_reorder` (src/lib/OpenEXRCore/internal_rle.c:170-193 @ v3.5.5): the
 /// inverse of [`reorder_and_predict`], from `scratch` into `out`.
 fn unpredict_and_reorder(out: &mut [u8], scratch: &mut [u8]) {
     let packedbytes = out.len();
@@ -221,7 +221,7 @@ fn unpredict_and_reorder(out: &mut [u8], scratch: &mut [u8]) {
     }
 }
 
-/// Port of `internal_exr_undo_rle` (src/lib/OpenEXRCore/internal_rle.c:195-230 @ v3.5.3): the
+/// Port of `internal_exr_undo_rle` (src/lib/OpenEXRCore/internal_rle.c:195-230 @ v3.5.5): the
 /// RLE decompressor of the decode pipeline, `src` into all of `out`.
 pub(crate) fn internal_exr_undo_rle(
     decode: &mut DecodePipeline<'_>,
@@ -249,7 +249,7 @@ pub(crate) fn internal_exr_undo_rle(
     Ok(())
 }
 
-/// Port of `exr_rle_compress_buffer` (src/lib/OpenEXRCore/compression.c:307-311 @ v3.5.3):
+/// Port of `exr_rle_compress_buffer` (src/lib/OpenEXRCore/compression.c:307-311 @ v3.5.5):
 /// run-length codes `input` into `out` (without the reordering and prediction of the RLE
 /// codec); returns the coded size, which is larger than `out` when it did not fit.
 pub fn rle_compress_buffer(input: &[u8], out: &mut [u8]) -> usize {
@@ -257,7 +257,7 @@ pub fn rle_compress_buffer(input: &[u8], out: &mut [u8]) -> usize {
     internal_rle_compress(out, n, input) as usize
 }
 
-/// Port of `exr_rle_uncompress_buffer` (src/lib/OpenEXRCore/compression.c:313-317 @ v3.5.3):
+/// Port of `exr_rle_uncompress_buffer` (src/lib/OpenEXRCore/compression.c:313-317 @ v3.5.5):
 /// decodes the run-length coded `input` into `out`; returns the decoded size, or 0 when a run
 /// does not fit.
 pub fn rle_uncompress_buffer(input: &[u8], out: &mut [u8]) -> usize {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `openexr_attr.h` (src/lib/OpenEXRCore/openexr_attr.h:1-523 @ v3.5.3): the enums
+//! Port of `openexr_attr.h` (src/lib/OpenEXRCore/openexr_attr.h:1-523 @ v3.5.5): the enums
 //! and the fixed-size attribute structs. The allocating types (strings, vectors, channel
 //! lists, ...) live with their functions, as upstream's do.
 //!
@@ -28,7 +28,7 @@ macro_rules! c_enum {
 }
 
 c_enum! {
-    /// Port of `exr_compression_t` (src/lib/OpenEXRCore/openexr_attr.h:36-53 @ v3.5.3).
+    /// Port of `exr_compression_t` (src/lib/OpenEXRCore/openexr_attr.h:36-53 @ v3.5.5).
     Compression: i32 {
         NONE = 0, RLE = 1, ZIPS = 2, ZIP = 3, PIZ = 4, PXR24 = 5, B44 = 6, B44A = 7, DWAA = 8,
         DWAB = 9, HTJ2K256 = 10, HTJ2K32 = 11, LJ2K = 12, ZSTD = 13,
@@ -38,17 +38,17 @@ c_enum! {
 }
 
 c_enum! {
-    /// Port of `exr_envmap_t` (src/lib/OpenEXRCore/openexr_attr.h:56-61 @ v3.5.3).
+    /// Port of `exr_envmap_t` (src/lib/OpenEXRCore/openexr_attr.h:56-61 @ v3.5.5).
     Envmap: i32 { LATLONG = 0, CUBE = 1, LAST_TYPE = 2 }
 }
 
 c_enum! {
-    /// Port of `exr_lineorder_t` (src/lib/OpenEXRCore/openexr_attr.h:64-70 @ v3.5.3).
+    /// Port of `exr_lineorder_t` (src/lib/OpenEXRCore/openexr_attr.h:64-70 @ v3.5.5).
     LineOrder: i32 { INCREASING_Y = 0, DECREASING_Y = 1, RANDOM_Y = 2, LAST_TYPE = 3 }
 }
 
 c_enum! {
-    /// Port of `exr_storage_t` (src/lib/OpenEXRCore/openexr_attr.h:73-81 @ v3.5.3).
+    /// Port of `exr_storage_t` (src/lib/OpenEXRCore/openexr_attr.h:73-81 @ v3.5.5).
     Storage: i32 {
         SCANLINE = 0, TILED = 1, DEEP_SCANLINE = 2, DEEP_TILED = 3,
         /// Invalid value, provided for range checking.
@@ -59,32 +59,32 @@ c_enum! {
 }
 
 c_enum! {
-    /// Port of `exr_tile_level_mode_t` (src/lib/OpenEXRCore/openexr_attr.h:84-90 @ v3.5.3).
+    /// Port of `exr_tile_level_mode_t` (src/lib/OpenEXRCore/openexr_attr.h:84-90 @ v3.5.5).
     TileLevelMode: i32 { ONE_LEVEL = 0, MIPMAP_LEVELS = 1, RIPMAP_LEVELS = 2, LAST_TYPE = 3 }
 }
 
 c_enum! {
-    /// Port of `exr_tile_round_mode_t` (src/lib/OpenEXRCore/openexr_attr.h:93-98 @ v3.5.3).
+    /// Port of `exr_tile_round_mode_t` (src/lib/OpenEXRCore/openexr_attr.h:93-98 @ v3.5.5).
     TileRoundMode: i32 { ROUND_DOWN = 0, ROUND_UP = 1, LAST_TYPE = 2 }
 }
 
 c_enum! {
-    /// Port of `exr_pixel_type_t` (src/lib/OpenEXRCore/openexr_attr.h:101-107 @ v3.5.3).
+    /// Port of `exr_pixel_type_t` (src/lib/OpenEXRCore/openexr_attr.h:101-107 @ v3.5.5).
     PixelType: i32 { UINT = 0, HALF = 1, FLOAT = 2, LAST_TYPE = 3 }
 }
 
 c_enum! {
-    /// Port of `exr_deep_image_state_t` (src/lib/OpenEXRCore/openexr_attr.h:110-117 @ v3.5.3).
+    /// Port of `exr_deep_image_state_t` (src/lib/OpenEXRCore/openexr_attr.h:110-117 @ v3.5.5).
     DeepImageState: i32 { MESSY = 0, SORTED = 1, NON_OVERLAPPING = 2, TIDY = 3, LAST_TYPE = 4 }
 }
 
 c_enum! {
-    /// Port of `exr_perceptual_treatment_t` (src/lib/OpenEXRCore/openexr_attr.h:303-307 @ v3.5.3).
+    /// Port of `exr_perceptual_treatment_t` (src/lib/OpenEXRCore/openexr_attr.h:303-307 @ v3.5.5).
     PerceptualTreatment: i32 { LOGARITHMIC = 0, LINEAR = 1 }
 }
 
 c_enum! {
-    /// Port of `exr_attribute_type_t` (src/lib/OpenEXRCore/openexr_attr.h:405-441 @ v3.5.3).
+    /// Port of `exr_attribute_type_t` (src/lib/OpenEXRCore/openexr_attr.h:405-441 @ v3.5.5).
     AttributeType: i32 {
         /// Type indicating an error or uninitialized attribute.
         UNKNOWN = 0,
@@ -99,7 +99,7 @@ c_enum! {
     }
 }
 
-/// Port of `exr_attr_chromaticities_t` (src/lib/OpenEXRCore/openexr_attr.h:128-138 @ v3.5.3).
+/// Port of `exr_attr_chromaticities_t` (src/lib/OpenEXRCore/openexr_attr.h:128-138 @ v3.5.5).
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Chromaticities {
@@ -113,7 +113,7 @@ pub struct Chromaticities {
     pub white_y: f32,
 }
 
-/// Port of `exr_attr_keycode_t` (src/lib/OpenEXRCore/openexr_attr.h:141-150 @ v3.5.3).
+/// Port of `exr_attr_keycode_t` (src/lib/OpenEXRCore/openexr_attr.h:141-150 @ v3.5.5).
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Keycode {
@@ -126,35 +126,35 @@ pub struct Keycode {
     pub perfs_per_count: i32,
 }
 
-/// Port of `exr_attr_m33f_t` (src/lib/OpenEXRCore/openexr_attr.h:153-156 @ v3.5.3).
+/// Port of `exr_attr_m33f_t` (src/lib/OpenEXRCore/openexr_attr.h:153-156 @ v3.5.5).
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct M33f {
     pub m: [f32; 9],
 }
 
-/// Port of `exr_attr_m33d_t` (src/lib/OpenEXRCore/openexr_attr.h:159-162 @ v3.5.3).
+/// Port of `exr_attr_m33d_t` (src/lib/OpenEXRCore/openexr_attr.h:159-162 @ v3.5.5).
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct M33d {
     pub m: [f64; 9],
 }
 
-/// Port of `exr_attr_m44f_t` (src/lib/OpenEXRCore/openexr_attr.h:165-168 @ v3.5.3).
+/// Port of `exr_attr_m44f_t` (src/lib/OpenEXRCore/openexr_attr.h:165-168 @ v3.5.5).
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct M44f {
     pub m: [f32; 16],
 }
 
-/// Port of `exr_attr_m44d_t` (src/lib/OpenEXRCore/openexr_attr.h:171-174 @ v3.5.3).
+/// Port of `exr_attr_m44d_t` (src/lib/OpenEXRCore/openexr_attr.h:171-174 @ v3.5.5).
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct M44d {
     pub m: [f64; 16],
 }
 
-/// Port of `exr_attr_rational_t` (src/lib/OpenEXRCore/openexr_attr.h:177-181 @ v3.5.3).
+/// Port of `exr_attr_rational_t` (src/lib/OpenEXRCore/openexr_attr.h:177-181 @ v3.5.5).
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Rational {
@@ -162,7 +162,7 @@ pub struct Rational {
     pub denom: u32,
 }
 
-/// Port of `exr_attr_timecode_t` (src/lib/OpenEXRCore/openexr_attr.h:184-188 @ v3.5.3).
+/// Port of `exr_attr_timecode_t` (src/lib/OpenEXRCore/openexr_attr.h:184-188 @ v3.5.5).
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Timecode {
@@ -170,7 +170,7 @@ pub struct Timecode {
     pub user_data: u32,
 }
 
-/// Port of `exr_attr_v2i_t` (src/lib/OpenEXRCore/openexr_attr.h:191-194 @ v3.5.3).
+/// Port of `exr_attr_v2i_t` (src/lib/OpenEXRCore/openexr_attr.h:191-194 @ v3.5.5).
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct V2i {
@@ -178,7 +178,7 @@ pub struct V2i {
     pub y: i32,
 }
 
-/// Port of `exr_attr_v2f_t` (src/lib/OpenEXRCore/openexr_attr.h:197-200 @ v3.5.3).
+/// Port of `exr_attr_v2f_t` (src/lib/OpenEXRCore/openexr_attr.h:197-200 @ v3.5.5).
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct V2f {
@@ -186,7 +186,7 @@ pub struct V2f {
     pub y: f32,
 }
 
-/// Port of `exr_attr_v2d_t` (src/lib/OpenEXRCore/openexr_attr.h:203-206 @ v3.5.3).
+/// Port of `exr_attr_v2d_t` (src/lib/OpenEXRCore/openexr_attr.h:203-206 @ v3.5.5).
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct V2d {
@@ -194,7 +194,7 @@ pub struct V2d {
     pub y: f64,
 }
 
-/// Port of `exr_attr_v3i_t` (src/lib/OpenEXRCore/openexr_attr.h:209-212 @ v3.5.3).
+/// Port of `exr_attr_v3i_t` (src/lib/OpenEXRCore/openexr_attr.h:209-212 @ v3.5.5).
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct V3i {
@@ -203,7 +203,7 @@ pub struct V3i {
     pub z: i32,
 }
 
-/// Port of `exr_attr_v3f_t` (src/lib/OpenEXRCore/openexr_attr.h:215-218 @ v3.5.3).
+/// Port of `exr_attr_v3f_t` (src/lib/OpenEXRCore/openexr_attr.h:215-218 @ v3.5.5).
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct V3f {
@@ -212,7 +212,7 @@ pub struct V3f {
     pub z: f32,
 }
 
-/// Port of `exr_attr_v3d_t` (src/lib/OpenEXRCore/openexr_attr.h:221-224 @ v3.5.3).
+/// Port of `exr_attr_v3d_t` (src/lib/OpenEXRCore/openexr_attr.h:221-224 @ v3.5.5).
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct V3d {
@@ -221,7 +221,7 @@ pub struct V3d {
     pub z: f64,
 }
 
-/// Port of `exr_attr_box2i_t` (src/lib/OpenEXRCore/openexr_attr.h:227-231 @ v3.5.3).
+/// Port of `exr_attr_box2i_t` (src/lib/OpenEXRCore/openexr_attr.h:227-231 @ v3.5.5).
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Box2i {
@@ -229,7 +229,7 @@ pub struct Box2i {
     pub max: V2i,
 }
 
-/// Port of `exr_attr_box2f_t` (src/lib/OpenEXRCore/openexr_attr.h:234-238 @ v3.5.3).
+/// Port of `exr_attr_box2f_t` (src/lib/OpenEXRCore/openexr_attr.h:234-238 @ v3.5.5).
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Box2f {
@@ -237,7 +237,7 @@ pub struct Box2f {
     pub max: V2f,
 }
 
-/// Port of `exr_attr_tiledesc_t` (src/lib/OpenEXRCore/openexr_attr.h:245-250 @ v3.5.3), packed.
+/// Port of `exr_attr_tiledesc_t` (src/lib/OpenEXRCore/openexr_attr.h:245-250 @ v3.5.5), packed.
 #[repr(C, packed)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct TileDesc {
@@ -247,18 +247,18 @@ pub struct TileDesc {
 }
 
 impl TileDesc {
-    /// Port of `EXR_GET_TILE_LEVEL_MODE` (src/lib/OpenEXRCore/openexr_attr.h:253-254 @ v3.5.3).
+    /// Port of `EXR_GET_TILE_LEVEL_MODE` (src/lib/OpenEXRCore/openexr_attr.h:253-254 @ v3.5.5).
     pub fn level_mode(&self) -> TileLevelMode {
         TileLevelMode(i32::from(self.level_and_round & 0xF))
     }
 
-    /// Port of `EXR_GET_TILE_ROUND_MODE` (src/lib/OpenEXRCore/openexr_attr.h:256-257 @ v3.5.3).
+    /// Port of `EXR_GET_TILE_ROUND_MODE` (src/lib/OpenEXRCore/openexr_attr.h:256-257 @ v3.5.5).
     pub fn round_mode(&self) -> TileRoundMode {
         TileRoundMode(i32::from((self.level_and_round >> 4) & 0xF))
     }
 }
 
-/// Port of `EXR_PACK_TILE_LEVEL_ROUND` (src/lib/OpenEXRCore/openexr_attr.h:259-260 @ v3.5.3).
+/// Port of `EXR_PACK_TILE_LEVEL_ROUND` (src/lib/OpenEXRCore/openexr_attr.h:259-260 @ v3.5.5).
 pub fn pack_tile_level_round(lvl: TileLevelMode, mode: TileRoundMode) -> u8 {
     (((mode.0 & 0xF) as u8) << 4) | ((lvl.0 & 0xF) as u8)
 }

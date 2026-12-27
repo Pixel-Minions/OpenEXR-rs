@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright (c) DreamWorks Animation LLC and Contributors of the OpenEXR Project.
 
-//! Port of `internal_dwa_table.c` (src/lib/OpenEXRCore/internal_dwa_table.c:1-15 @ v3.5.3) and
+//! Port of `internal_dwa_table.c` (src/lib/OpenEXRCore/internal_dwa_table.c:1-15 @ v3.5.5) and
 //! of `internal_dwa_table_init.c` (src/lib/OpenEXRCore/internal_dwa_table_init.c:1-107
-//! @ v3.5.3): DWA's tables for nonlinear channels, which map native half values to native half
+//! @ v3.5.5): DWA's tables for nonlinear channels, which map native half values to native half
 //! values through a gamma 2.2 curve below 1 and a log curve above. They are computed once, with
 //! the platform C runtime's `powf` and `logf` (which `f32::powf` and `f32::ln` call), as upstream
 //! computes them.
@@ -19,7 +19,7 @@ pub(crate) struct DwaTables {
 }
 
 /// Port of `dwa_convertToLinear` (src/lib/OpenEXRCore/internal_dwa_table_init.c:41-66
-/// @ v3.5.3).
+/// @ v3.5.5).
 fn dwa_convert_to_linear(x: u16) -> u16 {
     if x == 0 {
         return 0;
@@ -44,7 +44,7 @@ fn dwa_convert_to_linear(x: u16) -> u16 {
 }
 
 /// Port of `dwa_convertToNonLinear` (src/lib/OpenEXRCore/internal_dwa_table_init.c:68-90
-/// @ v3.5.3).
+/// @ v3.5.5).
 fn dwa_convert_to_non_linear(x: u16) -> u16 {
     if x == 0 {
         return 0;
@@ -67,7 +67,7 @@ fn dwa_convert_to_non_linear(x: u16) -> u16 {
 }
 
 /// Port of `exrcore_ensure_dwa_tables` and `init_dwa_tables`
-/// (src/lib/OpenEXRCore/internal_dwa_table_init.c:93-107 @ v3.5.3): the tables, made on first
+/// (src/lib/OpenEXRCore/internal_dwa_table_init.c:93-107 @ v3.5.5): the tables, made on first
 /// use.
 pub(crate) fn exrcore_ensure_dwa_tables() -> &'static DwaTables {
     static TABLES: OnceLock<DwaTables> = OnceLock::new();

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `internal_pxr24.c` (src/lib/OpenEXRCore/internal_pxr24.c:1-427 @ v3.5.3): the PXR24
+//! Port of `internal_pxr24.c` (src/lib/OpenEXRCore/internal_pxr24.c:1-427 @ v3.5.5): the PXR24
 //! codec. Each line of each channel is split into byte planes of the differences between
 //! neighbouring pixels (floats first rounded to 24 bits, the codec's loss) and deflated
 //! (`exr_compress_buffer` at the default level).
@@ -14,7 +14,7 @@ use crate::encoding::{
 use crate::errors::ErrorCode;
 use crate::openexr_attr::PixelType;
 
-/// Port of `float_to_float24` (src/lib/OpenEXRCore/internal_pxr24.c:17-85 @ v3.5.3): `f` rounded
+/// Port of `float_to_float24` (src/lib/OpenEXRCore/internal_pxr24.c:17-85 @ v3.5.5): `f` rounded
 /// to a 24-bit float (sign, exponent, 15 bits of significand), NaNs kept NaNs.
 fn float_to_float24(f: f32) -> u32 {
     let u = f.to_bits();
@@ -54,7 +54,7 @@ fn float_to_float24(f: f32) -> u32 {
     (s >> 8) | i
 }
 
-/// Port of `apply_pxr24_impl` (src/lib/OpenEXRCore/internal_pxr24.c:89-241 @ v3.5.3): the byte
+/// Port of `apply_pxr24_impl` (src/lib/OpenEXRCore/internal_pxr24.c:89-241 @ v3.5.5): the byte
 /// planes of the packed data into scratch buffer 1, then deflated into the compressed buffer;
 /// data deflate would make larger is stored as it is.
 fn apply_pxr24_impl(encode: &mut EncodePipeline) -> Result<(), Error> {
@@ -166,7 +166,7 @@ fn apply_pxr24_impl(encode: &mut EncodePipeline) -> Result<(), Error> {
     Ok(())
 }
 
-/// Port of `internal_exr_apply_pxr24` (src/lib/OpenEXRCore/internal_pxr24.c:243-256 @ v3.5.3):
+/// Port of `internal_exr_apply_pxr24` (src/lib/OpenEXRCore/internal_pxr24.c:243-256 @ v3.5.5):
 /// the PXR24 compressor of the encode pipeline.
 pub(crate) fn internal_exr_apply_pxr24(
     encode: &mut EncodePipeline,
@@ -182,7 +182,7 @@ pub(crate) fn internal_exr_apply_pxr24(
     apply_pxr24_impl(encode)
 }
 
-/// Port of `undo_pxr24_impl` (src/lib/OpenEXRCore/internal_pxr24.c:260-401 @ v3.5.3): inflates
+/// Port of `undo_pxr24_impl` (src/lib/OpenEXRCore/internal_pxr24.c:260-401 @ v3.5.5): inflates
 /// `compressed` into `scratch`, then rebuilds each line of each channel from its byte planes.
 fn undo_pxr24_impl(
     decode: &mut DecodePipeline<'_>,
@@ -270,7 +270,7 @@ fn undo_pxr24_impl(
     Ok(())
 }
 
-/// Port of `internal_exr_undo_pxr24` (src/lib/OpenEXRCore/internal_pxr24.c:403-427 @ v3.5.3):
+/// Port of `internal_exr_undo_pxr24` (src/lib/OpenEXRCore/internal_pxr24.c:403-427 @ v3.5.5):
 /// the PXR24 decompressor of the decode pipeline, `compressed` into all of `uncompressed`.
 pub(crate) fn internal_exr_undo_pxr24(
     decode: &mut DecodePipeline<'_>,

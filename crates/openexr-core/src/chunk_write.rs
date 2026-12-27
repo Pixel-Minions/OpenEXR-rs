@@ -67,7 +67,7 @@ fn tile_levels_in_chunk_order(part: &Part) -> Option<Vec<(i64, i32, i32)>> {
 /// Whether tile chunk `cidx` may follow chunk `last` (-1 before the part's first). Upstream
 /// asks for increasing chunk indices whatever the line order; for a `DECREASING_Y` part the
 /// port asks for the C++ library's order instead (`TiledOutputFile::Data::nextTileCoord`,
-/// src/lib/OpenEXR/ImfTiledOutputFile.cpp:281-386 @ v3.5.3): the levels in chunk order, each
+/// src/lib/OpenEXR/ImfTiledOutputFile.cpp:281-386 @ v3.5.5): the levels in chunk order, each
 /// from its top row of tiles down, each row left to right, starting at row `numYTiles - 1` of
 /// level 0 (ImfTiledOutputFile.cpp:995-997), a deviation (docs/improvements.md, I-18).
 fn next_tile_chunk(part: &Part, last: i32, cidx: i32) -> bool {
@@ -117,7 +117,7 @@ fn ptr(b: Option<&[u8]>) -> Arg<'static> {
 }
 
 impl Context {
-    /// Port of `alloc_chunk_table` (src/lib/OpenEXRCore/chunk.c:639-674 @ v3.5.3): the part's
+    /// Port of `alloc_chunk_table` (src/lib/OpenEXRCore/chunk.c:639-674 @ v3.5.5): the part's
     /// chunk table, zeroed on first use, for writing.
     fn alloc_chunk_table(&mut self, part_index: usize) -> Result<&mut Vec<u64>, Error> {
         let part = &mut self.parts[part_index];
@@ -147,7 +147,7 @@ impl Context {
         Ok(())
     }
 
-    /// Port of `exr_chunk_default_initialize` (src/lib/OpenEXRCore/chunk.c:704-849 @ v3.5.3):
+    /// Port of `exr_chunk_default_initialize` (src/lib/OpenEXRCore/chunk.c:704-849 @ v3.5.5):
     /// the chunk holding `box`'s first line (or tile) of level (`levelx`, `levely`), without
     /// any I/O; in a temporary context, the part's chunk count is recomputed first. Tiles of a
     /// zero width or height are refused (docs/improvements.md, U-11).
@@ -280,7 +280,7 @@ impl Context {
         Ok(cinfo)
     }
 
-    /// Port of `exr_write_scanline_chunk_info` (src/lib/OpenEXRCore/chunk.c:1870-1958 @ v3.5.3):
+    /// Port of `exr_write_scanline_chunk_info` (src/lib/OpenEXRCore/chunk.c:1873-1961 @ v3.5.5):
     /// the chunk holding scanline `y`, to write. Upstream computes the unpacked size from `y`
     /// rather than the chunk's first line, and its end of the window in `int`; the port uses
     /// the first line and 64 bits, as the read side does, a deviation (docs/improvements.md,
@@ -361,7 +361,7 @@ impl Context {
 
         // Upstream clips the last tiles of a level against the data window, the size of level 0,
         // so a tile of a smaller level keeps the whole tile size; the port clips against the
-        // level's size, as exr_read_tile_chunk_info does (chunk.c:1177-1193 @ v3.5.3), a
+        // level's size, as exr_read_tile_chunk_info does (chunk.c:1180-1196 @ v3.5.5), a
         // deviation (docs/improvements.md, I-21). Level 0 gives the same sizes both ways.
         let mut tilew = tiledesc.x_size as i32;
         let dend = i64::from(part.tile_level_tile_size_x[levelx as usize]);
@@ -418,8 +418,8 @@ impl Context {
     }
 
     /// The chunk leader, sample table and data writes, and the part's end, that
-    /// `write_scan_chunk` and `write_tile_chunk` share (src/lib/OpenEXRCore/chunk.c:1806-1866,
-    /// 2226-2286 @ v3.5.3).
+    /// `write_scan_chunk` and `write_tile_chunk` share (src/lib/OpenEXRCore/chunk.c:1809-1869,
+    /// 2225-2285 @ v3.5.5).
     fn write_chunk_body(
         &mut self,
         part_index: usize,
@@ -474,7 +474,7 @@ impl Context {
         Ok(())
     }
 
-    /// Port of `write_scan_chunk` (src/lib/OpenEXRCore/chunk.c:1676-1868 @ v3.5.3).
+    /// Port of `write_scan_chunk` (src/lib/OpenEXRCore/chunk.c:1679-1871 @ v3.5.5).
     fn write_scan_chunk(
         &mut self,
         part_index: i32,
@@ -559,7 +559,7 @@ impl Context {
         self.write_chunk_body(pi, cidx, &leader, deep, packed_data)
     }
 
-    /// Port of `exr_write_scanline_chunk` (src/lib/OpenEXRCore/chunk.c:2067-2086 @ v3.5.3):
+    /// Port of `exr_write_scanline_chunk` (src/lib/OpenEXRCore/chunk.c:2066-2085 @ v3.5.5):
     /// writes the packed (compressed) chunk starting at scanline `y`.
     pub fn write_scanline_chunk(
         &mut self,
@@ -574,7 +574,7 @@ impl Context {
         self.write_scan_chunk(part_index, y, packed_data, 0, None)
     }
 
-    /// Port of `exr_write_deep_scanline_chunk` (src/lib/OpenEXRCore/chunk.c:2089-2121 @ v3.5.3).
+    /// Port of `exr_write_deep_scanline_chunk` (src/lib/OpenEXRCore/chunk.c:2088-2120 @ v3.5.5).
     pub fn write_deep_scanline_chunk(
         &mut self,
         part_index: i32,
@@ -590,7 +590,7 @@ impl Context {
         self.write_scan_chunk(part_index, y, packed_data, unpacked_size, sample_data)
     }
 
-    /// Port of `write_tile_chunk` (src/lib/OpenEXRCore/chunk.c:2124-2288 @ v3.5.3).
+    /// Port of `write_tile_chunk` (src/lib/OpenEXRCore/chunk.c:2123-2287 @ v3.5.5).
     #[allow(clippy::too_many_arguments)]
     fn write_tile_chunk_private(
         &mut self,
@@ -677,7 +677,7 @@ impl Context {
         self.write_chunk_body(pi, cidx, &leader, deep, packed_data)
     }
 
-    /// Port of `exr_write_tile_chunk` (src/lib/OpenEXRCore/chunk.c:2290-2323 @ v3.5.3).
+    /// Port of `exr_write_tile_chunk` (src/lib/OpenEXRCore/chunk.c:2289-2322 @ v3.5.5).
     pub fn write_tile_chunk(
         &mut self,
         part_index: i32,
@@ -703,7 +703,7 @@ impl Context {
         )
     }
 
-    /// Port of `exr_write_deep_tile_chunk` (src/lib/OpenEXRCore/chunk.c:2326-2363 @ v3.5.3).
+    /// Port of `exr_write_deep_tile_chunk` (src/lib/OpenEXRCore/chunk.c:2325-2362 @ v3.5.5).
     #[allow(clippy::too_many_arguments)]
     pub fn write_deep_tile_chunk(
         &mut self,
@@ -733,7 +733,7 @@ impl Context {
     }
 
     // used by the encode pipeline (encoding.c), the next chunk of Phase 6
-    /// Port of `internal_validate_next_chunk` (src/lib/OpenEXRCore/chunk.c:2365-2428 @ v3.5.3):
+    /// Port of `internal_validate_next_chunk` (src/lib/OpenEXRCore/chunk.c:2364-2427 @ v3.5.5):
     /// whether the encode pipeline's chunk is the next one this context can write.
     pub(crate) fn internal_validate_next_chunk(
         &self,
@@ -909,7 +909,7 @@ pub(crate) mod tests {
     /// level from its top row down, each row left to right) and refuses chunk order; every
     /// tile reads back from where it was written (docs/improvements.md, I-18). The wheel
     /// writes only level 0 of such a part, so the order across levels rests on the C++
-    /// library's source (ImfTiledOutputFile.cpp:281-386 @ v3.5.3).
+    /// library's source (ImfTiledOutputFile.cpp:281-386 @ v3.5.5).
     #[test]
     fn decreasing_mipmapped_tiles_go_in_the_cpp_librarys_order() {
         use crate::context::DefaultWriteMode;

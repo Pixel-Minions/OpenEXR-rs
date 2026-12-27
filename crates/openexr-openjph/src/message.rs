@@ -2,8 +2,8 @@
 // Copyright (c) 2019, Aous Naman
 
 //! Port of `ojph_message.cpp` (external/OpenJPH/src/core/others/ojph_message.cpp:1-181
-//! @ OpenJPH 0.32.0) and `ojph_message.h` (external/OpenJPH/src/core/openjph/ojph_message.h:1-292
-//! @ OpenJPH 0.32.0): OpenJPH's messages. An error prints
+//! @ OpenJPH 0.33.0) and `ojph_message.h` (external/OpenJPH/src/core/openjph/ojph_message.h:1-292
+//! @ OpenJPH 0.33.0): OpenJPH's messages. An error prints
 //! `ojph error 0x%08X at <file>:<line>: <text>` to stderr and throws; a warning or an info
 //! prints the same to stdout. The file is the source file's name and the line its line in
 //! OpenJPH 0.32.0, as upstream's macros give them. The port returns an error where upstream
@@ -144,18 +144,18 @@ impl std::fmt::Debug for ErrorStream {
     }
 }
 
-/// `error_stream` (external/OpenJPH/src/core/others/ojph_message.cpp:131 @ OpenJPH 0.32.0),
+/// `error_stream` (external/OpenJPH/src/core/others/ojph_message.cpp:131 @ OpenJPH 0.33.0),
 /// process-wide as upstream's.
 static ERROR_STREAM: std::sync::Mutex<ErrorStream> = std::sync::Mutex::new(ErrorStream::Stderr);
 
 /// Port of `set_error_stream` (external/OpenJPH/src/core/others/ojph_message.cpp:150-153
-/// @ OpenJPH 0.32.0): where errors are printed from now on, for the whole process.
+/// @ OpenJPH 0.33.0): where errors are printed from now on, for the whole process.
 pub fn set_error_stream(s: ErrorStream) {
     *ERROR_STREAM.lock().unwrap_or_else(|e| e.into_inner()) = s;
 }
 
 /// Port of `message_error::operator()` (external/OpenJPH/src/core/others/ojph_message.cpp:156-171
-/// @ OpenJPH 0.32.0) through `OJPH_ERROR`: the message on the error stream, and the error.
+/// @ OpenJPH 0.33.0) through `OJPH_ERROR`: the message on the error stream, and the error.
 pub(crate) fn error(code: u32, file: &str, line: u32, fmt: &str, args: &[Arg<'_>]) -> OjphError {
     let text = format(fmt, args);
     let line = format!("ojph error 0x{code:08X} at {file}:{line}: {text}\n");
@@ -172,7 +172,7 @@ pub(crate) fn error(code: u32, file: &str, line: u32, fmt: &str, args: &[Arg<'_>
 }
 
 /// Port of `message_warning::operator()` (external/OpenJPH/src/core/others/ojph_message.cpp:115-128
-/// @ OpenJPH 0.32.0) through `OJPH_WARN`: the message on stdout.
+/// @ OpenJPH 0.33.0) through `OJPH_WARN`: the message on stdout.
 pub(crate) fn warn(code: u32, file: &str, line: u32, fmt: &str, args: &[Arg<'_>]) {
     let text = format(fmt, args);
     let _ = writeln!(
@@ -182,7 +182,7 @@ pub(crate) fn warn(code: u32, file: &str, line: u32, fmt: &str, args: &[Arg<'_>]
 }
 
 /// Port of `message_info::operator()` (external/OpenJPH/src/core/others/ojph_message.cpp:74-87
-/// @ OpenJPH 0.32.0) through `OJPH_INFO`: the message on stdout.
+/// @ OpenJPH 0.33.0) through `OJPH_INFO`: the message on stdout.
 #[allow(dead_code)] // no generic code path informs yet
 pub(crate) fn info(code: u32, file: &str, line: u32, fmt: &str, args: &[Arg<'_>]) {
     let text = format(fmt, args);

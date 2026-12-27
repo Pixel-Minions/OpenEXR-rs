@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Ports of `src/test/OpenEXRCoreTest/buffer.cpp` @ v3.5.3.
+//! Ports of `src/test/OpenEXRCoreTest/buffer.cpp` @ v3.5.5.
 
 use crate::compression::{compress_buffer, compress_max_buffer_size, uncompress_buffer};
 
-/// Port of `testBufferCompression` (src/test/OpenEXRCoreTest/buffer.cpp:17-38) @ v3.5.3.
+/// Port of `testBufferCompression` (src/test/OpenEXRCoreTest/buffer.cpp:17-38) @ v3.5.5.
 #[test]
 fn test_buffer_compression() {
     let bc0 = compress_max_buffer_size(0);

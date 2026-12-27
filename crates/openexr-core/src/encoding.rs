@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `encoding.c` (src/lib/OpenEXRCore/encoding.c:1-426 @ v3.5.3), of
+//! Port of `encoding.c` (src/lib/OpenEXRCore/encoding.c:1-426 @ v3.5.5), of
 //! `exr_encode_pipeline_t` (`openexr_encode.h`) and of the encode buffers of `coding.c`:
 //! packing the caller's pixels into a chunk, compressing it and writing it.
 //!
@@ -28,21 +28,21 @@ use crate::errors::ErrorCode;
 use crate::openexr_attr::{Compression, PixelType, Storage};
 
 /// A stage of the pipeline: `convert_and_pack_fn`, `compress_fn`, `yield_until_ready_fn` and
-/// `write_fn` (src/lib/OpenEXRCore/openexr_encode.h:228-271 @ v3.5.3), given the context and
+/// `write_fn` (src/lib/OpenEXRCore/openexr_encode.h:228-271 @ v3.5.5), given the context and
 /// the run's input buffers.
 pub type EncodeFn = fn(&mut EncodePipeline, &mut Context, &[&[u8]]) -> Result<(), Error>;
 
-/// `EXR_TRANSCODE_BUFFER_PACKED` (src/lib/OpenEXRCore/openexr_coding.h:24 @ v3.5.3), as the
+/// `EXR_TRANSCODE_BUFFER_PACKED` (src/lib/OpenEXRCore/openexr_coding.h:24 @ v3.5.5), as the
 /// allocation error prints it.
 pub(crate) const EXR_TRANSCODE_BUFFER_PACKED: i32 = 0;
-/// `EXR_TRANSCODE_BUFFER_COMPRESSED` (src/lib/OpenEXRCore/openexr_coding.h:26 @ v3.5.3).
+/// `EXR_TRANSCODE_BUFFER_COMPRESSED` (src/lib/OpenEXRCore/openexr_coding.h:26 @ v3.5.5).
 pub(crate) const EXR_TRANSCODE_BUFFER_COMPRESSED: i32 = 2;
-/// `EXR_TRANSCODE_BUFFER_SCRATCH1` (src/lib/OpenEXRCore/openexr_coding.h:27 @ v3.5.3).
+/// `EXR_TRANSCODE_BUFFER_SCRATCH1` (src/lib/OpenEXRCore/openexr_coding.h:27 @ v3.5.5).
 pub(crate) const EXR_TRANSCODE_BUFFER_SCRATCH1: i32 = 3;
-/// `EXR_TRANSCODE_BUFFER_SCRATCH2` (src/lib/OpenEXRCore/openexr_coding.h:28 @ v3.5.3).
+/// `EXR_TRANSCODE_BUFFER_SCRATCH2` (src/lib/OpenEXRCore/openexr_coding.h:28 @ v3.5.5).
 pub(crate) const EXR_TRANSCODE_BUFFER_SCRATCH2: i32 = 4;
 
-/// Port of `exr_encode_pipeline_t` (src/lib/OpenEXRCore/openexr_encode.h:56-283 @ v3.5.3).
+/// Port of `exr_encode_pipeline_t` (src/lib/OpenEXRCore/openexr_encode.h:56-283 @ v3.5.5).
 #[derive(Default)]
 pub struct EncodePipeline {
     /// The input channel information for this chunk.
@@ -127,7 +127,7 @@ impl EncodePipeline {
     }
 }
 
-/// Port of `internal_encode_alloc_buffer` (src/lib/OpenEXRCore/coding.c:146-197 @ v3.5.3):
+/// Port of `internal_encode_alloc_buffer` (src/lib/OpenEXRCore/coding.c:146-197 @ v3.5.5):
 /// makes `buf` at least `newsz` bytes, keeping a buffer that is large enough; a zero size is
 /// refused.
 pub(crate) fn internal_encode_alloc_buffer(
@@ -216,7 +216,7 @@ fn recycle_aliased(b: Aliased) {
     }
 }
 
-/// Port of `default_yield` (src/lib/OpenEXRCore/encoding.c:17-27 @ v3.5.3): whether the
+/// Port of `default_yield` (src/lib/OpenEXRCore/encoding.c:17-27 @ v3.5.5): whether the
 /// pipeline's chunk is the next one the context can write.
 fn default_yield(
     encode: &mut EncodePipeline,
@@ -240,7 +240,7 @@ fn first_bytes(buf: Option<&[u8]>, n: usize) -> Result<Option<&[u8]>, Error> {
     }
 }
 
-/// Port of `default_write_chunk` (src/lib/OpenEXRCore/encoding.c:31-94 @ v3.5.3): writes the
+/// Port of `default_write_chunk` (src/lib/OpenEXRCore/encoding.c:31-94 @ v3.5.5): writes the
 /// compressed chunk with the chunk write for the part's storage.
 fn default_write_chunk(
     encode: &mut EncodePipeline,
@@ -297,7 +297,7 @@ fn compress_stage(
 }
 
 /// `priv_from_native32` (`to_le`) or `priv_to_native32` over the first `width * height`
-/// counts of a sample count table (src/lib/OpenEXRCore/encoding.c:318-329, 369-380 @ v3.5.3).
+/// counts of a sample count table (src/lib/OpenEXRCore/encoding.c:318-329, 369-380 @ v3.5.5).
 fn convert_sample_table(table: &mut [u8], width: i32, height: i32, to_le: bool) {
     let n = (width.max(0) as usize).saturating_mul(height.max(0) as usize);
     for c in table.as_chunks_mut::<4>().0.iter_mut().take(n) {
@@ -315,7 +315,7 @@ impl Context {
         encode.context == self.id && encode.part_index == part_index
     }
 
-    /// Port of `exr_encoding_initialize` (src/lib/OpenEXRCore/encoding.c:98-140 @ v3.5.3): a
+    /// Port of `exr_encoding_initialize` (src/lib/OpenEXRCore/encoding.c:98-140 @ v3.5.5): a
     /// pipeline for chunk `cinfo` of part `part_index`, with the channel information filled
     /// in and no stages chosen yet.
     pub fn encoding_initialize(
@@ -343,7 +343,7 @@ impl Context {
     }
 
     /// Port of `exr_encoding_choose_default_routines` (src/lib/OpenEXRCore/encoding.c:144-172
-    /// @ v3.5.3): the pack stage, the compress stage for a compressed part, and the stages that
+    /// @ v3.5.5): the pack stage, the compress stage for a compressed part, and the stages that
     /// check the chunk's order and write it.
     pub fn encoding_choose_default_routines(
         &self,
@@ -370,7 +370,7 @@ impl Context {
         Ok(())
     }
 
-    /// Port of `exr_encoding_update` (src/lib/OpenEXRCore/encoding.c:176-208 @ v3.5.3): moves
+    /// Port of `exr_encoding_update` (src/lib/OpenEXRCore/encoding.c:176-208 @ v3.5.5): moves
     /// the pipeline to chunk `cinfo`, keeping its buffers.
     pub fn encoding_update(
         &self,
@@ -401,7 +401,7 @@ impl Context {
         Ok(())
     }
 
-    /// Port of `exr_encoding_run` (src/lib/OpenEXRCore/encoding.c:212-383 @ v3.5.3): packs the
+    /// Port of `exr_encoding_run` (src/lib/OpenEXRCore/encoding.c:212-383 @ v3.5.5): packs the
     /// channels' pixels from `inputs`, the buffers they name, compresses the chunk, and writes
     /// it. The channel index in its errors is printed with `%d` (docs/improvements.md, I-19),
     /// and a pipeline without a pack stage writes the packed bytes the caller gave it
@@ -560,7 +560,7 @@ impl Context {
         rv
     }
 
-    /// Port of `exr_encoding_destroy` (src/lib/OpenEXRCore/encoding.c:387-426 @ v3.5.3): frees
+    /// Port of `exr_encoding_destroy` (src/lib/OpenEXRCore/encoding.c:387-426 @ v3.5.5): frees
     /// the pipeline's buffers and resets it.
     pub fn encoding_destroy(&self, encode: &mut EncodePipeline) -> Result<(), Error> {
         // the buffers go back to the thread's pool, where upstream frees them

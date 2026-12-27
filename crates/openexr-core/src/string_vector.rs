@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `string_vector.c` (src/lib/OpenEXRCore/string_vector.c:1-246 @ v3.5.3) and of
-//! `exr_attr_string_vector_t` (src/lib/OpenEXRCore/openexr_attr.h:278-285 @ v3.5.3).
+//! Port of `string_vector.c` (src/lib/OpenEXRCore/string_vector.c:1-246 @ v3.5.5) and of
+//! `exr_attr_string_vector_t` (src/lib/OpenEXRCore/openexr_attr.h:278-285 @ v3.5.5).
 //!
 //! `strings` holds `alloc_size` entries, as the C array does; those past `n_strings` are empty.
 //! The size limits are upstream's, computed with C's `sizeof (exr_attr_string_t)` on x86-64.
@@ -17,7 +17,7 @@ use crate::string::AttrString;
 /// `sizeof (exr_attr_string_t)` on the reference platforms: two `int32_t` and a pointer.
 const SIZEOF_EXR_ATTR_STRING_T: usize = 16;
 
-/// Port of `exr_attr_string_vector_t` (src/lib/OpenEXRCore/openexr_attr.h:278-285 @ v3.5.3).
+/// Port of `exr_attr_string_vector_t` (src/lib/OpenEXRCore/openexr_attr.h:278-285 @ v3.5.5).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AttrStringVector {
     pub(crate) n_strings: i32,
@@ -50,7 +50,7 @@ impl AttrStringVector {
 
 impl ContextCore {
     /// Port of `exr_attr_string_vector_init` (src/lib/OpenEXRCore/string_vector.c:14-56
-    /// @ v3.5.3).
+    /// @ v3.5.5).
     pub(crate) fn attr_string_vector_init(
         &self,
         sv: &mut AttrStringVector,
@@ -81,13 +81,13 @@ impl ContextCore {
     }
 
     /// Port of `exr_attr_string_vector_destroy` (src/lib/OpenEXRCore/string_vector.c:60-80
-    /// @ v3.5.3).
+    /// @ v3.5.5).
     pub(crate) fn attr_string_vector_destroy(&self, sv: &mut AttrStringVector) {
         *sv = AttrStringVector::default();
     }
 
     /// Port of `exr_attr_string_vector_copy` (src/lib/OpenEXRCore/string_vector.c:84-104
-    /// @ v3.5.3).
+    /// @ v3.5.5).
     pub(crate) fn attr_string_vector_copy(
         &self,
         sv: &mut AttrStringVector,
@@ -108,7 +108,7 @@ impl ContextCore {
     }
 
     /// Port of `exr_attr_string_vector_init_entry` (src/lib/OpenEXRCore/string_vector.c:108-133
-    /// @ v3.5.3).
+    /// @ v3.5.5).
     pub(crate) fn attr_string_vector_init_entry(
         &self,
         sv: &mut AttrStringVector,
@@ -126,7 +126,7 @@ impl ContextCore {
     }
 
     /// Port of `exr_attr_string_vector_set_entry_with_length`
-    /// (src/lib/OpenEXRCore/string_vector.c:137-165 @ v3.5.3).
+    /// (src/lib/OpenEXRCore/string_vector.c:137-165 @ v3.5.5).
     pub(crate) fn attr_string_vector_set_entry_with_length(
         &self,
         sv: &mut AttrStringVector,
@@ -149,7 +149,7 @@ impl ContextCore {
     }
 
     /// Port of `exr_attr_string_vector_set_entry` (src/lib/OpenEXRCore/string_vector.c:169-179
-    /// @ v3.5.3).
+    /// @ v3.5.5).
     pub(crate) fn attr_string_vector_set_entry(
         &self,
         sv: &mut AttrStringVector,
@@ -163,7 +163,7 @@ impl ContextCore {
     }
 
     /// Port of `exr_attr_string_vector_add_entry_with_length`
-    /// (src/lib/OpenEXRCore/string_vector.c:183-235 @ v3.5.3): the array grows to twice its
+    /// (src/lib/OpenEXRCore/string_vector.c:183-235 @ v3.5.5): the array grows to twice its
     /// size, or to one past the new count.
     pub(crate) fn attr_string_vector_add_entry_with_length(
         &self,
@@ -190,7 +190,7 @@ impl ContextCore {
     }
 
     /// Port of `exr_attr_string_vector_add_entry` (src/lib/OpenEXRCore/string_vector.c:239-246
-    /// @ v3.5.3).
+    /// @ v3.5.5).
     pub(crate) fn attr_string_vector_add_entry(
         &self,
         sv: &mut AttrStringVector,

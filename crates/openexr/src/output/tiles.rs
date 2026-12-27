@@ -47,7 +47,7 @@ pub(super) struct Tiles {
 
 impl Tiles {
     /// Port of `TiledOutputFile::Data::nextTileCoord`
-    /// (src/lib/OpenEXR/ImfTiledOutputFile.cpp:280-378 @ v3.5.3).
+    /// (src/lib/OpenEXR/ImfTiledOutputFile.cpp:280-378 @ v3.5.5).
     pub(super) fn next_tile_coord(&self, a: TileCoord) -> TileCoord {
         let (mut dx, mut dy, mut lx, mut ly) = a;
         let next_level = |lx: &mut i32, ly: &mut i32| match self.mode {
@@ -92,7 +92,7 @@ impl Tiles {
     }
 
     /// Port of `TiledOutputFile::isValidLevel`
-    /// (src/lib/OpenEXR/ImfTiledOutputFile.cpp:1664-1674 @ v3.5.3).
+    /// (src/lib/OpenEXR/ImfTiledOutputFile.cpp:1664-1674 @ v3.5.5).
     pub(super) fn valid_level(&self, lx: i32, ly: i32) -> bool {
         lx >= 0
             && ly >= 0
@@ -129,7 +129,7 @@ pub(super) fn part_tiles(ctx: &Context, p: i32, h: &Header) -> Result<Tiles> {
         num_y.push(ctx.get_tile_counts(p, lx, ly).map_err(core)?.1);
     }
     let order = h.line_order();
-    // TiledOutputFile::initialize (src/lib/OpenEXR/ImfTiledOutputFile.cpp:995-997 @ v3.5.3)
+    // TiledOutputFile::initialize (src/lib/OpenEXR/ImfTiledOutputFile.cpp:995-997 @ v3.5.5)
     let next = if order == LineOrder::IncreasingY {
         (0, 0, 0, 0)
     } else {
@@ -186,7 +186,7 @@ impl<W: Write + Seek + Send + 'static> OutputPart<'_, W> {
 
     /// Writes tiles `dx` (first, last) by `dy` of `level` of a tiled part from `fb`, whose
     /// slices address the level's pixels: port of `TiledOutputFile::writeTiles`
-    /// (src/lib/OpenEXR/ImfTiledOutputFile.cpp:1191-1395 @ v3.5.3), a row at a time in the
+    /// (src/lib/OpenEXR/ImfTiledOutputFile.cpp:1191-1395 @ v3.5.5), a row at a time in the
     /// part's line order. A tile given before its turn (in increasing or decreasing Y) is
     /// kept until the tiles before it are written, as `bufferedTileWrite` keeps it (lines
     /// 442-546); a tile given twice is refused.
@@ -218,7 +218,7 @@ impl<W: Write + Seek + Send + 'static> OutputPart<'_, W> {
         let dx = if dx.1 < dx.0 { (dx.1, dx.0) } else { dx };
         let dy = if dy.1 < dy.0 { (dy.1, dy.0) } else { dy };
         // a tile given before is refused before anything is done, the file unharmed
-        // (bufferedTileWrite's check, src/lib/OpenEXR/ImfTiledOutputFile.cpp:456-465 @ v3.5.3)
+        // (bufferedTileWrite's check, src/lib/OpenEXR/ImfTiledOutputFile.cpp:456-465 @ v3.5.5)
         for ty in dy.0..=dy.1 {
             for tx in dx.0..=dx.1 {
                 let at = (tx, ty, lx, ly);
@@ -312,7 +312,7 @@ impl<W: Write + Seek + Send + 'static> OutputPart<'_, W> {
     }
 
     /// Port of `bufferedTileWrite` (src/lib/OpenEXR/ImfTiledOutputFile.cpp:442-546
-    /// @ v3.5.3): the tile goes to the file if its turn has come, then the kept tiles whose
+    /// @ v3.5.5): the tile goes to the file if its turn has come, then the kept tiles whose
     /// turn follows; else it is kept.
     pub(super) fn put_tile(&mut self, at: TileCoord, tile: TileData) -> Result<()> {
         let p = self.index as i32;

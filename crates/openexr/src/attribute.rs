@@ -256,57 +256,57 @@ pub struct TimeCode {
     pub user_data: u32,
 }
 
-/// Port of `bitField` (src/lib/OpenEXR/ImfTimeCode.cpp:103-109 @ v3.5.3), for fields narrower
+/// Port of `bitField` (src/lib/OpenEXR/ImfTimeCode.cpp:103-109 @ v3.5.5), for fields narrower
 /// than 32 bits.
 fn bit_field(value: u32, min_bit: u32, max_bit: u32) -> u32 {
     let mask = !(!0u32 << (max_bit - min_bit + 1)) << min_bit;
     (value & mask) >> min_bit
 }
 
-/// Port of `bcdToBinary` (src/lib/OpenEXR/ImfTimeCode.cpp:119-123 @ v3.5.3).
+/// Port of `bcdToBinary` (src/lib/OpenEXR/ImfTimeCode.cpp:119-123 @ v3.5.5).
 fn bcd_to_binary(bcd: u32) -> u32 {
     (bcd & 0x0f) + 10 * ((bcd >> 4) & 0x0f)
 }
 
 impl TimeCode {
-    /// Port of `TimeCode::hours` (src/lib/OpenEXR/ImfTimeCode.cpp:135-139 @ v3.5.3), the time
+    /// Port of `TimeCode::hours` (src/lib/OpenEXR/ImfTimeCode.cpp:135-139 @ v3.5.5), the time
     /// packed as TV60 (the file's own packing).
     pub fn hours(&self) -> u32 {
         bcd_to_binary(bit_field(self.time_and_flags, 24, 29))
     }
-    /// Port of `TimeCode::minutes` (src/lib/OpenEXR/ImfTimeCode.cpp:151-155 @ v3.5.3).
+    /// Port of `TimeCode::minutes` (src/lib/OpenEXR/ImfTimeCode.cpp:151-155 @ v3.5.5).
     pub fn minutes(&self) -> u32 {
         bcd_to_binary(bit_field(self.time_and_flags, 16, 22))
     }
-    /// Port of `TimeCode::seconds` (src/lib/OpenEXR/ImfTimeCode.cpp:167-171 @ v3.5.3).
+    /// Port of `TimeCode::seconds` (src/lib/OpenEXR/ImfTimeCode.cpp:167-171 @ v3.5.5).
     pub fn seconds(&self) -> u32 {
         bcd_to_binary(bit_field(self.time_and_flags, 8, 14))
     }
-    /// Port of `TimeCode::frame` (src/lib/OpenEXR/ImfTimeCode.cpp:183-187 @ v3.5.3).
+    /// Port of `TimeCode::frame` (src/lib/OpenEXR/ImfTimeCode.cpp:183-187 @ v3.5.5).
     pub fn frame(&self) -> u32 {
         bcd_to_binary(bit_field(self.time_and_flags, 0, 5))
     }
-    /// Port of `TimeCode::dropFrame` (src/lib/OpenEXR/ImfTimeCode.cpp:199-203 @ v3.5.3).
+    /// Port of `TimeCode::dropFrame` (src/lib/OpenEXR/ImfTimeCode.cpp:199-203 @ v3.5.5).
     pub fn drop_frame(&self) -> bool {
         bit_field(self.time_and_flags, 6, 6) != 0
     }
-    /// Port of `TimeCode::colorFrame` (src/lib/OpenEXR/ImfTimeCode.cpp:211-215 @ v3.5.3).
+    /// Port of `TimeCode::colorFrame` (src/lib/OpenEXR/ImfTimeCode.cpp:211-215 @ v3.5.5).
     pub fn color_frame(&self) -> bool {
         bit_field(self.time_and_flags, 7, 7) != 0
     }
-    /// Port of `TimeCode::fieldPhase` (src/lib/OpenEXR/ImfTimeCode.cpp:223-227 @ v3.5.3).
+    /// Port of `TimeCode::fieldPhase` (src/lib/OpenEXR/ImfTimeCode.cpp:223-227 @ v3.5.5).
     pub fn field_phase(&self) -> bool {
         bit_field(self.time_and_flags, 15, 15) != 0
     }
-    /// Port of `TimeCode::bgf0` (src/lib/OpenEXR/ImfTimeCode.cpp:235-239 @ v3.5.3).
+    /// Port of `TimeCode::bgf0` (src/lib/OpenEXR/ImfTimeCode.cpp:235-239 @ v3.5.5).
     pub fn bgf0(&self) -> bool {
         bit_field(self.time_and_flags, 23, 23) != 0
     }
-    /// Port of `TimeCode::bgf1` (src/lib/OpenEXR/ImfTimeCode.cpp:247-251 @ v3.5.3).
+    /// Port of `TimeCode::bgf1` (src/lib/OpenEXR/ImfTimeCode.cpp:247-251 @ v3.5.5).
     pub fn bgf1(&self) -> bool {
         bit_field(self.time_and_flags, 30, 30) != 0
     }
-    /// Port of `TimeCode::bgf2` (src/lib/OpenEXR/ImfTimeCode.cpp:259-263 @ v3.5.3).
+    /// Port of `TimeCode::bgf2` (src/lib/OpenEXR/ImfTimeCode.cpp:259-263 @ v3.5.5).
     pub fn bgf2(&self) -> bool {
         bit_field(self.time_and_flags, 31, 31) != 0
     }

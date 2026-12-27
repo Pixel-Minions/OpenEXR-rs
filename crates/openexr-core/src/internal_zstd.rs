@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `internal_zstd.c` (src/lib/OpenEXRCore/internal_zstd.c:1-1497 @ v3.5.3), both
+//! Port of `internal_zstd.c` (src/lib/OpenEXRCore/internal_zstd.c:1-1497 @ v3.5.5), both
 //! ways: an EXR-ZSTD chunk is a 24-byte prefix (magic, wire format, flags, payload
 //! size) and a ZSTD frame, whose inner stream is one or two shuffled segments of the chunk's
 //! data sorted into its 16-bit then its 32-bit channel rows, with a delta along each row in
@@ -30,10 +30,10 @@ use crate::internal_zstd_delta::{
 use crate::internal_zstd_shuffle::{shuffle_decode_bytes, shuffle_encode_2, shuffle_encode_4};
 use crate::openexr_attr::Storage;
 
-/// `MAGIC_NUMBER` (src/lib/OpenEXRCore/internal_zstd.c:496 @ v3.5.3): "zstd-exr".
+/// `MAGIC_NUMBER` (src/lib/OpenEXRCore/internal_zstd.c:496 @ v3.5.5): "zstd-exr".
 const MAGIC_NUMBER: u64 = 8_248_453_963_162_350_458;
 /// `ZSTD_EXR_FORMAT_V1`, `_V2`, `ZSTD_EXR_FLAG_DELTA_AFTER_SORT` and `ZSTD_EXR_V1_HEADER`
-/// (src/lib/OpenEXRCore/internal_zstd.c:498-502 @ v3.5.3).
+/// (src/lib/OpenEXRCore/internal_zstd.c:498-502 @ v3.5.5).
 const ZSTD_EXR_FORMAT_V1: u32 = 1;
 const ZSTD_EXR_FORMAT_V2: u32 = 2;
 const ZSTD_EXR_FLAG_DELTA_AFTER_SORT: u32 = 1;
@@ -43,7 +43,7 @@ fn corrupt() -> Error {
     Error::bare(ErrorCode::CorruptChunk)
 }
 
-/// Port of `exr_zstd_tls_state` (src/lib/OpenEXRCore/internal_zstd.c:70-76 @ v3.5.3): the
+/// Port of `exr_zstd_tls_state` (src/lib/OpenEXRCore/internal_zstd.c:70-76 @ v3.5.5): the
 /// thread's ZSTD decompression context and its output buffer (`shuffle_buf`).
 struct TlsState {
     dctx: DCtx,
@@ -56,7 +56,7 @@ thread_local! {
     static TLS: RefCell<Option<TlsState>> = const { RefCell::new(None) };
 }
 
-/// Port of `ensure_tls_resources` (src/lib/OpenEXRCore/internal_zstd.c:198-248 @ v3.5.3):
+/// Port of `ensure_tls_resources` (src/lib/OpenEXRCore/internal_zstd.c:198-248 @ v3.5.5):
 /// the buffer grows by a quarter more than asked, so that slightly larger chunks reuse it.
 fn ensure_tls_resources(tls: &mut TlsState, required_size: usize) -> bool {
     if tls.shuffle_buf.len() < required_size {
@@ -72,7 +72,7 @@ fn ensure_tls_resources(tls: &mut TlsState, required_size: usize) -> bool {
 }
 
 /// Port of `exr_zstd_meta_scratch_byte_size` (src/lib/OpenEXRCore/internal_zstd.c:251-265
-/// @ v3.5.3).
+/// @ v3.5.5).
 fn meta_scratch_byte_size(chunk_line_count: i32, channel_count: i32) -> Result<usize, Error> {
     if chunk_line_count <= 0 || channel_count <= 0 {
         return Err(Error::bare(ErrorCode::InvalidArgument));
@@ -104,7 +104,7 @@ impl PackChannel {
     }
 }
 
-/// Port of `compute_sorting_lookup` (src/lib/OpenEXRCore/internal_zstd.c:271-309 @ v3.5.3):
+/// Port of `compute_sorting_lookup` (src/lib/OpenEXRCore/internal_zstd.c:271-309 @ v3.5.5):
 /// where each (line, channel) row goes in the sorted layout, the 16-bit rows first; returns
 /// the size of the 16-bit rows.
 fn compute_sorting_lookup(
@@ -134,7 +134,7 @@ fn compute_sorting_lookup(
 }
 
 /// Port of `delta_decode_sorted_layout` (src/lib/OpenEXRCore/internal_zstd.c:348-382
-/// @ v3.5.3): the delta undone along each row of the sorted layout.
+/// @ v3.5.5): the delta undone along each row of the sorted layout.
 fn delta_decode_sorted_layout(
     buf: &mut [u8],
     split_point: u64,
@@ -173,7 +173,7 @@ fn delta_decode_sorted_layout(
     Ok(())
 }
 
-/// Port of `sort2_4ByteChannels_tiled` (src/lib/OpenEXRCore/internal_zstd.c:455-494 @ v3.5.3),
+/// Port of `sort2_4ByteChannels_tiled` (src/lib/OpenEXRCore/internal_zstd.c:455-494 @ v3.5.5),
 /// for decoding (not forward): the sorted rows of `input` back
 /// into the packed layout of `out`, each line's channels in order.
 fn unsort_2_4_byte_channels(
@@ -209,7 +209,7 @@ fn unsort_2_4_byte_channels(
 }
 
 /// Port of `zstd_inner_read_shuffled_segment` (src/lib/OpenEXRCore/internal_zstd.c:667-685
-/// @ v3.5.3): one segment of the inner stream, its u64 length then its planes, unshuffled into
+/// @ v3.5.5): one segment of the inner stream, its u64 length then its planes, unshuffled into
 /// the front of `tgt`.
 fn inner_read_shuffled_segment(
     q: &mut &[u8],
@@ -237,7 +237,7 @@ fn inner_read_shuffled_segment(
     Ok(())
 }
 
-/// Port of `exr_zstd_segment_layout` (src/lib/OpenEXRCore/internal_zstd.c:692-708 @ v3.5.3):
+/// Port of `exr_zstd_segment_layout` (src/lib/OpenEXRCore/internal_zstd.c:692-708 @ v3.5.5):
 /// the inner stream's segments (length and element size): the 16-bit then the 32-bit data,
 /// or one segment when the chunk has only one kind.
 fn segment_layout(split: u64, total: u64) -> Vec<(u64, u64)> {
@@ -249,7 +249,7 @@ fn segment_layout(split: u64, total: u64) -> Vec<(u64, u64)> {
 }
 
 /// The grid scenarios of `exr_zstd_channel_grid_scenario_t`
-/// (src/lib/OpenEXRCore/internal_zstd.c:525-530 @ v3.5.3).
+/// (src/lib/OpenEXRCore/internal_zstd.c:525-530 @ v3.5.5).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum GridScenario {
     DeepSampleCountTable,
@@ -258,7 +258,7 @@ enum GridScenario {
 }
 
 /// Port of `exr_zstd_validate_raw_sample_counts` (src/lib/OpenEXRCore/internal_zstd.c:805-839
-/// @ v3.5.3): the raw (file order, cumulative) sample count table checked as the unpacker
+/// @ v3.5.5): the raw (file order, cumulative) sample count table checked as the unpacker
 /// checks it, and each row's total.
 fn validate_raw_sample_counts(
     decode: &DecodePipeline<'_>,
@@ -304,7 +304,7 @@ fn validate_raw_sample_counts(
 }
 
 /// Port of `exr_zstd_fill_channel_sample_count_grid` (src/lib/OpenEXRCore/internal_zstd.c:844-908
-/// @ v3.5.3): the samples of each (chunk line, channel), as the pack stage lays them down.
+/// @ v3.5.5): the samples of each (chunk line, channel), as the pack stage lays them down.
 fn fill_channel_sample_count_grid(
     scenario: GridScenario,
     chunk_line_count: i32,
@@ -335,7 +335,7 @@ fn fill_channel_sample_count_grid(
     }
 }
 
-/// Port of `exr_undo_zstd_v1` (src/lib/OpenEXRCore/internal_zstd.c:1207-1454 @ v3.5.3): a
+/// Port of `exr_undo_zstd_v1` (src/lib/OpenEXRCore/internal_zstd.c:1207-1454 @ v3.5.5): a
 /// chunk with the EXR-ZSTD prefix decoded into `out`.
 fn undo_zstd_v1(
     decode: &mut DecodePipeline<'_>,
@@ -538,7 +538,7 @@ fn undo_zstd_v1(
     })
 }
 
-/// Port of `internal_exr_undo_zstd` (src/lib/OpenEXRCore/internal_zstd.c:1456-1497 @ v3.5.3),
+/// Port of `internal_exr_undo_zstd` (src/lib/OpenEXRCore/internal_zstd.c:1456-1497 @ v3.5.5),
 /// for the image data.
 pub(crate) fn internal_exr_undo_zstd(
     decode: &mut DecodePipeline<'_>,
@@ -596,11 +596,11 @@ fn undo_zstd(
     undo_zstd_v1(decode, compressed, uncompressed, is_sample_count_chunk)
 }
 
-/// `EXR_ZSTD_SORTED_WIRE_VERSION` (src/lib/OpenEXRCore/internal_zstd.c:507-509 @ v3.5.3): the
+/// `EXR_ZSTD_SORTED_WIRE_VERSION` (src/lib/OpenEXRCore/internal_zstd.c:507-509 @ v3.5.5): the
 /// wire version of chunks that are not flat, v1 by default.
 const EXR_ZSTD_SORTED_WIRE_VERSION: u32 = 1;
 
-/// Port of `exr_zstd_pack_pipeline` (src/lib/OpenEXRCore/internal_zstd.c:513-518 @ v3.5.3),
+/// Port of `exr_zstd_pack_pipeline` (src/lib/OpenEXRCore/internal_zstd.c:513-518 @ v3.5.5),
 /// built by `exr_zstd_build_encode_pipeline_sorted` (lines 532-545): flat chunks are wire v2,
 /// with the delta; the others the default version.
 fn build_encode_pipeline_sorted(scenario: GridScenario) -> (u32, u32, bool) {
@@ -621,7 +621,7 @@ fn build_encode_pipeline_sorted(scenario: GridScenario) -> (u32, u32, bool) {
     (hdr_format, hdr_flags, apply_delta)
 }
 
-/// Port of `delta_encode_sorted_layout` (src/lib/OpenEXRCore/internal_zstd.c:312-346 @ v3.5.3):
+/// Port of `delta_encode_sorted_layout` (src/lib/OpenEXRCore/internal_zstd.c:312-346 @ v3.5.5):
 /// the delta along each row of the sorted layout.
 fn delta_encode_sorted_layout(
     buf: &mut [u8],
@@ -660,7 +660,7 @@ fn delta_encode_sorted_layout(
     Ok(())
 }
 
-/// Port of `sort2_4ByteChannels_tiled` (src/lib/OpenEXRCore/internal_zstd.c:455-494 @ v3.5.3),
+/// Port of `sort2_4ByteChannels_tiled` (src/lib/OpenEXRCore/internal_zstd.c:455-494 @ v3.5.5),
 /// forward: the packed rows of `input` sorted into `out`, all 16-bit rows first; returns the
 /// size of the 16-bit rows. Rows past either buffer are refused, where upstream would copy
 /// past them (docs/improvements.md, U-12).
@@ -699,7 +699,7 @@ fn sort_2_4_byte_channels(
 }
 
 /// Port of `zstd_inner_append_shuffled_segment` (src/lib/OpenEXRCore/internal_zstd.c:638-665
-/// @ v3.5.3): one segment of the inner stream, its u64 length then its planes.
+/// @ v3.5.5): one segment of the inner stream, its u64 length then its planes.
 fn inner_append_shuffled_segment(
     inner: &mut [u8],
     pos: &mut usize,
@@ -731,7 +731,7 @@ fn inner_append_shuffled_segment(
     Ok(())
 }
 
-/// Port of `zstd_write_exr_v1` (src/lib/OpenEXRCore/internal_zstd.c:746-781 @ v3.5.3), with
+/// Port of `zstd_write_exr_v1` (src/lib/OpenEXRCore/internal_zstd.c:746-781 @ v3.5.5), with
 /// `exr_zstd_write_exr_frame_prefix` (lines 711-724): the 24-byte prefix and the ZSTD frame
 /// of `inner` into `out`, with the thread's context; returns the bytes written.
 fn zstd_write_exr_v1(
@@ -764,7 +764,7 @@ fn zstd_write_exr_v1(
 }
 
 /// Port of `get_row_sample_count_encode` (src/lib/OpenEXRCore/internal_zstd.c:783-803
-/// @ v3.5.3): each row's sample total, the last cumulative count of the file-order table.
+/// @ v3.5.5): each row's sample total, the last cumulative count of the file-order table.
 fn get_row_sample_count_encode(encode: &EncodePipeline, row_sample_counts: &mut [u64]) -> bool {
     match encode.sample_count_table.as_deref() {
         Some(tbl) if !tbl.is_empty() => {
@@ -781,7 +781,7 @@ fn get_row_sample_count_encode(encode: &EncodePipeline, row_sample_counts: &mut 
 }
 
 /// Port of `internal_exr_apply_zstd` (src/lib/OpenEXRCore/internal_zstd.c:1041-1205
-/// @ v3.5.3), with `exr_zstd_encode_one_wire_version` (lines 976-1039) and
+/// @ v3.5.5), with `exr_zstd_encode_one_wire_version` (lines 976-1039) and
 /// `exr_zstd_encode_store_raw_chunk` (lines 914-919): the chunk sorted, delta-coded (flat
 /// chunks), shuffled and ZSTD-compressed behind the EXR-ZSTD prefix, or stored raw when that
 /// is not smaller.
@@ -834,7 +834,7 @@ pub(crate) fn internal_exr_apply_zstd(
     };
 
     // Port of `exr_zstd_select_scenario_channels` (src/lib/OpenEXRCore/internal_zstd.c:584-604
-    // @ v3.5.3): the deep sample count table is one synthetic UINT32 channel.
+    // @ v3.5.5): the deep sample count table is one synthetic UINT32 channel.
     let pack_channels: Vec<PackChannel> = if grid_scenario == GridScenario::DeepSampleCountTable {
         vec![PackChannel {
             height: 0,

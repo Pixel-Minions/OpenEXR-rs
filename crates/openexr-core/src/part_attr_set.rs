@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! The setter half of `part_attr.c` (src/lib/OpenEXRCore/part_attr.c:1-2558 @ v3.5.3): the
+//! The setter half of `part_attr.c` (src/lib/OpenEXRCore/part_attr.c:1-2558 @ v3.5.5): the
 //! typed `exr_attr_set_*` family, `exr_set_tile_descriptor`, `exr_set_name`, `exr_set_version`
 //! and `exr_set_chunk_count`. (The getters and the required-attribute setters are in
 //! `part_attr.rs`.)
@@ -124,7 +124,7 @@ impl Context {
         (a.attr_type(), a.type_name.as_slice())
     }
 
-    /// `ATTR_FIND_CREATE` (src/lib/OpenEXRCore/part_attr.c:1179-1212 @ v3.5.3). The macro
+    /// `ATTR_FIND_CREATE` (src/lib/OpenEXRCore/part_attr.c:1179-1212 @ v3.5.5). The macro
     /// returns at once on the mode, lookup and type checks (the outer error) but leaves a
     /// failure to add the attribute in `rv` (the inner result), which `ATTR_SET_IMPL_DEREF`
     /// returns only after its own value check.
@@ -162,7 +162,7 @@ impl Context {
         }
     }
 
-    /// The tail of `ATTR_SET_IMPL_DEREF` (src/lib/OpenEXRCore/part_attr.c:1219-1230 @ v3.5.3):
+    /// The tail of `ATTR_SET_IMPL_DEREF` (src/lib/OpenEXRCore/part_attr.c:1219-1230 @ v3.5.5):
     /// a missing value is refused after the attribute was found or created, and before a
     /// failure to create it.
     fn set_deref(
@@ -187,7 +187,7 @@ impl Context {
         Ok(())
     }
 
-    /// Port of `exr_attr_set_box2i` (src/lib/OpenEXRCore/part_attr.c:1243-1259 @ v3.5.3): the
+    /// Port of `exr_attr_set_box2i` (src/lib/OpenEXRCore/part_attr.c:1243-1259 @ v3.5.5): the
     /// data and display windows go through their own setters.
     pub fn attr_set_box2i(
         &mut self,
@@ -213,64 +213,64 @@ impl Context {
     }
 
     attr_set_deref!(
-        /// Port of `exr_attr_set_box2f` (src/lib/OpenEXRCore/part_attr.c:1272-1280 @ v3.5.3).
+        /// Port of `exr_attr_set_box2f` (src/lib/OpenEXRCore/part_attr.c:1272-1280 @ v3.5.5).
         attr_set_box2f, BOX2F, "box2f", Box2f, Box2f
     );
     attr_set_deref!(
         /// Port of `exr_attr_set_chromaticities` (src/lib/OpenEXRCore/part_attr.c:1479-1487
-        /// @ v3.5.3).
+        /// @ v3.5.5).
         attr_set_chromaticities, CHROMATICITIES, "chromaticities", Chromaticities, Chromaticities
     );
     attr_set_deref!(
-        /// Port of `exr_attr_set_keycode` (src/lib/OpenEXRCore/part_attr.c:1737-1745 @ v3.5.3).
+        /// Port of `exr_attr_set_keycode` (src/lib/OpenEXRCore/part_attr.c:1737-1745 @ v3.5.5).
         attr_set_keycode, KEYCODE, "keycode", Keycode, Keycode
     );
     attr_set_deref!(
-        /// Port of `exr_attr_set_m33f` (src/lib/OpenEXRCore/part_attr.c:1794-1802 @ v3.5.3).
+        /// Port of `exr_attr_set_m33f` (src/lib/OpenEXRCore/part_attr.c:1794-1802 @ v3.5.5).
         attr_set_m33f, M33F, "m33f", M33f, M33f
     );
     attr_set_deref!(
-        /// Port of `exr_attr_set_m33d` (src/lib/OpenEXRCore/part_attr.c:1816-1824 @ v3.5.3).
+        /// Port of `exr_attr_set_m33d` (src/lib/OpenEXRCore/part_attr.c:1816-1824 @ v3.5.5).
         attr_set_m33d, M33D, "m33d", M33d, M33d
     );
     attr_set_deref!(
-        /// Port of `exr_attr_set_m44f` (src/lib/OpenEXRCore/part_attr.c:1838-1846 @ v3.5.3).
+        /// Port of `exr_attr_set_m44f` (src/lib/OpenEXRCore/part_attr.c:1838-1846 @ v3.5.5).
         attr_set_m44f, M44F, "m44f", M44f, M44f
     );
     attr_set_deref!(
-        /// Port of `exr_attr_set_m44d` (src/lib/OpenEXRCore/part_attr.c:1860-1868 @ v3.5.3).
+        /// Port of `exr_attr_set_m44d` (src/lib/OpenEXRCore/part_attr.c:1860-1868 @ v3.5.5).
         attr_set_m44d, M44D, "m44d", M44d, M44d
     );
     attr_set_deref!(
-        /// Port of `exr_attr_set_rational` (src/lib/OpenEXRCore/part_attr.c:1988-1996 @ v3.5.3).
+        /// Port of `exr_attr_set_rational` (src/lib/OpenEXRCore/part_attr.c:1988-1996 @ v3.5.5).
         attr_set_rational, RATIONAL, "rational", Rational, Rational
     );
     attr_set_deref!(
-        /// Port of `exr_attr_set_timecode` (src/lib/OpenEXRCore/part_attr.c:2327-2335 @ v3.5.3).
+        /// Port of `exr_attr_set_timecode` (src/lib/OpenEXRCore/part_attr.c:2327-2335 @ v3.5.5).
         attr_set_timecode, TIMECODE, "timecode", Timecode, Timecode
     );
     attr_set_deref!(
-        /// Port of `exr_attr_set_v2i` (src/lib/OpenEXRCore/part_attr.c:2349-2357 @ v3.5.3).
+        /// Port of `exr_attr_set_v2i` (src/lib/OpenEXRCore/part_attr.c:2349-2357 @ v3.5.5).
         attr_set_v2i, V2I, "v2i", V2i, V2i
     );
     attr_set_deref!(
-        /// Port of `exr_attr_set_v2d` (src/lib/OpenEXRCore/part_attr.c:2398-2406 @ v3.5.3).
+        /// Port of `exr_attr_set_v2d` (src/lib/OpenEXRCore/part_attr.c:2398-2406 @ v3.5.5).
         attr_set_v2d, V2D, "v2d", V2d, V2d
     );
     attr_set_deref!(
-        /// Port of `exr_attr_set_v3i` (src/lib/OpenEXRCore/part_attr.c:2420-2428 @ v3.5.3).
+        /// Port of `exr_attr_set_v3i` (src/lib/OpenEXRCore/part_attr.c:2420-2428 @ v3.5.5).
         attr_set_v3i, V3I, "v3i", V3i, V3i
     );
     attr_set_deref!(
-        /// Port of `exr_attr_set_v3f` (src/lib/OpenEXRCore/part_attr.c:2442-2450 @ v3.5.3).
+        /// Port of `exr_attr_set_v3f` (src/lib/OpenEXRCore/part_attr.c:2442-2450 @ v3.5.5).
         attr_set_v3f, V3F, "v3f", V3f, V3f
     );
     attr_set_deref!(
-        /// Port of `exr_attr_set_v3d` (src/lib/OpenEXRCore/part_attr.c:2464-2472 @ v3.5.3).
+        /// Port of `exr_attr_set_v3d` (src/lib/OpenEXRCore/part_attr.c:2464-2472 @ v3.5.5).
         attr_set_v3d, V3D, "v3d", V3d, V3d
     );
 
-    /// Port of `exr_attr_set_v2f` (src/lib/OpenEXRCore/part_attr.c:2371-2385 @ v3.5.3).
+    /// Port of `exr_attr_set_v2f` (src/lib/OpenEXRCore/part_attr.c:2371-2385 @ v3.5.5).
     pub fn attr_set_v2f(
         &mut self,
         part_index: i32,
@@ -285,7 +285,7 @@ impl Context {
         self.set_deref(part_index, name, id, val.map(|v| AttrValue::V2f(*v)), "v2f")
     }
 
-    /// Port of `exr_attr_set_tiledesc` (src/lib/OpenEXRCore/part_attr.c:2291-2314 @ v3.5.3).
+    /// Port of `exr_attr_set_tiledesc` (src/lib/OpenEXRCore/part_attr.c:2291-2314 @ v3.5.5).
     pub fn attr_set_tiledesc(
         &mut self,
         part_index: i32,
@@ -316,11 +316,11 @@ impl Context {
     }
 
     attr_set_value!(
-        /// Port of `exr_attr_set_double` (src/lib/OpenEXRCore/part_attr.c:1536-1541 @ v3.5.3).
+        /// Port of `exr_attr_set_double` (src/lib/OpenEXRCore/part_attr.c:1536-1541 @ v3.5.5).
         attr_set_double, DOUBLE, "d", f64, |v| AttrValue::Double(v)
     );
 
-    /// Port of `exr_attr_set_compression` (src/lib/OpenEXRCore/part_attr.c:1501-1526 @ v3.5.3).
+    /// Port of `exr_attr_set_compression` (src/lib/OpenEXRCore/part_attr.c:1501-1526 @ v3.5.5).
     pub fn attr_set_compression(
         &mut self,
         part_index: i32,
@@ -349,7 +349,7 @@ impl Context {
         Ok(())
     }
 
-    /// Port of `exr_attr_set_envmap` (src/lib/OpenEXRCore/part_attr.c:1555-1574 @ v3.5.3).
+    /// Port of `exr_attr_set_envmap` (src/lib/OpenEXRCore/part_attr.c:1555-1574 @ v3.5.5).
     pub fn attr_set_envmap(
         &mut self,
         part_index: i32,
@@ -375,7 +375,7 @@ impl Context {
         Ok(())
     }
 
-    /// Port of `exr_attr_set_float` (src/lib/OpenEXRCore/part_attr.c:1584-1597 @ v3.5.3).
+    /// Port of `exr_attr_set_float` (src/lib/OpenEXRCore/part_attr.c:1584-1597 @ v3.5.5).
     pub fn attr_set_float(
         &mut self,
         part_index: i32,
@@ -394,7 +394,7 @@ impl Context {
         Ok(())
     }
 
-    /// Port of `exr_attr_set_int` (src/lib/OpenEXRCore/part_attr.c:1711-1724 @ v3.5.3).
+    /// Port of `exr_attr_set_int` (src/lib/OpenEXRCore/part_attr.c:1711-1724 @ v3.5.5).
     pub fn attr_set_int(
         &mut self,
         part_index: i32,
@@ -413,7 +413,7 @@ impl Context {
         Ok(())
     }
 
-    /// Port of `exr_attr_set_lineorder` (src/lib/OpenEXRCore/part_attr.c:1759-1781 @ v3.5.3).
+    /// Port of `exr_attr_set_lineorder` (src/lib/OpenEXRCore/part_attr.c:1759-1781 @ v3.5.5).
     pub fn attr_set_lineorder(
         &mut self,
         part_index: i32,
@@ -442,7 +442,7 @@ impl Context {
         Ok(())
     }
 
-    /// Port of `exr_set_tile_descriptor` (src/lib/OpenEXRCore/part_attr.c:936-997 @ v3.5.3).
+    /// Port of `exr_set_tile_descriptor` (src/lib/OpenEXRCore/part_attr.c:936-997 @ v3.5.5).
     pub fn set_tile_descriptor(
         &mut self,
         part_index: i32,
@@ -492,7 +492,7 @@ impl Context {
         )
     }
 
-    /// Port of `exr_set_name` (src/lib/OpenEXRCore/part_attr.c:1021-1100 @ v3.5.3). A failure
+    /// Port of `exr_set_name` (src/lib/OpenEXRCore/part_attr.c:1021-1100 @ v3.5.5). A failure
     /// to add the attribute is returned after the value checks, as upstream returns it.
     pub fn set_name(&mut self, part_index: i32, val: Option<&str>) -> Result<(), Error> {
         let val = val.map(crate::string::cstr);
@@ -565,7 +565,7 @@ impl Context {
         }
     }
 
-    /// Port of `exr_set_version` (src/lib/OpenEXRCore/part_attr.c:1110-1122 @ v3.5.3): only 1
+    /// Port of `exr_set_version` (src/lib/OpenEXRCore/part_attr.c:1110-1122 @ v3.5.5): only 1
     /// is valid (deep data). Upstream refuses other values without a message; the port reports
     /// one, a deviation (docs/improvements.md, I-11).
     pub fn set_version(&mut self, part_index: i32, val: i32) -> Result<(), Error> {
@@ -586,7 +586,7 @@ impl Context {
         Ok(())
     }
 
-    /// Port of `exr_set_chunk_count` (src/lib/OpenEXRCore/part_attr.c:1125-1136 @ v3.5.3).
+    /// Port of `exr_set_chunk_count` (src/lib/OpenEXRCore/part_attr.c:1125-1136 @ v3.5.5).
     pub fn set_chunk_count(&mut self, part_index: i32, val: i32) -> Result<(), Error> {
         let id = self.req_attr_find_create_deferred(
             part_index,
@@ -599,7 +599,7 @@ impl Context {
         Ok(())
     }
 
-    /// Port of `exr_attr_set_bytes` (src/lib/OpenEXRCore/part_attr.c:1294-1405 @ v3.5.3).
+    /// Port of `exr_attr_set_bytes` (src/lib/OpenEXRCore/part_attr.c:1294-1405 @ v3.5.5).
     pub fn attr_set_bytes(
         &mut self,
         part_index: i32,
@@ -697,7 +697,7 @@ impl Context {
         }
     }
 
-    /// Port of `exr_attr_set_channels` (src/lib/OpenEXRCore/part_attr.c:1417-1467 @ v3.5.3). An
+    /// Port of `exr_attr_set_channels` (src/lib/OpenEXRCore/part_attr.c:1417-1467 @ v3.5.5). An
     /// existing attribute of another type is refused (docs/improvements.md, U-4).
     pub fn attr_set_channels(
         &mut self,
@@ -742,7 +742,7 @@ impl Context {
         Ok(())
     }
 
-    /// Port of `exr_attr_set_float_vector` (src/lib/OpenEXRCore/part_attr.c:1612-1702 @ v3.5.3).
+    /// Port of `exr_attr_set_float_vector` (src/lib/OpenEXRCore/part_attr.c:1612-1702 @ v3.5.5).
     pub fn attr_set_float_vector(
         &mut self,
         part_index: i32,
@@ -822,7 +822,7 @@ impl Context {
         }
     }
 
-    /// Port of `exr_attr_set_preview` (src/lib/OpenEXRCore/part_attr.c:1882-1976 @ v3.5.3).
+    /// Port of `exr_attr_set_preview` (src/lib/OpenEXRCore/part_attr.c:1882-1976 @ v3.5.5).
     pub fn attr_set_preview(
         &mut self,
         part_index: i32,
@@ -910,7 +910,7 @@ impl Context {
         }
     }
 
-    /// Port of `exr_attr_set_string` (src/lib/OpenEXRCore/part_attr.c:2014-2124 @ v3.5.3): `name`
+    /// Port of `exr_attr_set_string` (src/lib/OpenEXRCore/part_attr.c:2014-2124 @ v3.5.5): `name`
     /// goes through `exr_set_name`; `type` may only be set in a temporary context, where it
     /// also sets the part's storage.
     pub fn attr_set_string(
@@ -1013,7 +1013,7 @@ impl Context {
         }
     }
 
-    /// Port of `exr_attr_set_string_vector` (src/lib/OpenEXRCore/part_attr.c:2156-2279 @ v3.5.3).
+    /// Port of `exr_attr_set_string_vector` (src/lib/OpenEXRCore/part_attr.c:2156-2279 @ v3.5.5).
     /// Unlike its siblings it creates only in write contexts, and updates entries in place
     /// (same lengths) in any other mode.
     pub fn attr_set_string_vector(
@@ -1143,7 +1143,7 @@ impl Context {
         }
     }
 
-    /// Port of `exr_attr_set_user` (src/lib/OpenEXRCore/part_attr.c:2506-2558 @ v3.5.3): an
+    /// Port of `exr_attr_set_user` (src/lib/OpenEXRCore/part_attr.c:2506-2558 @ v3.5.5): an
     /// opaque attribute of type `type_`, set unpacked (and packed) when its type has a pack
     /// function, else from packed bytes. A failed add, or one that made a built-in type, is
     /// refused (docs/improvements.md, U-5).

@@ -2,7 +2,7 @@
 // Copyright (c) 2019, Aous Naman
 
 //! Port of `ojph_block_decoder32.cpp`
-//! (external/OpenJPH/src/core/coding/ojph_block_decoder32.cpp:1-1616 @ OpenJPH 0.32.0): the
+//! (external/OpenJPH/src/core/coding/ojph_block_decoder32.cpp:1-1616 @ OpenJPH 0.33.0): the
 //! HT block decoder for samples of up to 31 magnitude bits: the cleanup pass (MEL, VLC and
 //! MagSgn streams), then the significance propagation and magnitude refinement passes.
 //!
@@ -32,7 +32,7 @@ pub(crate) fn align4(d: &[u8], i: isize) -> isize {
 }
 
 /// Port of `dec_mel_st` (external/OpenJPH/src/core/coding/ojph_block_decoder32.cpp:63-77
-/// @ OpenJPH 0.32.0): the MEL decoder's state.
+/// @ OpenJPH 0.33.0): the MEL decoder's state.
 pub(crate) struct DecMel<'a> {
     pub(crate) buf: &'a [u8],
     pub(crate) data: isize,
@@ -47,7 +47,7 @@ pub(crate) struct DecMel<'a> {
 
 impl<'a> DecMel<'a> {
     /// Port of `mel_read` (external/OpenJPH/src/core/coding/ojph_block_decoder32.cpp:93-152
-    /// @ OpenJPH 0.32.0): up to 32 more bits, unstuffed.
+    /// @ OpenJPH 0.33.0): up to 32 more bits, unstuffed.
     fn read(&mut self) {
         if self.bits > 32 {
             // there are enough bits in the tmp variable
@@ -106,7 +106,7 @@ impl<'a> DecMel<'a> {
     }
 
     /// Port of `mel_decode` (external/OpenJPH/src/core/coding/ojph_block_decoder32.cpp:170-208
-    /// @ OpenJPH 0.32.0): up to 8 runs of MEL events.
+    /// @ OpenJPH 0.33.0): up to 8 runs of MEL events.
     fn decode(&mut self) {
         const MEL_EXP: [i32; 13] = [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 4, 5];
         if self.bits < 6 {
@@ -140,7 +140,7 @@ impl<'a> DecMel<'a> {
     }
 
     /// Port of `mel_init` (external/OpenJPH/src/core/coding/ojph_block_decoder32.cpp:221-251
-    /// @ OpenJPH 0.32.0).
+    /// @ OpenJPH 0.33.0).
     pub(crate) fn init(bbuf: &'a [u8], lcup: i32, scup: i32) -> Self {
         let mut m = DecMel {
             buf: bbuf,
@@ -179,7 +179,7 @@ impl<'a> DecMel<'a> {
     }
 
     /// Port of `mel_get_run` (external/OpenJPH/src/core/coding/ojph_block_decoder32.cpp:260-269
-    /// @ OpenJPH 0.32.0).
+    /// @ OpenJPH 0.33.0).
     pub(crate) fn get_run(&mut self) -> i32 {
         if self.num_runs == 0 {
             // if no runs, decode more bit from MEL segment
@@ -193,7 +193,7 @@ impl<'a> DecMel<'a> {
 }
 
 /// Port of `rev_struct` (external/OpenJPH/src/core/coding/ojph_block_decoder32.cpp:275-284
-/// @ OpenJPH 0.32.0): a stream read backwards, the VLC or the MagRef segment.
+/// @ OpenJPH 0.33.0): a stream read backwards, the VLC or the MagRef segment.
 pub(crate) struct Rev<'a> {
     pub(crate) buf: &'a [u8],
     pub(crate) data: isize,
@@ -255,7 +255,7 @@ impl<'a> Rev<'a> {
     }
 
     /// Port of `rev_read` (external/OpenJPH/src/core/coding/ojph_block_decoder32.cpp:308-357
-    /// @ OpenJPH 0.32.0), and `rev_read_mrp` (lines 453-499), which is the same.
+    /// @ OpenJPH 0.33.0), and `rev_read_mrp` (lines 453-499), which is the same.
     fn read(&mut self) {
         // process 4 bytes at a time
         if self.bits > 32 {
@@ -267,7 +267,7 @@ impl<'a> Rev<'a> {
     }
 
     /// Port of `rev_init` (external/OpenJPH/src/core/coding/ojph_block_decoder32.cpp:374-405
-    /// @ OpenJPH 0.32.0): the VLC segment, from its end.
+    /// @ OpenJPH 0.33.0): the VLC segment, from its end.
     pub(crate) fn init_vlc(data: &'a [u8], lcup: i32, scup: i32) -> Self {
         // first byte has only the upper 4 bits
         let mut v = Rev {
@@ -306,7 +306,7 @@ impl<'a> Rev<'a> {
     }
 
     /// Port of `rev_fetch` (external/OpenJPH/src/core/coding/ojph_block_decoder32.cpp:415-424
-    /// @ OpenJPH 0.32.0), and `rev_fetch_mrp` (lines 551-560).
+    /// @ OpenJPH 0.33.0), and `rev_fetch_mrp` (lines 551-560).
     #[inline]
     pub(crate) fn fetch(&mut self) -> u32 {
         if self.bits < 32 {
@@ -321,7 +321,7 @@ impl<'a> Rev<'a> {
     }
 
     /// Port of `rev_advance` (external/OpenJPH/src/core/coding/ojph_block_decoder32.cpp:433-439
-    /// @ OpenJPH 0.32.0), and `rev_advance_mrp` (lines 569-575).
+    /// @ OpenJPH 0.33.0), and `rev_advance_mrp` (lines 569-575).
     #[inline]
     pub(crate) fn advance(&mut self, num_bits: u32) -> u32 {
         self.tmp >>= num_bits; // remove bits
@@ -330,7 +330,7 @@ impl<'a> Rev<'a> {
     }
 
     /// Port of `rev_init_mrp` (external/OpenJPH/src/core/coding/ojph_block_decoder32.cpp:517-541
-    /// @ OpenJPH 0.32.0): the MagRef segment, from its end.
+    /// @ OpenJPH 0.33.0): the MagRef segment, from its end.
     pub(crate) fn init_mrp(data: &'a [u8], lcup: i32, len2: i32) -> Self {
         let mut m = Rev {
             buf: data,
@@ -366,7 +366,7 @@ impl<'a> Rev<'a> {
 }
 
 /// Port of `frwd_struct32` (external/OpenJPH/src/core/coding/ojph_block_decoder32.cpp:582-588
-/// @ OpenJPH 0.32.0): a stream read forwards, the MagSgn (fed with `X` = 0xFF past its end) or
+/// @ OpenJPH 0.33.0): a stream read forwards, the MagSgn (fed with `X` = 0xFF past its end) or
 /// the SigProp (0) segment.
 pub(crate) struct Frwd<'a, const X: u32> {
     pub(crate) buf: &'a [u8],
@@ -379,7 +379,7 @@ pub(crate) struct Frwd<'a, const X: u32> {
 
 impl<'a, const X: u32> Frwd<'a, X> {
     /// Port of `frwd_read` (external/OpenJPH/src/core/coding/ojph_block_decoder32.cpp:609-653
-    /// @ OpenJPH 0.32.0).
+    /// @ OpenJPH 0.33.0).
     fn read(&mut self) {
         let mut val: u32;
         if self.size > 3 {
@@ -423,7 +423,7 @@ impl<'a, const X: u32> Frwd<'a, X> {
     }
 
     /// Port of `frwd_init` (external/OpenJPH/src/core/coding/ojph_block_decoder32.cpp:666-689
-    /// @ OpenJPH 0.32.0).
+    /// @ OpenJPH 0.33.0).
     pub(crate) fn init(data: &'a [u8], start: isize, size: i32) -> Self {
         let mut m = Frwd {
             buf: data,
@@ -455,7 +455,7 @@ impl<'a, const X: u32> Frwd<'a, X> {
     }
 
     /// Port of `frwd_advance` (external/OpenJPH/src/core/coding/ojph_block_decoder32.cpp:698-703
-    /// @ OpenJPH 0.32.0).
+    /// @ OpenJPH 0.33.0).
     #[inline]
     pub(crate) fn advance(&mut self, num_bits: u32) {
         self.tmp >>= num_bits; // consume num_bits
@@ -463,7 +463,7 @@ impl<'a, const X: u32> Frwd<'a, X> {
     }
 
     /// Port of `frwd_fetch` (external/OpenJPH/src/core/coding/ojph_block_decoder32.cpp:714-723
-    /// @ OpenJPH 0.32.0).
+    /// @ OpenJPH 0.33.0).
     #[inline]
     pub(crate) fn fetch(&mut self) -> u32 {
         if self.bits < 32 {
@@ -510,7 +510,7 @@ static MODIFY_CODE: AtomicBool = AtomicBool::new(false);
 static TRUNCATE_SPP_MRP: AtomicBool = AtomicBool::new(false);
 
 /// Port of `ojph_decode_codeblock32`
-/// (external/OpenJPH/src/core/coding/ojph_block_decoder32.cpp:742-1614 @ OpenJPH 0.32.0): a codeblock of `width` x `height` samples decoded into
+/// (external/OpenJPH/src/core/coding/ojph_block_decoder32.cpp:742-1614 @ OpenJPH 0.33.0): a codeblock of `width` x `height` samples decoded into
 /// `decoded_data` (rows `stride` apart), as sign and magnitude, the magnitude's bin center
 /// set; false when the codeblock cannot be decoded. Upstream's warnings that show once per
 /// process show once per process here too.

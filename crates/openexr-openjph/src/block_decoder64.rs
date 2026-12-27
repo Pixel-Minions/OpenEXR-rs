@@ -2,7 +2,7 @@
 // Copyright (c) 2022, Aous Naman
 
 //! Port of `ojph_block_decoder64.cpp`
-//! (external/OpenJPH/src/core/coding/ojph_block_decoder64.cpp:1-1662 @ OpenJPH 0.32.0): the
+//! (external/OpenJPH/src/core/coding/ojph_block_decoder64.cpp:1-1662 @ OpenJPH 0.33.0): the
 //! HT block decoder for samples of up to 63 magnitude bits. Its MEL decoder and MagRef reader
 //! are the 32-bit decoder's (`block_decoder32`); its VLC and MagSgn readers take a byte at a
 //! time, and its u values may carry an extension.
@@ -16,7 +16,7 @@ const FILE: &str = "ojph_block_decoder64.cpp";
 
 impl<'a> Rev<'a> {
     /// Port of `rev_read8` (external/OpenJPH/src/core/coding/ojph_block_decoder64.cpp:304-321
-    /// @ OpenJPH 0.32.0): one more byte, 0 past the segment's start.
+    /// @ OpenJPH 0.33.0): one more byte, 0 past the segment's start.
     fn read8(&mut self) {
         let mut val: u8 = 0; // insert 0s at the end -- the standard says that the
         // VLC segment can be a fraction of a byte
@@ -34,7 +34,7 @@ impl<'a> Rev<'a> {
     }
 
     /// Port of `rev_init8` (external/OpenJPH/src/core/coding/ojph_block_decoder64.cpp:342-356
-    /// @ OpenJPH 0.32.0): the VLC segment, from its end.
+    /// @ OpenJPH 0.33.0): the VLC segment, from its end.
     fn init_vlc8(data: &'a [u8], lcup: i32, scup: i32) -> Self {
         let mut v = Rev {
             buf: data,
@@ -56,7 +56,7 @@ impl<'a> Rev<'a> {
     }
 
     /// Port of `rev_fetch64` (external/OpenJPH/src/core/coding/ojph_block_decoder64.cpp:370-376
-    /// @ OpenJPH 0.32.0).
+    /// @ OpenJPH 0.33.0).
     #[inline]
     fn fetch64(&mut self) -> u64 {
         while self.bits <= 56 {
@@ -66,7 +66,7 @@ impl<'a> Rev<'a> {
     }
 
     /// Port of `rev_advance64`
-    /// (external/OpenJPH/src/core/coding/ojph_block_decoder64.cpp:384-391 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/coding/ojph_block_decoder64.cpp:384-391 @ OpenJPH 0.33.0).
     #[inline]
     fn advance64(&mut self, num_bits: u32) -> u64 {
         self.tmp >>= num_bits; // remove bits
@@ -77,7 +77,7 @@ impl<'a> Rev<'a> {
 
 impl<'a> Frwd<'a, 0xFF> {
     /// Port of `frwd_read8` (external/OpenJPH/src/core/coding/ojph_block_decoder64.cpp:624-638
-    /// @ OpenJPH 0.32.0): one more byte, 0xFF past the segment's end.
+    /// @ OpenJPH 0.33.0): one more byte, 0xFF past the segment's end.
     fn read8(&mut self) {
         let mut val: u8 = 0xFF;
         if self.size > 0 {
@@ -94,7 +94,7 @@ impl<'a> Frwd<'a, 0xFF> {
     }
 
     /// Port of `frwd_init8` (external/OpenJPH/src/core/coding/ojph_block_decoder64.cpp:689-698
-    /// @ OpenJPH 0.32.0).
+    /// @ OpenJPH 0.33.0).
     fn init8(data: &'a [u8], size: i32) -> Self {
         let mut m = Frwd {
             buf: data,
@@ -109,7 +109,7 @@ impl<'a> Frwd<'a, 0xFF> {
     }
 
     /// Port of `frwd_fetch64` (external/OpenJPH/src/core/coding/ojph_block_decoder64.cpp:741-747
-    /// @ OpenJPH 0.32.0).
+    /// @ OpenJPH 0.33.0).
     #[inline]
     fn fetch64(&mut self) -> u64 {
         while self.bits <= 56 {
@@ -154,7 +154,7 @@ fn low_mask(m_n: u32) -> u32 {
 }
 
 /// Port of `ojph_decode_codeblock64`
-/// (external/OpenJPH/src/core/coding/ojph_block_decoder64.cpp:766-1661 @ OpenJPH 0.32.0): a codeblock of `width` x `height` samples decoded into
+/// (external/OpenJPH/src/core/coding/ojph_block_decoder64.cpp:766-1661 @ OpenJPH 0.33.0): a codeblock of `width` x `height` samples decoded into
 /// `decoded_data` (rows `stride` apart), as sign and magnitude, the magnitude's bin center
 /// set; false when the codeblock cannot be decoded. Upstream's warnings that show once per
 /// process show once per process here too.

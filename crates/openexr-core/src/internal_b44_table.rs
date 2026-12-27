@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright (c) DreamWorks Animation LLC and Contributors of the OpenEXR Project.
 
-//! Port of `internal_b44_table.c` (src/lib/OpenEXRCore/internal_b44_table.c:1-15 @ v3.5.3) and
-//! of `internal_b44_table_init.c` (src/lib/OpenEXRCore/internal_b44_table_init.c:1-57 @ v3.5.3):
+//! Port of `internal_b44_table.c` (src/lib/OpenEXRCore/internal_b44_table.c:1-15 @ v3.5.5) and
+//! of `internal_b44_table_init.c` (src/lib/OpenEXRCore/internal_b44_table_init.c:1-57 @ v3.5.5):
 //! B44's tables for perceptually linear channels, the half values mapped through
 //! `exp (x / 8)` and `8 log (x)`. They are computed once, with the platform C runtime's `expf`
 //! and `logf` (which `f32::exp` and `f32::ln` call), as upstream computes them.
@@ -18,7 +18,7 @@ pub(crate) struct B44Tables {
 }
 
 /// Port of `b44_convertFromLinear` (src/lib/OpenEXRCore/internal_b44_table_init.c:16-27
-/// @ v3.5.3).
+/// @ v3.5.5).
 fn b44_convert_from_linear(x: u16) -> u16 {
     if (x & 0x7c00) == 0x7c00 {
         // infinity/nan?
@@ -34,7 +34,7 @@ fn b44_convert_from_linear(x: u16) -> u16 {
 }
 
 /// Port of `b44_convertToLinear` (src/lib/OpenEXRCore/internal_b44_table_init.c:29-39
-/// @ v3.5.3).
+/// @ v3.5.5).
 fn b44_convert_to_linear(x: u16) -> u16 {
     if (x & 0x7c00) == 0x7c00 {
         // infinity/nan?
@@ -50,7 +50,7 @@ fn b44_convert_to_linear(x: u16) -> u16 {
 }
 
 /// Port of `exrcore_ensure_b44_tables` and `init_b44_tables`
-/// (src/lib/OpenEXRCore/internal_b44_table_init.c:42-57 @ v3.5.3): the tables, made on first
+/// (src/lib/OpenEXRCore/internal_b44_table_init.c:42-57 @ v3.5.5): the tables, made on first
 /// use.
 pub(crate) fn exrcore_ensure_b44_tables() -> &'static B44Tables {
     static TABLES: OnceLock<B44Tables> = OnceLock::new();

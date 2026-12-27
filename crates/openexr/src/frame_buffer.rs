@@ -9,7 +9,7 @@
 //! buffers each pixel of the channel goes. Several slices can share a buffer (interleaved
 //! pixels), which C++ does with pointers and Rust does with byte offsets into the buffer.
 //! A sample's place is the C++ library's (`Slice::Make`, src/lib/OpenEXR/ImfFrameBuffer.cpp:
-//! 46-96 @ v3.5.3): `(x / x_sampling) * x_stride + (y / y_sampling) * y_stride` from the
+//! 46-96 @ v3.5.5): `(x / x_sampling) * x_stride + (y / y_sampling) * y_stride` from the
 //! slice's base, C's integer division truncating toward zero.
 
 use std::collections::BTreeMap;

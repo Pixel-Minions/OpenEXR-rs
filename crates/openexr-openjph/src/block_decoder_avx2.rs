@@ -2,7 +2,7 @@
 // Copyright (c) 2019, Aous Naman
 
 //! Port of `ojph_block_decoder_avx2.cpp`
-//! (external/OpenJPH/src/core/coding/ojph_block_decoder_avx2.cpp:1-1976 @ OpenJPH 0.32.0): the
+//! (external/OpenJPH/src/core/coding/ojph_block_decoder_avx2.cpp:1-1976 @ OpenJPH 0.33.0): the
 //! HT block decoder upstream chooses at `X86_CPU_EXT_LEVEL_AVX2` and above
 //! (`codeblock_fun::init`), in AVX2. Its streams are first de-stuffed into flat buffers and
 //! read at absolute bit positions; the MEL decoder is the generic one's
@@ -26,7 +26,7 @@ use crate::message::{Arg, warn};
 const FILE: &str = "ojph_block_decoder_avx2.cpp";
 
 /// Port of `destuff_frwd` (external/OpenJPH/src/core/coding/ojph_block_decoder_avx2.cpp:290-359
-/// @ OpenJPH 0.32.0): the forward stream at `src` (`size` bytes) de-stuffed into `dst`, at
+/// @ OpenJPH 0.33.0): the forward stream at `src` (`size` bytes) de-stuffed into `dst`, at
 /// most `cap + 1` bytes and then 64 bytes of `X`; returns the clamp offset.
 ///
 /// # Safety
@@ -101,7 +101,7 @@ unsafe fn destuff_frwd<const X: u32>(src: *const u8, size: i32, dst: *mut u8, ca
 }
 
 /// Port of `dfetch` (external/OpenJPH/src/core/coding/ojph_block_decoder_avx2.cpp:375-387
-/// @ OpenJPH 0.32.0): the 128 bits at bit `pos` of a de-stuffed buffer, its offset clamped.
+/// @ OpenJPH 0.33.0): the 128 bits at bit `pos` of a de-stuffed buffer, its offset clamped.
 ///
 /// # Safety
 /// `dbuf` holds `limit + 24` bytes.
@@ -125,7 +125,7 @@ unsafe fn dfetch(dbuf: *const u8, limit: u32, pos: u32) -> __m128i {
 }
 
 /// Port of `dfetch64` (external/OpenJPH/src/core/coding/ojph_block_decoder_avx2.cpp:400-408
-/// @ OpenJPH 0.32.0).
+/// @ OpenJPH 0.33.0).
 ///
 /// # Safety
 /// `dbuf` holds `limit + 8` bytes.
@@ -139,7 +139,7 @@ unsafe fn dfetch64(dbuf: *const u8, limit: u32, pos: u32) -> u64 {
 }
 
 /// Port of `drefill` (external/OpenJPH/src/core/coding/ojph_block_decoder_avx2.cpp:429-439
-/// @ OpenJPH 0.32.0).
+/// @ OpenJPH 0.33.0).
 ///
 /// # Safety
 /// `dbuf` holds `limit + 8` bytes.
@@ -154,7 +154,7 @@ unsafe fn drefill(val: &mut u64, bits: &mut u32, off: &mut u32, dbuf: *const u8,
 }
 
 /// Port of `dconsume` (external/OpenJPH/src/core/coding/ojph_block_decoder_avx2.cpp:448-453
-/// @ OpenJPH 0.32.0).
+/// @ OpenJPH 0.33.0).
 #[inline]
 fn dconsume(val: &mut u64, bits: &mut u32, num_bits: u32) {
     *val >>= num_bits;
@@ -162,7 +162,7 @@ fn dconsume(val: &mut u64, bits: &mut u32, num_bits: u32) {
 }
 
 /// Port of `destuff_rev` (external/OpenJPH/src/core/coding/ojph_block_decoder_avx2.cpp:485-567
-/// @ OpenJPH 0.32.0): a backward stream, its last byte at `p`, de-stuffed into `dst`.
+/// @ OpenJPH 0.33.0): a backward stream, its last byte at `p`, de-stuffed into `dst`.
 ///
 /// # Safety
 /// `p` and the `size - 1` bytes before it are readable (with `p[1]` when `size >= 16`), and
@@ -274,7 +274,7 @@ unsafe fn destuff_rev(
 }
 
 /// Port of `destuff_vlc` (external/OpenJPH/src/core/coding/ojph_block_decoder_avx2.cpp:585-595
-/// @ OpenJPH 0.32.0).
+/// @ OpenJPH 0.33.0).
 ///
 /// # Safety
 /// `data` holds `lcup` bytes, `2 <= scup <= lcup`, and `dst` holds `cap + 65` bytes.
@@ -293,7 +293,7 @@ unsafe fn destuff_vlc(data: *const u8, lcup: i32, scup: i32, dst: *mut u8, cap: 
 }
 
 /// Port of `destuff_mrp` (external/OpenJPH/src/core/coding/ojph_block_decoder_avx2.cpp:612-618
-/// @ OpenJPH 0.32.0).
+/// @ OpenJPH 0.33.0).
 ///
 /// # Safety
 /// `data` holds `lcup + len2` bytes, and `dst` holds `cap + 65` bytes.
@@ -314,7 +314,7 @@ unsafe fn destuff_mrp(data: *const u8, lcup: i32, len2: i32, dst: *mut u8, cap: 
 }
 
 /// Port of `decode_two_quad32_avx2`
-/// (external/OpenJPH/src/core/coding/ojph_block_decoder_avx2.cpp:630-726 @ OpenJPH 0.32.0).
+/// (external/OpenJPH/src/core/coding/ojph_block_decoder_avx2.cpp:630-726 @ OpenJPH 0.33.0).
 ///
 /// # Safety
 /// `dbuf` holds `limit + 24` bytes.
@@ -440,7 +440,7 @@ unsafe fn decode_two_quad32_avx2(
 }
 
 /// Port of `decode_four_quad16`
-/// (external/OpenJPH/src/core/coding/ojph_block_decoder_avx2.cpp:740-867 @ OpenJPH 0.32.0).
+/// (external/OpenJPH/src/core/coding/ojph_block_decoder_avx2.cpp:740-867 @ OpenJPH 0.33.0).
 ///
 /// # Safety
 /// `dbuf` holds `limit + 24` bytes.
@@ -642,7 +642,7 @@ unsafe fn decode_four_quad16(
 }
 
 /// Port of `avx2_lzcnt_epi32`
-/// (external/OpenJPH/src/core/coding/ojph_block_decoder_avx2.cpp:870-880 @ OpenJPH 0.32.0).
+/// (external/OpenJPH/src/core/coding/ojph_block_decoder_avx2.cpp:870-880 @ OpenJPH 0.33.0).
 #[target_feature(enable = "avx2")]
 #[inline]
 fn avx2_lzcnt_epi32(v: __m256i) -> __m256i {
@@ -664,7 +664,7 @@ const DBUF32: usize = 4096 * 32 / 8 + 72;
 const V_N_SIZE: usize = 512 + 16;
 
 /// Port of `decode_cb_step2_16bit`
-/// (external/OpenJPH/src/core/coding/ojph_block_decoder_avx2.cpp:908-1030 @ OpenJPH 0.32.0).
+/// (external/OpenJPH/src/core/coding/ojph_block_decoder_avx2.cpp:908-1030 @ OpenJPH 0.33.0).
 ///
 /// # Safety
 /// As [`ojph_decode_codeblock_avx2`]'s checks guarantee: `scratch` holds the quad rows read,
@@ -849,7 +849,7 @@ unsafe fn decode_cb_step2_16bit(
 }
 
 /// Port of `decode_cb_step2_32bit`
-/// (external/OpenJPH/src/core/coding/ojph_block_decoder_avx2.cpp:1040-1158 @ OpenJPH 0.32.0).
+/// (external/OpenJPH/src/core/coding/ojph_block_decoder_avx2.cpp:1040-1158 @ OpenJPH 0.33.0).
 ///
 /// # Safety
 /// As [`decode_cb_step2_16bit`].
@@ -1024,7 +1024,7 @@ fn spread16(bits: u32) -> __m128i {
 }
 
 /// Port of `decode_cb_spp_mrp`
-/// (external/OpenJPH/src/core/coding/ojph_block_decoder_avx2.cpp:1167-1560 @ OpenJPH 0.32.0):
+/// (external/OpenJPH/src/core/coding/ojph_block_decoder_avx2.cpp:1167-1560 @ OpenJPH 0.33.0):
 /// the significance propagation and magnitude refinement passes.
 ///
 /// # Safety
@@ -1392,7 +1392,7 @@ fn tget<T: Copy>(tbl: &[T], i: usize) -> T {
 }
 
 /// Port of `decode_cb_step1_vlc`
-/// (external/OpenJPH/src/core/coding/ojph_block_decoder_avx2.cpp:1568-1817 @ OpenJPH 0.32.0):
+/// (external/OpenJPH/src/core/coding/ojph_block_decoder_avx2.cpp:1568-1817 @ OpenJPH 0.33.0):
 /// the VLC and MEL segments decoded into `scratch`, two entries (inf, u_q) per quad.
 ///
 /// # Safety
@@ -1679,7 +1679,7 @@ thread_local! {
 }
 
 /// Port of `ojph_decode_codeblock_avx2`
-/// (external/OpenJPH/src/core/coding/ojph_block_decoder_avx2.cpp:1819-1972 @ OpenJPH 0.32.0):
+/// (external/OpenJPH/src/core/coding/ojph_block_decoder_avx2.cpp:1819-1972 @ OpenJPH 0.33.0):
 /// decodes one codeblock, the cleanup, significance propagation and magnitude refinement
 /// passes. `None` when the buffers cannot hold every access upstream makes (the caller
 /// then uses the generic decoder; the codeblock layer always gives enough).

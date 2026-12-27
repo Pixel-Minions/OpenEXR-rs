@@ -8,7 +8,7 @@ pixels come back bit for bit where the format is lossless.
 For every compression the wheel offers, on a scanline and a tiled part, it writes three channels
 (every half bit pattern; random float and uint bit patterns from a fixed seed), reads them back
 and compares the bits. Where the format is lossless for that pixel type (exr_compression_is_lossy
-and the codecs' own rules, upstream src/lib/OpenEXRCore/compression.c:481-496 @ v3.5.3), a single
+and the codecs' own rules, upstream src/lib/OpenEXRCore/compression.c:481-496 @ v3.5.5), a single
 differing bit fails the check. It also writes each file twice and requires identical bytes, and
 reports each file's SHA-256 so two machines can be compared. Every <image> is opened and its
 parts listed (or the wheel's error reported).

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `decoding.c` (src/lib/OpenEXRCore/decoding.c:1-783 @ v3.5.3) and of
+//! Port of `decoding.c` (src/lib/OpenEXRCore/decoding.c:1-783 @ v3.5.5) and of
 //! `exr_decode_pipeline_t` (`openexr_decode.h`): reading a chunk, decompressing it and
 //! unpacking it into the caller's buffers.
 //!
@@ -25,17 +25,17 @@ use crate::errors::ErrorCode;
 use crate::internal_xdr::one_to_native32;
 use crate::openexr_attr::{AttributeType, Compression, PixelType, Storage};
 
-/// Port of `EXR_DECODE_SAMPLE_COUNTS_AS_INDIVIDUAL` (src/lib/OpenEXRCore/openexr_decode.h:28 @ v3.5.3):
+/// Port of `EXR_DECODE_SAMPLE_COUNTS_AS_INDIVIDUAL` (src/lib/OpenEXRCore/openexr_decode.h:28 @ v3.5.5):
 /// decode the sample count table to individual counts, with the total at the end.
 pub const EXR_DECODE_SAMPLE_COUNTS_AS_INDIVIDUAL: u16 = 1 << 0;
-/// Port of `EXR_DECODE_NON_IMAGE_DATA_AS_POINTERS` (src/lib/OpenEXRCore/openexr_decode.h:50 @ v3.5.3).
+/// Port of `EXR_DECODE_NON_IMAGE_DATA_AS_POINTERS` (src/lib/OpenEXRCore/openexr_decode.h:50 @ v3.5.5).
 pub const EXR_DECODE_NON_IMAGE_DATA_AS_POINTERS: u16 = 1 << 1;
-/// Port of `EXR_DECODE_SAMPLE_DATA_ONLY` (src/lib/OpenEXRCore/openexr_decode.h:55 @ v3.5.3): only read
+/// Port of `EXR_DECODE_SAMPLE_DATA_ONLY` (src/lib/OpenEXRCore/openexr_decode.h:55 @ v3.5.5): only read
 /// the sample table of non-image (deep) data.
 pub const EXR_DECODE_SAMPLE_DATA_ONLY: u16 = 1 << 2;
 
 /// A stage of the pipeline: `read_fn`, `decompress_fn`, `realloc_nonimage_data_fn` and
-/// `unpack_and_convert_fn` (src/lib/OpenEXRCore/openexr_decode.h:223-258 @ v3.5.3), given the
+/// `unpack_and_convert_fn` (src/lib/OpenEXRCore/openexr_decode.h:223-258 @ v3.5.5), given the
 /// run's output buffers.
 pub type DecodeFn = for<'c> fn(&mut DecodePipeline<'c>, &mut [&mut [u8]]) -> Result<(), Error>;
 
@@ -52,7 +52,7 @@ pub enum Aliased {
     Own(Vec<u8>),
 }
 
-/// Port of `exr_decode_pipeline_t` (src/lib/OpenEXRCore/openexr_decode.h:64-292 @ v3.5.3).
+/// Port of `exr_decode_pipeline_t` (src/lib/OpenEXRCore/openexr_decode.h:64-292 @ v3.5.5).
 #[derive(Default)]
 pub struct DecodePipeline<'c> {
     /// The output channel information for this chunk.
@@ -149,7 +149,7 @@ impl<'c> DecodePipeline<'c> {
     }
 }
 
-/// Port of `internal_decode_alloc_buffer` (src/lib/OpenEXRCore/coding.c:228-275 @ v3.5.3):
+/// Port of `internal_decode_alloc_buffer` (src/lib/OpenEXRCore/coding.c:228-275 @ v3.5.5):
 /// makes `buf` at least `newsz` bytes, keeping a buffer that is large enough. "We might have a
 /// zero size here due to y sampling on a scanline image where there is an attempt to read
 /// that portion of the image. Just shortcut here and handle at a higher level where there is
@@ -196,7 +196,7 @@ fn recycle_aliased(b: Aliased) {
     }
 }
 
-/// Port of `update_pack_unpack_ptrs` (src/lib/OpenEXRCore/decoding.c:22-90 @ v3.5.3).
+/// Port of `update_pack_unpack_ptrs` (src/lib/OpenEXRCore/decoding.c:22-90 @ v3.5.5).
 fn update_pack_unpack_ptrs(decode: &mut DecodePipeline<'_>) -> Result<(), Error> {
     let stortype = Storage(i32::from(decode.chunk.type_));
     if stortype == Storage::DEEP_SCANLINE || stortype == Storage::DEEP_TILED {
@@ -229,7 +229,7 @@ fn update_pack_unpack_ptrs(decode: &mut DecodePipeline<'_>) -> Result<(), Error>
     Ok(())
 }
 
-/// Port of `read_uncompressed_direct` (src/lib/OpenEXRCore/decoding.c:92-150 @ v3.5.3): an
+/// Port of `read_uncompressed_direct` (src/lib/OpenEXRCore/decoding.c:92-150 @ v3.5.5): an
 /// uncompressed chunk read straight into planar output channels of the file's types.
 fn read_uncompressed_direct(
     decode: &mut DecodePipeline<'_>,
@@ -326,7 +326,7 @@ fn read_uncompressed_direct(
     Ok(())
 }
 
-/// Port of `default_read_chunk` (src/lib/OpenEXRCore/decoding.c:152-218 @ v3.5.3).
+/// Port of `default_read_chunk` (src/lib/OpenEXRCore/decoding.c:152-218 @ v3.5.5).
 pub(crate) fn default_read_chunk(
     decode: &mut DecodePipeline<'_>,
     _outs: &mut [&mut [u8]],
@@ -374,7 +374,7 @@ pub(crate) fn default_read_chunk(
     }
 }
 
-/// Port of `unpack_sample_table` (src/lib/OpenEXRCore/decoding.c:220-283 @ v3.5.3): the
+/// Port of `unpack_sample_table` (src/lib/OpenEXRCore/decoding.c:220-283 @ v3.5.5): the
 /// sample count table from the file's cumulative little-endian counts to native cumulative
 /// (or individual) counts, checked to be monotonic.
 fn unpack_sample_table(ctxt: &Context, decode: &mut DecodePipeline<'_>) -> Result<(), Error> {
@@ -432,7 +432,7 @@ fn unpack_sample_table(ctxt: &Context, decode: &mut DecodePipeline<'_>) -> Resul
 }
 
 impl Context {
-    /// Port of `exr_decoding_initialize` (src/lib/OpenEXRCore/decoding.c:287-359 @ v3.5.3): a
+    /// Port of `exr_decoding_initialize` (src/lib/OpenEXRCore/decoding.c:287-359 @ v3.5.5): a
     /// pipeline for chunk `cinfo` of part `part_index`, with the channel information filled
     /// in and no stages chosen yet.
     pub fn decoding_initialize(
@@ -483,7 +483,7 @@ impl Context {
     }
 
     /// Port of `exr_decoding_choose_default_routines` (src/lib/OpenEXRCore/decoding.c:361-523
-    /// @ v3.5.3): picks the read, decompress and unpack stages for the channels' outputs.
+    /// @ v3.5.5): picks the read, decompress and unpack stages for the channels' outputs.
     pub fn decoding_choose_default_routines(
         &self,
         part_index: i32,
@@ -668,7 +668,7 @@ impl Context {
         Ok(())
     }
 
-    /// Port of `exr_decoding_update` (src/lib/OpenEXRCore/decoding.c:527-559 @ v3.5.3): moves
+    /// Port of `exr_decoding_update` (src/lib/OpenEXRCore/decoding.c:527-559 @ v3.5.5): moves
     /// the pipeline to chunk `cinfo`, keeping its buffers.
     pub fn decoding_update(
         &self,
@@ -842,7 +842,7 @@ impl Context {
         Ok(())
     }
 
-    /// Port of `exr_decoding_destroy` (src/lib/OpenEXRCore/decoding.c:715-783 @ v3.5.3): frees
+    /// Port of `exr_decoding_destroy` (src/lib/OpenEXRCore/decoding.c:715-783 @ v3.5.5): frees
     /// the pipeline's buffers and resets it.
     pub fn decoding_destroy(&self, decode: &mut DecodePipeline<'_>) -> Result<(), Error> {
         // the buffers go back to the thread's pool, where upstream frees them

@@ -2,7 +2,7 @@
 // Copyright Contributors to the OpenEXR Project.
 
 //! `exr_copy_unset_attributes` and its `copy_attr` (src/lib/OpenEXRCore/part_attr.c:229-583
-//! @ v3.5.3): copy the attributes of one part that another part does not have yet.
+//! @ v3.5.5): copy the attributes of one part that another part does not have yet.
 
 use crate::attributes::{AttrId, AttrValue, Attribute, AttributeList};
 use crate::cfmt::Arg;
@@ -55,7 +55,7 @@ fn read_as(name: &[u8]) -> Option<AttributeType> {
     }
 }
 
-/// Port of `copy_attr` (src/lib/OpenEXRCore/part_attr.c:229-524 @ v3.5.3): adds a copy of
+/// Port of `copy_attr` (src/lib/OpenEXRCore/part_attr.c:229-524 @ v3.5.5): adds a copy of
 /// `srca` to `part`, caching a required attribute in its slot. A copy that fails is removed
 /// again. A required attribute whose value upstream reads as its required type, but which
 /// has another type, is refused (docs/improvements.md, U-6).
@@ -142,7 +142,7 @@ fn copy_attr(
     rv
 }
 
-/// The value copy of `copy_attr` (src/lib/OpenEXRCore/part_attr.c:436-496 @ v3.5.3), into the
+/// The value copy of `copy_attr` (src/lib/OpenEXRCore/part_attr.c:436-496 @ v3.5.5), into the
 /// zeroed value of the attribute just added with `srca`'s type. `deepImageState` has no case
 /// upstream, which refuses it as an invalid attribute; the port copies it, a deviation
 /// (docs/improvements.md, I-9).
@@ -171,7 +171,7 @@ fn copy_value(core: &ContextCore, dst: &mut AttrValue, srca: &Attribute) -> Resu
 }
 
 impl Context {
-    /// Port of `exr_copy_unset_attributes` (src/lib/OpenEXRCore/part_attr.c:528-583 @ v3.5.3):
+    /// Port of `exr_copy_unset_attributes` (src/lib/OpenEXRCore/part_attr.c:528-583 @ v3.5.5):
     /// copies each attribute of part `src_part_index` of `source` that part `part_index` does
     /// not have. (A NULL `source` is n/a, PLAN.md O8; to copy within this context, see
     /// [`Context::copy_unset_attributes_within`].)
@@ -218,7 +218,7 @@ impl Context {
     }
 
     /// The loop of `exr_copy_unset_attributes` (src/lib/OpenEXRCore/part_attr.c:553-578
-    /// @ v3.5.3). Upstream counts a lookup failing for another reason than a missing name as
+    /// @ v3.5.5). Upstream counts a lookup failing for another reason than a missing name as
     /// found; the port returns that error, a deviation (docs/improvements.md, I-12).
     fn copy_unset_from(&mut self, part_index: i32, src: &AttributeList) -> Result<(), Error> {
         let Context {

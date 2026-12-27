@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: BSD-2-Clause
 // Copyright (c) 2019, Aous Naman
 
-//! Port of `ojph_mem.h` (external/OpenJPH/src/core/openjph/ojph_mem.h:1-290 @ OpenJPH 0.32.0)
-//! and `ojph_mem.cpp` (external/OpenJPH/src/core/others/ojph_mem.cpp:1-143 @ OpenJPH 0.32.0):
+//! Port of `ojph_mem.h` (external/OpenJPH/src/core/openjph/ojph_mem.h:1-290 @ OpenJPH 0.33.0)
+//! and `ojph_mem.cpp` (external/OpenJPH/src/core/others/ojph_mem.cpp:1-143 @ OpenJPH 0.33.0):
 //! line buffers. Upstream carves every buffer of a codestream out of one allocation
 //! (`mem_fixed_allocator`), each aligned to 64 bytes, with `pre_size` elements before it for
 //! the wavelet's extension; the port gives each line its own vector of the same layout, a
@@ -128,7 +128,7 @@ impl<T: Poolable + std::fmt::Debug> std::fmt::Debug for Pooled<T> {
     }
 }
 
-/// `line_buf`'s flags (external/OpenJPH/src/core/openjph/ojph_mem.h:163-171 @ OpenJPH 0.32.0).
+/// `line_buf`'s flags (external/OpenJPH/src/core/openjph/ojph_mem.h:163-171 @ OpenJPH 0.33.0).
 pub(crate) const LFT_UNDEFINED: u32 = 0x00;
 pub(crate) const LFT_32BIT: u32 = 0x04;
 pub(crate) const LFT_64BIT: u32 = 0x08;
@@ -145,7 +145,7 @@ pub(crate) enum LineData {
     F32(Pooled<f32>),
 }
 
-/// Port of `line_buf` (external/OpenJPH/src/core/openjph/ojph_mem.h:160-190 @ OpenJPH 0.32.0):
+/// Port of `line_buf` (external/OpenJPH/src/core/openjph/ojph_mem.h:160-190 @ OpenJPH 0.33.0):
 /// a line of `size` samples with `pre_size` samples before it. `data` holds the samples from
 /// the first of the `pre_size` ones: sample `i` of the line is element `pre_size + i`.
 #[derive(Debug, Clone, Default)]
@@ -165,7 +165,7 @@ fn reserved(num_ele: usize, elem: usize) -> usize {
 
 impl LineBuf {
     /// Port of `line_buf::wrap` (external/OpenJPH/src/core/others/ojph_mem.cpp:53-80
-    /// @ OpenJPH 0.32.0) on a buffer of `post_alloc_data<si32>`: an integer line of 32 bits.
+    /// @ OpenJPH 0.33.0) on a buffer of `post_alloc_data<si32>`: an integer line of 32 bits.
     pub(crate) fn new_i32(num_ele: usize, pre_size: u32) -> Self {
         LineBuf {
             size: num_ele,

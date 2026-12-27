@@ -3,8 +3,8 @@
 
 //! The operating system's error text, as Core's default file streams put it into their
 //! messages (owner, 2026-11-07, PLAN.md O7): `FormatMessageA` on Windows
-//! (src/lib/OpenEXRCore/internal_win32_file_impl.h:20-63 @ v3.5.3) and `strerror` on Linux
-//! (src/lib/OpenEXRCore/internal_posix_file_impl.h @ v3.5.3).
+//! (src/lib/OpenEXRCore/internal_win32_file_impl.h:20-63 @ v3.5.5) and `strerror` on Linux
+//! (src/lib/OpenEXRCore/internal_posix_file_impl.h @ v3.5.5).
 //!
 //! This file is on `cargo xtask guards`' `unsafe` allowlist (PLAN.md D8). Each call passes
 //! only values it owns and copies the result out before releasing it.

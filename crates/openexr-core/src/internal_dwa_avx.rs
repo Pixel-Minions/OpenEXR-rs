@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! DWA's AVX inverse DCT (src/lib/OpenEXRCore/internal_dwa_simd.h:1360-1876 @ v3.5.3) with the
+//! DWA's AVX inverse DCT (src/lib/OpenEXRCore/internal_dwa_simd.h:1360-1876 @ v3.5.5) with the
 //! instructions themselves: the GCC inline assembly of `IDCT_AVX_BODY`, `dctInverse8x8_avx_0`
 //! to `_6` and `dctInverse8x8_avx_7`, instruction for instruction, as intrinsics on `__m256`
 //! registers. It is generated from the lane-by-lane emulation in `internal_dwa_simd.rs` (which
@@ -105,7 +105,7 @@ impl Ymm {
     }
 
     /// `IDCT_AVX_SETUP_2_ROWS` (src/lib/OpenEXRCore/internal_dwa_simd.h:1371-1386
-    /// @ v3.5.3): rows `2 * pair` and `2 * pair + 1`, the even columns of each into `dst0`
+    /// @ v3.5.5): rows `2 * pair` and `2 * pair + 1`, the even columns of each into `dst0`
     /// and the odd ones into `dst1`, one row per lane.
     #[target_feature(enable = "avx")]
     fn setup_2_rows(&mut self, data: &Block, dst0: usize, dst1: usize, pair: usize) {
@@ -115,7 +115,7 @@ impl Ymm {
         self.0[dst1] = _mm256_setr_ps(r0[1], r0[3], r0[5], r0[7], r1[1], r1[3], r1[5], r1[7]);
     }
 
-    /// `IDCT_AVX_MMULT_ROWS` (src/lib/OpenEXRCore/internal_dwa_simd.h:1388-1404 @ v3.5.3):
+    /// `IDCT_AVX_MMULT_ROWS` (src/lib/OpenEXRCore/internal_dwa_simd.h:1388-1404 @ v3.5.5):
     /// `src = (x0 m0 + x1 m1) + (x2 m2 + x3 m3)`, with the matrix columns in ymm8-11.
     #[target_feature(enable = "avx")]
     fn mmult_rows(&mut self, src: usize) {
@@ -136,7 +136,7 @@ impl Ymm {
     }
 
     /// `IDCT_AVX_EO_TO_ROW_HALVES` (src/lib/OpenEXRCore/internal_dwa_simd.h:1406-1410
-    /// @ v3.5.3).
+    /// @ v3.5.5).
     #[target_feature(enable = "avx")]
     fn eo_to_row_halves(&mut self, even: usize, odd: usize, front: usize, back: usize) {
         let y = &mut self.0;
@@ -148,7 +148,7 @@ impl Ymm {
 }
 
 /// Port of `IDCT_AVX_BODY` and `dctInverse8x8_avx_0` to `_6`
-/// (src/lib/OpenEXRCore/internal_dwa_simd.h:1421-1814 @ v3.5.3): the instructions of rows
+/// (src/lib/OpenEXRCore/internal_dwa_simd.h:1421-1814 @ v3.5.5): the instructions of rows
 /// `0..8 - zeroed_rows` (each wrapped in `ROWn ()` upstream), in order. Operands are named in
 /// Intel order: `vsubps %%ymmA, %%ymmB, %%ymmC` is `C = B - A`.
 #[target_feature(enable = "avx")]
@@ -413,7 +413,7 @@ fn avx_body(data: &mut Block, zeroed_rows: i32) {
 }
 
 /// Port of `dctInverse8x8_avx_7` (src/lib/OpenEXRCore/internal_dwa_simd.h:1816-1876
-/// @ v3.5.3): rows 0 and 1 through the row DCT, then row 0 times `a` into every row.
+/// @ v3.5.5): rows 0 and 1 through the row DCT, then row 0 times `a` into every row.
 #[target_feature(enable = "avx")]
 fn avx_7(data: &mut Block) {
     let mut r = Ymm::new();
@@ -497,7 +497,7 @@ fn blocks_avx2<const N: usize>(
         rows[c] = inverse(&halves[c], last[c], sse2);
     }
     if let [r, g, b] = &mut rows[..] {
-        // `csc709Inverse64` (internal_dwa_simd.h:133-180 @ v3.5.3)
+        // `csc709Inverse64` (internal_dwa_simd.h:133-180 @ v3.5.5)
         let c0 = _mm256_set1_ps(1.5747);
         let c1 = _mm256_set1_ps(1.8556);
         let c2 = _mm256_set1_ps(-0.1873);
@@ -556,7 +556,7 @@ fn inverse(half: &[u16; 64], last: i32, sse2: bool) -> [__m256; 8] {
     rows
 }
 
-/// `dctInverse8x8_sse2` (src/lib/OpenEXRCore/internal_dwa_simd.h:1082-1313 @ v3.5.3), its
+/// `dctInverse8x8_sse2` (src/lib/OpenEXRCore/internal_dwa_simd.h:1082-1313 @ v3.5.5), its
 /// operations in their order: two rows at a time, one a lane, in the first `pairs` pairs (the
 /// others are 0), then the eight columns at once. (`internal_dwa_simd::dct_inverse_8x8_sse2`
 /// is the port of it, four floats at a time.)

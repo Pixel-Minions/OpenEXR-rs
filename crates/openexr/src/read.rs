@@ -9,7 +9,7 @@
 //! a read either fails up front or writes only where the caller asked. Where the C++ library
 //! writes a missing channel's fill value one row early (a y-sampled fill slice whose read
 //! starts between samples: `ScanLineProcess::run_fill`, src/lib/OpenEXR/
-//! ImfScanLineInputFile.cpp:663-721 @ v3.5.3, starts at row `fbY / ySampling` for the first
+//! ImfScanLineInputFile.cpp:663-721 @ v3.5.5, starts at row `fbY / ySampling` for the first
 //! sampled line after `fbY`), each fill sample goes where its slice says.
 
 use openexr_core::Context;
@@ -78,7 +78,7 @@ impl<'f> InputPart<'f> {
         let (y1, y2) = if y2 < y1 { (y2, y1) } else { (y1, y2) };
         let dw = self.header().data_window();
         if y1 < dw.min.y || y2 > dw.max.y {
-            // ScanLineInputFile::Data::readPixels (ImfScanLineInputFile.cpp:416-447 @ v3.5.3)
+            // ScanLineInputFile::Data::readPixels (ImfScanLineInputFile.cpp:416-447 @ v3.5.5)
             return Err(invalid(format!(
                 "Tried to read scan line outside the image file's data window: {y1} - {y2} vs datawindow {} - {}",
                 dw.min.y, dw.max.y
@@ -88,7 +88,7 @@ impl<'f> InputPart<'f> {
             Storage::Scanline => self.read_scanlines(fb, dw, y1, y2),
             Storage::Tiled => {
                 // InputFile::Data::lockedSetFrameBuffer (src/lib/OpenEXR/ImfInputFile.cpp:
-                // 436-445 @ v3.5.3): refuses a tiled part whose chunk table Core does not
+                // 436-445 @ v3.5.5): refuses a tiled part whose chunk table Core does not
                 // validate, once a frame buffer names a channel
                 if fb.slices().next().is_some() {
                     self.ctx().validate_chunk_table(self.p()).map_err(core)?;
@@ -152,7 +152,7 @@ impl<'f> InputPart<'f> {
     }
 
     /// Port of `TiledInputFile::isValidLevel` (src/lib/OpenEXR/ImfTiledInputFile.cpp:457-467
-    /// @ v3.5.3).
+    /// @ v3.5.5).
     pub fn is_valid_level(&self, lx: i32, ly: i32) -> bool {
         let Ok((nx, ny)) = self.num_levels() else {
             return false;
@@ -226,7 +226,7 @@ impl<'f> InputPart<'f> {
     }
 
     /// Port of `ScanLineInputFile::Data::readPixels`
-    /// (src/lib/OpenEXR/ImfScanLineInputFile.cpp:416-520 @ v3.5.3): each chunk of the lines
+    /// (src/lib/OpenEXR/ImfScanLineInputFile.cpp:416-520 @ v3.5.5): each chunk of the lines
     /// a unit, decoded on the file's threads (`LineBufferTask`, lines 522-545) or one after
     /// another.
     fn read_scanlines(&self, fb: &mut FrameBuffer<'_>, dw: Box2i, y1: i32, y2: i32) -> Result<()> {
@@ -261,7 +261,7 @@ impl<'f> InputPart<'f> {
     }
 
     /// Lines `y1..=y2` of a tiled part's level 0: port of `InputFile::Data::
-    /// bufferedReadPixels` (src/lib/OpenEXR/ImfInputFile.cpp:537-618 @ v3.5.3). The whole
+    /// bufferedReadPixels` (src/lib/OpenEXR/ImfInputFile.cpp:537-618 @ v3.5.5). The whole
     /// part is read tile by tile into `fb`; part of it, a row of tiles at a time into a
     /// buffer of the slices' types (`lockedSetFrameBuffer`'s cached frame buffer, lines
     /// 413-466), whose lines in the range are copied to `fb` (`copyCachedBuffer`, lines
@@ -347,7 +347,7 @@ impl<'f> InputPart<'f> {
     }
 
     /// Reads tiles `dx` by `dy` of `level`: port of `TiledInputFile::Data::readTiles`
-    /// (src/lib/OpenEXR/ImfTiledInputFile.cpp:763-838 @ v3.5.3), each row of tiles a unit,
+    /// (src/lib/OpenEXR/ImfTiledInputFile.cpp:763-838 @ v3.5.5), each row of tiles a unit,
     /// decoded on the file's threads (`TileBufferTask`, lines 840-861) or one after another.
     fn read_tile_range(
         &self,
@@ -394,7 +394,7 @@ impl<'f> InputPart<'f> {
     /// The slices of `fb` the part lacks (to fill), after checking that every slice's samples
     /// for columns `x1..=x2` and lines `y1..=y2` fit its buffer and that each channel the part
     /// has is sampled as its slice (`ScanLineInputFile::setFrameBuffer`,
-    /// src/lib/OpenEXR/ImfScanLineInputFile.cpp:243-280 @ v3.5.3).
+    /// src/lib/OpenEXR/ImfScanLineInputFile.cpp:243-280 @ v3.5.5).
     fn check_frame_buffer(
         &self,
         fb: &FrameBuffer<'_>,
@@ -515,9 +515,9 @@ impl<'f> InputPart<'f> {
     /// Decodes one chunk into `outs`, its first kept line `skip` lines down and its last
     /// `ignore` lines up from the chunk's edges, the first kept pixel at `at`; then fills the
     /// slices the part lacks. Port of `ScanLineProcess::run_decode` and `update_pointers`
-    /// (src/lib/OpenEXR/ImfScanLineInputFile.cpp:547-661 @ v3.5.3) and of
+    /// (src/lib/OpenEXR/ImfScanLineInputFile.cpp:547-661 @ v3.5.5) and of
     /// `TileProcess::run_decode` and `update_pointers`
-    /// (src/lib/OpenEXR/ImfTiledInputFile.cpp:863-963 @ v3.5.3), which differ only in where a
+    /// (src/lib/OpenEXR/ImfTiledInputFile.cpp:863-963 @ v3.5.5), which differ only in where a
     /// chunk starts.
     fn decode_chunk<'c>(
         &self,
@@ -652,7 +652,7 @@ fn bands(slices: &[(Vec<u8>, Slice)], units: &[Unit], nbuf: usize) -> Option<Vec
 }
 
 /// `TileProcess::update_pointers` and `run_fill` (src/lib/OpenEXR/ImfTiledInputFile.cpp:
-/// 944-945, 973-974 @ v3.5.3) refuse sampled slices.
+/// 944-945, 973-974 @ v3.5.5) refuse sampled slices.
 fn no_subsampling(fb: &FrameBuffer<'_>) -> Result<()> {
     if fb
         .slices()

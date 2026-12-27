@@ -941,7 +941,7 @@ cmd_bench (int argc, char** argv)
             CHECK (exr_add_part (out, NULL, st, &idx));
             CHECK (exr_copy_unset_attributes (out, idx, in, 0));
             CHECK (exr_set_compression (out, idx, comp));
-            /* no chunk is written, so none in order: RANDOM_Y lets each encode (chunk.c:2415) */
+            /* no chunk is written, so none in order: RANDOM_Y lets each encode (chunk.c:2414) */
             CHECK (exr_set_lineorder (out, idx, EXR_LINEORDER_RANDOM_Y));
             for (int i = 3; i + 1 < argc; i += 2)
             {

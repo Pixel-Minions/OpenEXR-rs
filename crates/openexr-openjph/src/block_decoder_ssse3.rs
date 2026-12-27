@@ -2,7 +2,7 @@
 // Copyright (c) 2019, Aous Naman
 
 //! Port of `ojph_block_decoder_ssse3.cpp`
-//! (external/OpenJPH/src/core/coding/ojph_block_decoder_ssse3.cpp:1-2070 @ OpenJPH 0.32.0):
+//! (external/OpenJPH/src/core/coding/ojph_block_decoder_ssse3.cpp:1-2070 @ OpenJPH 0.33.0):
 //! the HT block decoder upstream chooses from `X86_CPU_EXT_LEVEL_SSSE3` below AVX2
 //! (`codeblock_fun::init`; built with `-mssse3`), in SSSE3. Its MEL and backward (VLC and
 //! MagRef) readers are the generic decoder's ([`DecMel`], [`Rev`]: upstream's are the same
@@ -26,7 +26,7 @@ use crate::message::{Arg, warn};
 const FILE: &str = "ojph_block_decoder_ssse3.cpp";
 
 /// Port of `frwd_struct_ssse3`
-/// (external/OpenJPH/src/core/coding/ojph_block_decoder_ssse3.cpp:584-590 @ OpenJPH 0.32.0).
+/// (external/OpenJPH/src/core/coding/ojph_block_decoder_ssse3.cpp:584-590 @ OpenJPH 0.33.0).
 struct Frwd<'a> {
     buf: &'a [u8],
     /// The read position in `buf`.
@@ -43,7 +43,7 @@ struct Frwd<'a> {
 
 impl<'a> Frwd<'a> {
     /// Port of `frwd_read`
-    /// (external/OpenJPH/src/core/coding/ojph_block_decoder_ssse3.cpp:610-688 @ OpenJPH 0.32.0):
+    /// (external/OpenJPH/src/core/coding/ojph_block_decoder_ssse3.cpp:610-688 @ OpenJPH 0.33.0):
     /// 16 more bytes, unstuffed, the bytes past the segment `X`.
     #[target_feature(enable = "ssse3")]
     fn read<const X: u32>(&mut self) {
@@ -120,7 +120,7 @@ impl<'a> Frwd<'a> {
     }
 
     /// Port of `frwd_init`
-    /// (external/OpenJPH/src/core/coding/ojph_block_decoder_ssse3.cpp:699-713 @ OpenJPH 0.32.0):
+    /// (external/OpenJPH/src/core/coding/ojph_block_decoder_ssse3.cpp:699-713 @ OpenJPH 0.33.0):
     /// the segment of `size` bytes at `start` of `buf`.
     #[target_feature(enable = "ssse3")]
     fn init<const X: u32>(buf: &'a [u8], start: usize, size: i32) -> Self {
@@ -137,7 +137,7 @@ impl<'a> Frwd<'a> {
     }
 
     /// Port of `frwd_advance`
-    /// (external/OpenJPH/src/core/coding/ojph_block_decoder_ssse3.cpp:721-751 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/coding/ojph_block_decoder_ssse3.cpp:721-751 @ OpenJPH 0.33.0).
     #[target_feature(enable = "ssse3")]
     fn advance(&mut self, num_bits: u32) {
         self.bits = self.bits.wrapping_sub(num_bits);
@@ -176,7 +176,7 @@ impl<'a> Frwd<'a> {
     }
 
     /// Port of `frwd_fetch`
-    /// (external/OpenJPH/src/core/coding/ojph_block_decoder_ssse3.cpp:760-772 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/coding/ojph_block_decoder_ssse3.cpp:760-772 @ OpenJPH 0.33.0).
     #[target_feature(enable = "ssse3")]
     fn fetch<const X: u32>(&mut self) -> __m128i {
         if self.bits <= 128 {
@@ -192,7 +192,7 @@ impl<'a> Frwd<'a> {
 }
 
 /// Port of `decode_one_quad32`
-/// (external/OpenJPH/src/core/coding/ojph_block_decoder_ssse3.cpp:786-885 @ OpenJPH 0.32.0):
+/// (external/OpenJPH/src/core/coding/ojph_block_decoder_ssse3.cpp:786-885 @ OpenJPH 0.33.0):
 /// quad `N` (0 or 1) of an octet.
 #[target_feature(enable = "ssse3")]
 fn decode_one_quad32<const N: i32>(
@@ -296,7 +296,7 @@ fn decode_one_quad32<const N: i32>(
 }
 
 /// Port of `decode_two_quad16`
-/// (external/OpenJPH/src/core/coding/ojph_block_decoder_ssse3.cpp:897-1004 @ OpenJPH 0.32.0).
+/// (external/OpenJPH/src/core/coding/ojph_block_decoder_ssse3.cpp:897-1004 @ OpenJPH 0.33.0).
 #[target_feature(enable = "ssse3")]
 fn decode_two_quad16(
     inf_u_q: __m128i,
@@ -447,7 +447,7 @@ const V_N_SIZE: usize = 512 + 8;
 const SCRATCH: usize = 8 * 513 + 16;
 
 /// Port of `ojph_decode_codeblock_ssse3`
-/// (external/OpenJPH/src/core/coding/ojph_block_decoder_ssse3.cpp:1024-2066 @ OpenJPH 0.32.0):
+/// (external/OpenJPH/src/core/coding/ojph_block_decoder_ssse3.cpp:1024-2066 @ OpenJPH 0.33.0):
 /// decodes one codeblock, the cleanup, significance propagation and magnitude refinement
 /// passes. `None` when the buffers cannot hold every access upstream makes.
 ///

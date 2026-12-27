@@ -23,7 +23,7 @@ use crate::parallel::{Pool, Threads};
 /// How a file is opened to read: Core's context flags, and where the bytes come from.
 ///
 /// The defaults are the C++ library's (`MultiPartInputFile`, src/lib/OpenEXR/
-/// ImfMultiPartInputFile.cpp:80-90 @ v3.5.3): the header check is not strict and a damaged
+/// ImfMultiPartInputFile.cpp:80-90 @ v3.5.5): the header check is not strict and a damaged
 /// chunk table is rebuilt from the chunks, but where the C++ library parses headers silently
 /// (its messages are lost to its exceptions), messages are kept here: they are the errors'.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -184,7 +184,7 @@ impl ReadOptions {
 
 /// Reads `buf.len()` bytes at `offset`, or as many as there are: what Core's read function
 /// returns (the count, or -1 after reporting the error, as Core's own file stream does,
-/// src/lib/OpenEXRCore/internal_posix_file_impl.h:98-208 @ v3.5.3).
+/// src/lib/OpenEXRCore/internal_posix_file_impl.h:109-219 @ v3.5.5).
 fn read_at<R: Read + Seek>(r: &mut R, errs: &StreamErrors<'_>, buf: &mut [u8], offset: u64) -> i64 {
     let len = buf.len() as u64;
     let fail = |e: io::Error| {

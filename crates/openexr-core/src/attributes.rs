@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `attributes.c` (src/lib/OpenEXRCore/attributes.c:1-1133 @ v3.5.3), with
-//! `exr_attribute_t` (src/lib/OpenEXRCore/openexr_attr.h:463-515 @ v3.5.3) and
-//! `exr_attribute_list_t` (src/lib/OpenEXRCore/internal_attr.h:46-53 @ v3.5.3).
+//! Port of `attributes.c` (src/lib/OpenEXRCore/attributes.c:1-1133 @ v3.5.5), with
+//! `exr_attribute_t` (src/lib/OpenEXRCore/openexr_attr.h:463-515 @ v3.5.5) and
+//! `exr_attribute_list_t` (src/lib/OpenEXRCore/internal_attr.h:46-53 @ v3.5.5).
 //!
 //! An attribute is a name, a type name and a value; C's union is [`AttrValue`], whose variant
 //! is the attribute's type. A list keeps its attributes in creation order and an index sorted
@@ -113,7 +113,7 @@ impl AttrValue {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct AttrId(u32);
 
-/// Port of `exr_attribute_t` (src/lib/OpenEXRCore/openexr_attr.h:463-515 @ v3.5.3).
+/// Port of `exr_attribute_t` (src/lib/OpenEXRCore/openexr_attr.h:463-515 @ v3.5.5).
 #[derive(Debug, Clone)]
 pub struct Attribute {
     id: AttrId,
@@ -176,7 +176,7 @@ impl Attribute {
     }
 }
 
-/// Port of `exr_attribute_list_t` (src/lib/OpenEXRCore/internal_attr.h:46-53 @ v3.5.3).
+/// Port of `exr_attribute_list_t` (src/lib/OpenEXRCore/internal_attr.h:46-53 @ v3.5.5).
 #[derive(Debug, Clone, Default)]
 pub struct AttributeList {
     pub(crate) num_attributes: i32,
@@ -230,7 +230,7 @@ impl AttributeList {
     }
 }
 
-/// `the_predefined_attr_typenames` (src/lib/OpenEXRCore/attributes.c:13-59 @ v3.5.3): the
+/// `the_predefined_attr_typenames` (src/lib/OpenEXRCore/attributes.c:13-59 @ v3.5.5): the
 /// type names, their lengths and types, in `exr_attribute_type_t` order.
 static THE_PREDEFINED_ATTR_TYPENAMES: [(&str, u32, AttributeType); 30] = [
     ("box2i", 5, AttributeType::BOX2I),
@@ -274,7 +274,7 @@ fn c_str(s: &[u8]) -> &[u8] {
     &s[..s.iter().position(|&c| c == 0).unwrap_or(s.len())]
 }
 
-/// Port of `attr_init` (src/lib/OpenEXRCore/attributes.c:66-212 @ v3.5.3): the zero value of
+/// Port of `attr_init` (src/lib/OpenEXRCore/attributes.c:66-212 @ v3.5.5): the zero value of
 /// a known type. `EXR_ATTR_M44D` is zeroed as an `exr_attr_m44f_t` upstream, leaving its last
 /// eight doubles as allocated; the port zeroes all sixteen (docs/improvements.md, U-3).
 fn attr_init(t: AttributeType) -> Option<AttrValue> {
@@ -314,7 +314,7 @@ fn attr_init(t: AttributeType) -> Option<AttrValue> {
     })
 }
 
-/// Port of `internal_exr_is_standard_type` (src/lib/OpenEXRCore/attributes.c:277-287 @ v3.5.3).
+/// Port of `internal_exr_is_standard_type` (src/lib/OpenEXRCore/attributes.c:277-287 @ v3.5.5).
 pub(crate) fn internal_exr_is_standard_type(typen: &[u8]) -> bool {
     let typen = c_str(typen);
     THE_PREDEFINED_ATTR_TYPENAMES
@@ -331,7 +331,7 @@ enum Validated {
 }
 
 impl ContextCore {
-    /// Port of `exr_attr_list_destroy` (src/lib/OpenEXRCore/attributes.c:290-314 @ v3.5.3).
+    /// Port of `exr_attr_list_destroy` (src/lib/OpenEXRCore/attributes.c:290-314 @ v3.5.5).
     pub(crate) fn attr_list_destroy(&self, list: &mut AttributeList) {
         for attr in &mut list.entries {
             attr_destroy(self, attr);
@@ -339,7 +339,7 @@ impl ContextCore {
         *list = AttributeList::default();
     }
 
-    /// Port of `exr_attr_list_compute_size` (src/lib/OpenEXRCore/attributes.c:317-425 @ v3.5.3):
+    /// Port of `exr_attr_list_compute_size` (src/lib/OpenEXRCore/attributes.c:317-425 @ v3.5.5):
     /// the bytes the list takes in a file header, as upstream counts them (a bytes attribute
     /// counts `sizeof (exr_attr_bytes_t)` plus its data; an opaque one is packed to count it).
     pub(crate) fn attr_list_compute_size(&self, list: &mut AttributeList) -> Result<u64, Error> {
@@ -401,7 +401,7 @@ impl ContextCore {
         Ok(retval)
     }
 
-    /// Port of `exr_attr_list_find_by_name` (src/lib/OpenEXRCore/attributes.c:427-497 @ v3.5.3):
+    /// Port of `exr_attr_list_find_by_name` (src/lib/OpenEXRCore/attributes.c:427-497 @ v3.5.5):
     /// a lower-bound search of the sorted entries. `EXR_ERR_NO_ATTR_BY_NAME` is returned
     /// without a report, as upstream does.
     pub(crate) fn attr_list_find_by_name(
@@ -443,7 +443,7 @@ impl ContextCore {
         Err(Error::bare(ErrorCode::NoAttrByName))
     }
 
-    /// Port of `validate_attr_arguments` (src/lib/OpenEXRCore/attributes.c:564-640 @ v3.5.3).
+    /// Port of `validate_attr_arguments` (src/lib/OpenEXRCore/attributes.c:564-640 @ v3.5.5).
     /// `data_ptr` says whether the caller passed upstream's `data_ptr`.
     fn validate_attr_arguments(
         &self,
@@ -488,7 +488,7 @@ impl ContextCore {
         Ok(Validated::Add)
     }
 
-    /// Port of `add_to_list` (src/lib/OpenEXRCore/attributes.c:499-562 @ v3.5.3): appends,
+    /// Port of `add_to_list` (src/lib/OpenEXRCore/attributes.c:499-562 @ v3.5.5): appends,
     /// bubbles the new entry into name order, and grows the arrays to twice their size or one
     /// past the new count. `attr_init` cannot fail for the types that reach it.
     fn add_to_list(
@@ -537,7 +537,7 @@ impl ContextCore {
         id
     }
 
-    /// Port of `check_attr_handler` (src/lib/OpenEXRCore/attributes.c:642-660 @ v3.5.3): an
+    /// Port of `check_attr_handler` (src/lib/OpenEXRCore/attributes.c:642-660 @ v3.5.5): an
     /// opaque attribute takes the pack and unpack functions registered for its type.
     fn check_attr_handler(&self, handlers: &AttributeList, attr: &mut Attribute) {
         if let AttrValue::Opaque(o) = &mut attr.value
@@ -568,7 +568,7 @@ impl ContextCore {
         Ok(name.len() as u8)
     }
 
-    /// Port of `exr_attr_list_add_by_type` (src/lib/OpenEXRCore/attributes.c:751-882 @ v3.5.3):
+    /// Port of `exr_attr_list_add_by_type` (src/lib/OpenEXRCore/attributes.c:751-882 @ v3.5.5):
     /// adds `name` with the type named `type_`, a built-in one or else opaque. Returns the
     /// attribute (an existing one of the same type, unchanged) and whether extra storage was
     /// made (`*data_ptr != NULL`).
@@ -641,7 +641,7 @@ impl ContextCore {
         Ok((id, has_extra))
     }
 
-    /// Port of `exr_attr_list_add` (src/lib/OpenEXRCore/attributes.c:884-979 @ v3.5.3): adds
+    /// Port of `exr_attr_list_add` (src/lib/OpenEXRCore/attributes.c:884-979 @ v3.5.5): adds
     /// `name` with a built-in type.
     pub(crate) fn attr_list_add(
         &self,
@@ -656,7 +656,7 @@ impl ContextCore {
     }
 
     /// Port of `exr_attr_list_add_static_name` (src/lib/OpenEXRCore/attributes.c:981-1077
-    /// @ v3.5.3): as `exr_attr_list_add`, but the name is not copied (here it is: the
+    /// @ v3.5.5): as `exr_attr_list_add`, but the name is not copied (here it is: the
     /// observable state is the same).
     pub(crate) fn attr_list_add_static_name(
         &self,
@@ -733,7 +733,7 @@ impl ContextCore {
         Ok((id, has_extra))
     }
 
-    /// Port of `exr_attr_list_remove` (src/lib/OpenEXRCore/attributes.c:1079-1133 @ v3.5.3).
+    /// Port of `exr_attr_list_remove` (src/lib/OpenEXRCore/attributes.c:1079-1133 @ v3.5.5).
     pub(crate) fn attr_list_remove(
         &self,
         list: &mut AttributeList,
@@ -761,7 +761,7 @@ impl ContextCore {
     }
 }
 
-/// Port of `attr_destroy` (src/lib/OpenEXRCore/attributes.c:214-275 @ v3.5.3): frees what the
+/// Port of `attr_destroy` (src/lib/OpenEXRCore/attributes.c:214-275 @ v3.5.5): frees what the
 /// value owns (and, for opaque data, calls its destroy function).
 fn attr_destroy(ctxt: &ContextCore, attr: &mut Attribute) {
     match &mut attr.value {

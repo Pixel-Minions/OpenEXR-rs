@@ -2,7 +2,7 @@
 // Copyright Contributors to the OpenEXR Project.
 
 //! Port of `internal_dwa_encoder.h` (src/lib/OpenEXRCore/internal_dwa_encoder.h:1-1249
-//! @ v3.5.3): the LOSSY_DCT encoder, of one channel or of a set of three color converted
+//! @ v3.5.5): the LOSSY_DCT encoder, of one channel or of a set of three color converted
 //! together, with its quantizer.
 //!
 //! The quantizer counts bits with `__builtin_popcount` where the compiler has it (GCC, the
@@ -23,7 +23,7 @@ fn bad() -> Error {
 }
 
 /// `jpegQuantTableY` and its smallest value
-/// (src/lib/OpenEXRCore/internal_dwa_encoder.h:149-155 @ v3.5.3).
+/// (src/lib/OpenEXRCore/internal_dwa_encoder.h:149-155 @ v3.5.5).
 const JPEG_QUANT_TABLE_Y: [i32; 64] = [
     16, 11, 10, 16, 24, 40, 51, 61, 12, 12, 14, 19, 26, 58, 60, 55, 14, 13, 16, 24, 40, 57, 69, 56,
     14, 17, 22, 29, 51, 87, 80, 62, 18, 22, 37, 56, 68, 109, 103, 77, 24, 35, 55, 64, 81, 104, 113,
@@ -32,7 +32,7 @@ const JPEG_QUANT_TABLE_Y: [i32; 64] = [
 const JPEG_QUANT_TABLE_Y_MIN: i32 = 10;
 
 /// `jpegQuantTableCbCr` and its smallest value
-/// (src/lib/OpenEXRCore/internal_dwa_encoder.h:157-163 @ v3.5.3).
+/// (src/lib/OpenEXRCore/internal_dwa_encoder.h:157-163 @ v3.5.5).
 const JPEG_QUANT_TABLE_CBCR: [i32; 64] = [
     17, 18, 24, 47, 99, 99, 99, 99, 18, 21, 26, 66, 99, 99, 99, 99, 24, 26, 56, 99, 99, 99, 99, 99,
     47, 66, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99,
@@ -40,7 +40,7 @@ const JPEG_QUANT_TABLE_CBCR: [i32; 64] = [
 ];
 const JPEG_QUANT_TABLE_CBCR_MIN: i32 = 17;
 
-/// Port of `LossyDctEncoder` (src/lib/OpenEXRCore/internal_dwa_encoder.h:52-84 @ v3.5.3),
+/// Port of `LossyDctEncoder` (src/lib/OpenEXRCore/internal_dwa_encoder.h:52-84 @ v3.5.5),
 /// with `LossyDctEncoder_base_construct` (lines 126-203): the AC and DC buffers from where
 /// this encoder starts.
 #[derive(Debug)]
@@ -60,7 +60,7 @@ pub(crate) struct LossyDctEncoder<'a> {
 
 impl<'a> LossyDctEncoder<'a> {
     /// `LossyDctEncoder_construct` and `LossyDctEncoderCsc_construct`
-    /// (src/lib/OpenEXRCore/internal_dwa_encoder.h:211-260 @ v3.5.3), whose channels are
+    /// (src/lib/OpenEXRCore/internal_dwa_encoder.h:211-260 @ v3.5.5), whose channels are
     /// given to [`Self::execute`]. "We take the generic JPEG quantization tables and
     /// normalize them by the smallest component in each table."
     pub(crate) fn new(
@@ -101,7 +101,7 @@ impl<'a> LossyDctEncoder<'a> {
     }
 
     /// Port of `LossyDctEncoder_execute` (src/lib/OpenEXRCore/internal_dwa_encoder.h:958-1142
-    /// @ v3.5.3): the channels' rows of `packed` (offsets in their `rows`) cut into 8x8
+    /// @ v3.5.5): the channels' rows of `packed` (offsets in their `rows`) cut into 8x8
     /// blocks (mirrored at the edges), made nonlinear, color converted for a set of three,
     /// transformed, quantized and zig-zagged; the DC values go to the DC buffer, one plane
     /// per channel, and the AC values, run-length coded, to the AC buffer.
@@ -246,7 +246,7 @@ impl<'a> LossyDctEncoder<'a> {
     }
 
     /// Port of `LossyDctEncoder_rleAc` (src/lib/OpenEXRCore/internal_dwa_encoder.h:1169-1249
-    /// @ v3.5.3): the block's AC values into the AC buffer, a run of zeros written as
+    /// @ v3.5.5): the block's AC values into the AC buffer, a run of zeros written as
     /// `0xff00 | length` and a run to the end of the block as `0xff00`.
     fn rle_ac(&mut self, block: &[u16; 64], ac_ptr: &mut usize) -> Result<(), Error> {
         let mut dct_comp = 1usize;
@@ -297,7 +297,7 @@ impl<'a> LossyDctEncoder<'a> {
     }
 }
 
-/// `countSetBits` (src/lib/OpenEXRCore/internal_dwa_encoder.h:266-288 @ v3.5.3):
+/// `countSetBits` (src/lib/OpenEXRCore/internal_dwa_encoder.h:266-288 @ v3.5.5):
 /// `__builtin_popcount` of the value as a `uint16_t`, or under MSVC the multiply trick, which
 /// drops bit 15.
 fn count_set_bits(x: u32) -> i32 {
@@ -312,7 +312,7 @@ fn count_set_bits(x: u32) -> i32 {
     }
 }
 
-/// `countLeadingZeros` (src/lib/OpenEXRCore/internal_dwa_encoder.h:290-307 @ v3.5.3):
+/// `countLeadingZeros` (src/lib/OpenEXRCore/internal_dwa_encoder.h:290-307 @ v3.5.5):
 /// `__builtin_clz` of the value as a `uint16_t` (`31 - _BitScanReverse` under MSVC); never
 /// called with 0.
 fn count_leading_zeros(src: u32) -> u32 {
@@ -320,7 +320,7 @@ fn count_leading_zeros(src: u32) -> u32 {
 }
 
 /// The state of `TEST_QUANT_ALTERNATE_LARGE` and `_SMALL`
-/// (src/lib/OpenEXRCore/internal_dwa_encoder.h:331-373 @ v3.5.3).
+/// (src/lib/OpenEXRCore/internal_dwa_encoder.h:331-373 @ v3.5.5).
 struct Alternates {
     smallest: u32,
     smallbits: i32,
@@ -388,7 +388,7 @@ fn mask3_of(mask2: u32, npow2: u32, extrabit: u32) -> u32 {
 }
 
 /// Port of `handleQuantizeDenormTol` (src/lib/OpenEXRCore/internal_dwa_encoder.h:376-395
-/// @ v3.5.3).
+/// @ v3.5.5).
 fn handle_quantize_denorm_tol(abssrc: u32, tol_sig: u32, err_tol: f32, src_float: f32) -> u32 {
     let (npow2, _, mask, mask2) = npow2_masks(tol_sig);
     let mut a = Alternates::new(abssrc, err_tol, src_float);
@@ -400,7 +400,7 @@ fn handle_quantize_denorm_tol(abssrc: u32, tol_sig: u32, err_tol: f32, src_float
 }
 
 /// Port of `handleQuantizeGeneric` (src/lib/OpenEXRCore/internal_dwa_encoder.h:397-442
-/// @ v3.5.3).
+/// @ v3.5.5).
 fn handle_quantize_generic(abssrc: u32, tol_sig: u32, err_tol: f32, src_float: f32) -> u32 {
     let (npow2, lowermask, mask, mask2) = npow2_masks(tol_sig);
     let src_masked_val = abssrc & lowermask;
@@ -426,7 +426,7 @@ fn handle_quantize_generic(abssrc: u32, tol_sig: u32, err_tol: f32, src_float: f
 }
 
 /// Port of `handleQuantizeEqualExp` (src/lib/OpenEXRCore/internal_dwa_encoder.h:447-484
-/// @ v3.5.3).
+/// @ v3.5.5).
 fn handle_quantize_equal_exp(abssrc: u32, tol_sig: u32, err_tol: f32, src_float: f32) -> u32 {
     let npow2: u32 = 0x0800;
     let lowermask = npow2 - 1;
@@ -456,7 +456,7 @@ fn handle_quantize_equal_exp(abssrc: u32, tol_sig: u32, err_tol: f32, src_float:
 }
 
 /// Port of `handleQuantizeCloseExp` (src/lib/OpenEXRCore/internal_dwa_encoder.h:486-547
-/// @ v3.5.3).
+/// @ v3.5.5).
 fn handle_quantize_close_exp(abssrc: u32, tol_sig: u32, err_tol: f32, src_float: f32) -> u32 {
     let npow2: u32 = 0x0400;
     let lowermask = npow2 - 1;
@@ -502,7 +502,7 @@ fn handle_quantize_close_exp(abssrc: u32, tol_sig: u32, err_tol: f32, src_float:
 }
 
 /// The search after the two candidates of `handleQuantizeLargerSig` and
-/// `handleQuantizeSmallerSig` (src/lib/OpenEXRCore/internal_dwa_encoder.h:549-660 @ v3.5.3),
+/// `handleQuantizeSmallerSig` (src/lib/OpenEXRCore/internal_dwa_encoder.h:549-660 @ v3.5.5),
 /// which is the same code in both.
 fn handle_two_candidates(abssrc: u32, alt0: u32, alt1: u32, err_tol: f32, src_float: f32) -> u32 {
     let bits0 = count_set_bits(alt0);
@@ -547,7 +547,7 @@ fn handle_two_candidates(abssrc: u32, alt0: u32, alt1: u32, err_tol: f32, src_fl
 }
 
 /// Port of `handleQuantizeLargerSig` (src/lib/OpenEXRCore/internal_dwa_encoder.h:549-605
-/// @ v3.5.3): "can't fully zero out the masked region, so go to "0.5" of that region and then
+/// @ v3.5.5): "can't fully zero out the masked region, so go to "0.5" of that region and then
 /// test the rounded value".
 fn handle_quantize_larger_sig(
     abssrc: u32,
@@ -563,7 +563,7 @@ fn handle_quantize_larger_sig(
 }
 
 /// Port of `handleQuantizeSmallerSig` (src/lib/OpenEXRCore/internal_dwa_encoder.h:607-660
-/// @ v3.5.3): base truncation and rounded truncation.
+/// @ v3.5.5): base truncation and rounded truncation.
 fn handle_quantize_smaller_sig(
     abssrc: u32,
     npow2: u32,
@@ -577,7 +577,7 @@ fn handle_quantize_smaller_sig(
 }
 
 /// Port of `handleQuantizeEqualSig` (src/lib/OpenEXRCore/internal_dwa_encoder.h:662-720
-/// @ v3.5.3).
+/// @ v3.5.5).
 fn handle_quantize_equal_sig(
     abssrc: u32,
     npow2: u32,
@@ -629,7 +629,7 @@ fn handle_quantize_equal_sig(
 }
 
 /// Port of `handleQuantizeDefault` (src/lib/OpenEXRCore/internal_dwa_encoder.h:722-740
-/// @ v3.5.3).
+/// @ v3.5.5).
 fn handle_quantize_default(abssrc: u32, tol_sig: u32, err_tol: f32, src_float: f32) -> u32 {
     let (npow2, lowermask, mask, _) = npow2_masks(tol_sig);
     let src_masked_val = abssrc & lowermask;
@@ -642,7 +642,7 @@ fn handle_quantize_default(abssrc: u32, tol_sig: u32, err_tol: f32, src_float: f
     handle_quantize_equal_sig(abssrc, npow2, mask, err_tol, src_float)
 }
 
-/// Port of `algoQuantize` (src/lib/OpenEXRCore/internal_dwa_encoder.h:742-891 @ v3.5.3): the
+/// Port of `algoQuantize` (src/lib/OpenEXRCore/internal_dwa_encoder.h:742-891 @ v3.5.5): the
 /// half with the fewest bits set within `errTol` of `src` (`herrTol` is `errTol` as a half),
 /// found from the bits of the tolerance shifted to the source's exponent.
 fn algo_quantize(src: u32, herr_tol: u32, err_tol: f32, src_float: f32) -> u16 {
@@ -708,7 +708,7 @@ fn algo_quantize(src: u32, herr_tol: u32, err_tol: f32, src_float: f32) -> u16 {
 }
 
 /// `inv_remap` of `quantizeCoeffAndZigXDR`: where each coefficient goes in zig-zag order
-/// (src/lib/OpenEXRCore/internal_dwa_encoder.h:907-911 @ v3.5.3).
+/// (src/lib/OpenEXRCore/internal_dwa_encoder.h:907-911 @ v3.5.5).
 const INV_REMAP: [usize; 64] = [
     0, 1, 5, 6, 14, 15, 27, 28, 2, 4, 7, 13, 16, 26, 29, 42, 3, 8, 12, 17, 25, 30, 41, 43, 9, 11,
     18, 24, 31, 40, 44, 53, 10, 19, 23, 32, 39, 45, 52, 54, 20, 22, 33, 38, 46, 51, 55, 60, 21, 34,
@@ -716,7 +716,7 @@ const INV_REMAP: [usize; 64] = [
 ];
 
 /// Port of `quantizeCoeffAndZigXDR` (src/lib/OpenEXRCore/internal_dwa_encoder.h:893-947
-/// @ v3.5.3): each coefficient to a half (Imath's conversion), quantized within its
+/// @ v3.5.5): each coefficient to a half (Imath's conversion), quantized within its
 /// tolerance, in zig-zag order and XDR.
 fn quantize_coeff_and_zig_xdr(
     half_zig_coeff: &mut [u16; 64],

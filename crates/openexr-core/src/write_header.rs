@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `write_header.c` (src/lib/OpenEXRCore/write_header.c:1-763 @ v3.5.3), with
+//! Port of `write_header.c` (src/lib/OpenEXRCore/write_header.c:1-763 @ v3.5.5), with
 //! `exr_write_header` (`context.c`): the header writer.
 
 use crate::attributes::{AttrValue, Attribute};
@@ -11,7 +11,7 @@ use crate::internal_constants::EXR_SHORTNAME_MAXLEN;
 use crate::internal_file::*;
 
 /// Port of `internal_exr_calc_header_version_flags` (src/lib/OpenEXRCore/write_header.c:628-685
-/// @ v3.5.3): the version field a header written from the context would carry.
+/// @ v3.5.5): the version field a header written from the context would carry.
 pub(crate) fn internal_exr_calc_header_version_flags(ctxt: &Context) -> u32 {
     let mut flags: u32 = 2; // EXR_VERSION
     if ctxt.is_multipart {
@@ -60,7 +60,7 @@ impl Out<'_> {
         dispatch_write(self.core, self.write_fn, buf, self.off)
     }
 
-    /// Port of `save_attr_sz` (src/lib/OpenEXRCore/write_header.c:21-35 @ v3.5.3).
+    /// Port of `save_attr_sz` (src/lib/OpenEXRCore/write_header.c:21-35 @ v3.5.5).
     fn sz(&mut self, sz: u64) -> Result<(), Error> {
         if sz > i32::MAX as u64 {
             return Err(self.core.standard_error(ErrorCode::InvalidArgument));
@@ -68,14 +68,14 @@ impl Out<'_> {
         self.write(&(sz as i32).to_le_bytes())
     }
 
-    /// Port of `save_attr_32` (src/lib/OpenEXRCore/write_header.c:39-49 @ v3.5.3): `vals`, in
+    /// Port of `save_attr_32` (src/lib/OpenEXRCore/write_header.c:39-49 @ v3.5.5): `vals`, in
     /// file order, in one write.
     fn w32(&mut self, vals: &[u32]) -> Result<(), Error> {
         let b: Vec<u8> = vals.iter().flat_map(|v| v.to_le_bytes()).collect();
         self.write(&b)
     }
 
-    /// Port of `save_attr_64` (src/lib/OpenEXRCore/write_header.c:53-63 @ v3.5.3).
+    /// Port of `save_attr_64` (src/lib/OpenEXRCore/write_header.c:53-63 @ v3.5.5).
     fn w64(&mut self, vals: &[u64]) -> Result<(), Error> {
         let b: Vec<u8> = vals.iter().flat_map(|v| v.to_le_bytes()).collect();
         self.write(&b)
@@ -94,7 +94,7 @@ impl Out<'_> {
     }
 }
 
-/// Port of `save_attr` (src/lib/OpenEXRCore/write_header.c:571-626 @ v3.5.3), with the
+/// Port of `save_attr` (src/lib/OpenEXRCore/write_header.c:571-626 @ v3.5.5), with the
 /// `save_*` functions of each type (lines 67-567): the attribute's name, type name, size and
 /// value, in upstream's sequence of writes.
 fn save_attr(o: &mut Out<'_>, a: &mut Attribute) -> Result<(), Error> {
@@ -230,7 +230,7 @@ fn save_attr(o: &mut Out<'_>, a: &mut Attribute) -> Result<(), Error> {
     }
 }
 
-/// Port of `save_bytes` (src/lib/OpenEXRCore/write_header.c:139-167 @ v3.5.3). Upstream writes
+/// Port of `save_bytes` (src/lib/OpenEXRCore/write_header.c:139-167 @ v3.5.5). Upstream writes
 /// only the data, where a file holds the type hint's length, the hint and the data (which
 /// `extract_attr_bytes` and the C++ library read); the port writes those three, a deviation
 /// (docs/improvements.md, I-14).
@@ -261,7 +261,7 @@ fn save_bytes(o: &mut Out<'_>, b: &crate::bytes::AttrBytes) -> Result<(), Error>
     Ok(())
 }
 
-/// Port of `save_chlist` (src/lib/OpenEXRCore/write_header.c:171-228 @ v3.5.3).
+/// Port of `save_chlist` (src/lib/OpenEXRCore/write_header.c:171-228 @ v3.5.5).
 fn save_chlist(o: &mut Out<'_>, cl: &crate::channel_list::AttrChlist) -> Result<(), Error> {
     let n = cl.num_channels.max(0) as usize;
     let mut attrsz: u64 = 0;
@@ -284,7 +284,7 @@ fn save_chlist(o: &mut Out<'_>, cl: &crate::channel_list::AttrChlist) -> Result<
     o.write(&[0])
 }
 
-/// Port of `internal_exr_write_header` (src/lib/OpenEXRCore/write_header.c:689-763 @ v3.5.3):
+/// Port of `internal_exr_write_header` (src/lib/OpenEXRCore/write_header.c:689-763 @ v3.5.5):
 /// the magic number, the version and flags, each part's attributes (by name with a legacy
 /// header, leaving out `type` and `name` for a plain single-part file; else as created) and
 /// the terminators.
@@ -343,7 +343,7 @@ pub(crate) fn internal_exr_write_header(ctxt: &mut Context) -> Result<(), Error>
 }
 
 impl Context {
-    /// Port of `exr_write_header` (src/lib/OpenEXRCore/context.c:640-743 @ v3.5.3): checks and
+    /// Port of `exr_write_header` (src/lib/OpenEXRCore/context.c:640-743 @ v3.5.5): checks and
     /// completes each part, writes the header, and reserves each part's chunk table; the
     /// context then writes chunks. Upstream writes a multipart file whose parts disagree on
     /// an attribute they must share, which no reader then opens; the port refuses it as the
@@ -491,7 +491,7 @@ pub(crate) mod tests {
 
     /// A file the wheel wrote, `file`, as Core writes it with a legacy header: a single-part
     /// file without the `type` attribute the binding always writes (write_header.c:719-728
-    /// @ v3.5.3 leaves it out), and its chunk offsets moved back by the record's size. `src`
+    /// @ v3.5.5 leaves it out), and its chunk offsets moved back by the record's size. `src`
     /// is the file, opened.
     #[cfg(feature = "heavy")]
     pub(crate) fn without_type_attr_file(src: &Context, file: &[u8]) -> Vec<u8> {

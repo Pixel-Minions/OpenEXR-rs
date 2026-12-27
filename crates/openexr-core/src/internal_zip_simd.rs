@@ -2,7 +2,7 @@
 // Copyright Contributors to the OpenEXR Project.
 
 //! ZIP's x86-64 kernels: upstream's SSE4.1 `reconstruct` and SSE2 `interleave`
-//! (src/lib/OpenEXRCore/internal_zip.c:49-94, 161-190 @ v3.5.3), with the intrinsics.
+//! (src/lib/OpenEXRCore/internal_zip.c:49-94, 161-190 @ v3.5.5), with the intrinsics.
 //!
 //! Upstream compiles them when `IMF_HAVE_SSE4_1` and `IMF_HAVE_SSE2` are defined: always under
 //! MSVC on x86-64 (the Windows wheel), and under GCC only for `__SSE4_1__` and `__SSE2__`, so
@@ -21,7 +21,7 @@ use std::arch::x86_64::{
     _mm_shuffle_epi8, _mm_slli_si128, _mm_storeu_si128, _mm_unpackhi_epi8, _mm_unpacklo_epi8,
 };
 
-/// Port of the SSE4.1 `reconstruct` (src/lib/OpenEXRCore/internal_zip.c:49-94 @ v3.5.3), when
+/// Port of the SSE4.1 `reconstruct` (src/lib/OpenEXRCore/internal_zip.c:49-94 @ v3.5.5), when
 /// the CPU has SSSE3 and SSE4.1; returns false, having done nothing, otherwise.
 pub(crate) fn reconstruct(buf: &mut [u8]) -> bool {
     #[cfg(target_arch = "x86_64")]
@@ -81,7 +81,7 @@ fn reconstruct_sse41(buf: &mut [u8]) {
     }
 }
 
-/// Port of the SSE2 `interleave` (src/lib/OpenEXRCore/internal_zip.c:161-190 @ v3.5.3): the
+/// Port of the SSE2 `interleave` (src/lib/OpenEXRCore/internal_zip.c:161-190 @ v3.5.5): the
 /// first half of `source` into the even bytes of `out`, the second into the odd ones.
 pub(crate) fn interleave(out: &mut [u8], source: &[u8]) -> bool {
     #[cfg(target_arch = "x86_64")]

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `debug.c` (src/lib/OpenEXRCore/debug.c:1-350 @ v3.5.3): `exr_print_context_info`,
+//! Port of `debug.c` (src/lib/OpenEXRCore/debug.c:1-350 @ v3.5.5): `exr_print_context_info`,
 //! a dump of a context's parts and attributes on stdout.
 //!
 //! The text is built with the C runtime's `printf` formatting (`cfmt`, `Crt::NATIVE`), so it is
@@ -42,7 +42,7 @@ fn g(v: f32) -> Arg<'static> {
     Arg::F64(f64::from(v))
 }
 
-/// Port of `print_attr` (src/lib/OpenEXRCore/debug.c:18-262 @ v3.5.3). Upstream has no case
+/// Port of `print_attr` (src/lib/OpenEXRCore/debug.c:18-262 @ v3.5.5). Upstream has no case
 /// for `bytes` and `deepImageState`, which print as unknown types; the port prints their
 /// values, a deviation (docs/improvements.md, I-8).
 fn print_attr(out: &mut Vec<u8>, a: Option<&Attribute>, verbose: bool) {
@@ -283,7 +283,7 @@ fn print_attr(out: &mut Vec<u8>, a: Option<&Attribute>, verbose: bool) {
 
 impl Context {
     /// The text `exr_print_context_info` prints: port of `exr_print_context_info`
-    /// (src/lib/OpenEXRCore/debug.c:266-350 @ v3.5.3), into a buffer.
+    /// (src/lib/OpenEXRCore/debug.c:266-350 @ v3.5.5), into a buffer.
     pub fn context_info(&self, verbose: bool) -> Vec<u8> {
         let mut out = Vec::new();
         let o = &mut out;
@@ -393,7 +393,7 @@ impl Context {
         out
     }
 
-    /// Port of `exr_print_context_info` (src/lib/OpenEXRCore/debug.c:266-350 @ v3.5.3): prints
+    /// Port of `exr_print_context_info` (src/lib/OpenEXRCore/debug.c:266-350 @ v3.5.5): prints
     /// [`Context::context_info`] on stdout. (The NULL-context check is n/a, PLAN.md O8.)
     pub fn print_context_info(&self, verbose: bool) -> Result<(), Error> {
         let text = self.context_info(verbose);

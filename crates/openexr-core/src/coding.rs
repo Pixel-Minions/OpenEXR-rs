@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `coding.c` (src/lib/OpenEXRCore/coding.c:1-275 @ v3.5.3) and of
+//! Port of `coding.c` (src/lib/OpenEXRCore/coding.c:1-275 @ v3.5.5) and of
 //! `exr_coding_channel_info_t` (`openexr_coding.h`): the per-channel information the decode
 //! and encode pipelines share.
 //!
@@ -29,7 +29,7 @@ pub struct BufferRef {
     pub offset: usize,
 }
 
-/// Port of `exr_coding_channel_info_t` (src/lib/OpenEXRCore/openexr_coding.h:43-140 @ v3.5.3).
+/// Port of `exr_coding_channel_info_t` (src/lib/OpenEXRCore/openexr_coding.h:43-140 @ v3.5.5).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CodingChannelInfo {
     /// Channel name: a copy of the channel list's name.
@@ -87,7 +87,7 @@ fn set_from_chlist(
     decc.data_type = curc.pixel_type.0 as u16;
 }
 
-/// Port of `internal_coding_fill_channel_info` (src/lib/OpenEXRCore/coding.c:11-66 @ v3.5.3):
+/// Port of `internal_coding_fill_channel_info` (src/lib/OpenEXRCore/coding.c:11-66 @ v3.5.5):
 /// the channel information of a chunk of `part`. (The small built-in store for 5 channels or
 /// fewer is an allocation detail.)
 pub(crate) fn internal_coding_fill_channel_info(
@@ -110,7 +110,7 @@ pub(crate) fn internal_coding_fill_channel_info(
 }
 
 /// Port of `internal_coding_update_channel_info` (src/lib/OpenEXRCore/coding.c:70-113
-/// @ v3.5.3): refreshes the library's half of each channel for a new chunk.
+/// @ v3.5.5): refreshes the library's half of each channel for a new chunk.
 pub(crate) fn internal_coding_update_channel_info(
     ctxt: &Context,
     channels: &mut [CodingChannelInfo],

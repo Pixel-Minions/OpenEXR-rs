@@ -2,8 +2,8 @@
 // Copyright (c) 2019, Aous Naman
 
 //! Port of `ojph_resolution.cpp` (external/OpenJPH/src/core/codestream/ojph_resolution.cpp:1-1048
-//! @ OpenJPH 0.32.0) and `ojph_resolution.h`
-//! (external/OpenJPH/src/core/codestream/ojph_resolution.h:1-132 @ OpenJPH 0.32.0), the decoding
+//! @ OpenJPH 0.33.0) and `ojph_resolution.h`
+//! (external/OpenJPH/src/core/codestream/ojph_resolution.h:1-132 @ OpenJPH 0.33.0), the decoding
 //! side. A tile component's resolutions are a vector indexed by resolution number, upstream's
 //! chain of `child_res` from the finest down; a resolution's lines are pulled from the one
 //! below it and its subbands, through the wavelet synthesis.
@@ -28,7 +28,7 @@ pub(crate) const HORZ_TRX: u32 = 0x01;
 pub(crate) const VERT_TRX: u32 = 0x02;
 
 /// Port of `lifting_buf` (external/OpenJPH/src/core/openjph/ojph_mem.h:193-198
-/// @ OpenJPH 0.32.0): a line of the resolution's, by index, and whether it holds a sample row.
+/// @ OpenJPH 0.33.0): a line of the resolution's, by index, and whether it holds a sample row.
 #[derive(Debug, Clone, Copy, Default)]
 struct LiftingBuf {
     line: usize,
@@ -36,7 +36,7 @@ struct LiftingBuf {
 }
 
 /// Port of `resolution` (external/OpenJPH/src/core/codestream/ojph_resolution.h:56-127
-/// @ OpenJPH 0.32.0). `ssp` holds the step states, then `sig` (at `num_steps`) and `aug` (at
+/// @ OpenJPH 0.33.0). `ssp` holds the step states, then `sig` (at `num_steps`) and `aug` (at
 /// `num_steps + 1`).
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Resolution {
@@ -132,7 +132,7 @@ fn half(lo: u32, hi: u32, odd: u32) -> (u32, u32) {
 }
 
 /// Port of `resolution::pre_alloc`
-/// (external/OpenJPH/src/core/codestream/ojph_resolution.cpp:59-237 @ OpenJPH 0.32.0), its checks: the DFS lookups of every resolution, as upstream
+/// (external/OpenJPH/src/core/codestream/ojph_resolution.cpp:59-237 @ OpenJPH 0.33.0), its checks: the DFS lookups of every resolution, as upstream
 /// walks them before allocating.
 pub(crate) fn pre_alloc(
     cs: &Codestream,
@@ -170,7 +170,7 @@ pub(crate) fn pre_alloc(
 
 impl Resolution {
     /// Port of `resolution::finalize_alloc`
-    /// (external/OpenJPH/src/core/codestream/ojph_resolution.cpp:240-527 @ OpenJPH 0.32.0):
+    /// (external/OpenJPH/src/core/codestream/ojph_resolution.cpp:240-527 @ OpenJPH 0.33.0):
     /// this resolution into `out[res_num]`, the ones below it first (as upstream finalizes its
     /// child before its subbands 1 to 3).
     #[allow(clippy::too_many_arguments)]
@@ -411,7 +411,7 @@ impl Resolution {
     }
 
     /// Port of `resolution::get_top_left_precinct`
-    /// (external/OpenJPH/src/core/codestream/ojph_resolution.cpp:975-984 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_resolution.cpp:975-984 @ OpenJPH 0.33.0).
     pub(crate) fn get_top_left_precinct(&self, top_left: &mut Point) -> bool {
         let idx = u64::from(self.cur_precinct_loc.x)
             + u64::from(self.cur_precinct_loc.y) * u64::from(self.num_precincts.w);
@@ -432,7 +432,7 @@ impl Resolution {
     }
 
     /// Port of `resolution::parse_all_precincts`
-    /// (external/OpenJPH/src/core/codestream/ojph_resolution.cpp:1001-1017 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_resolution.cpp:1001-1017 @ OpenJPH 0.33.0).
     pub(crate) fn parse_all_precincts(
         &mut self,
         scratch: &mut [u8],
@@ -461,7 +461,7 @@ impl Resolution {
     }
 
     /// Port of `resolution::parse_one_precinct`
-    /// (external/OpenJPH/src/core/codestream/ojph_resolution.cpp:1020-1035 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_resolution.cpp:1020-1035 @ OpenJPH 0.33.0).
     pub(crate) fn parse_one_precinct(
         &mut self,
         scratch: &mut [u8],
@@ -506,7 +506,7 @@ fn present(line: Option<&mut LineBuf>) -> OjphResult<&mut LineBuf> {
 }
 
 /// Port of `resolution::pull_line`
-/// (external/OpenJPH/src/core/codestream/ojph_resolution.cpp:713-949 @ OpenJPH 0.32.0): the next line of resolution `r` of `res`, `None` for an empty
+/// (external/OpenJPH/src/core/codestream/ojph_resolution.cpp:713-949 @ OpenJPH 0.33.0): the next line of resolution `r` of `res`, `None` for an empty
 /// one (upstream's NULL).
 pub(crate) fn pull_line(res: &mut [Resolution], r: usize) -> OjphResult<Option<&mut LineBuf>> {
     let (lower, rest) = res.split_at_mut(r);
@@ -708,7 +708,7 @@ pub(crate) fn pull_line(res: &mut [Resolution], r: usize) -> OjphResult<Option<&
 
 impl Resolution {
     /// Port of `resolution::get_line`
-    /// (external/OpenJPH/src/core/codestream/ojph_resolution.cpp:530-544 @ OpenJPH 0.32.0): the line to fill next, `sig` for an even row, `aug` for an
+    /// (external/OpenJPH/src/core/codestream/ojph_resolution.cpp:530-544 @ OpenJPH 0.33.0): the line to fill next, `sig` for an even row, `aug` for an
     /// odd one.
     pub(crate) fn get_line(&mut self) -> &mut LineBuf {
         let i = if self.vert_even {
@@ -723,7 +723,7 @@ impl Resolution {
     }
 
     /// Port of `resolution::write_precincts`
-    /// (external/OpenJPH/src/core/codestream/ojph_resolution.cpp:967-972 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_resolution.cpp:967-972 @ OpenJPH 0.33.0).
     pub(crate) fn write_precincts(&self, file: &mut dyn Outfile) {
         for p in &self.precincts {
             p.write(&self.bands, file);
@@ -731,7 +731,7 @@ impl Resolution {
     }
 
     /// Port of `resolution::write_one_precinct`
-    /// (external/OpenJPH/src/core/codestream/ojph_resolution.cpp:987-998 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_resolution.cpp:987-998 @ OpenJPH 0.33.0).
     pub(crate) fn write_one_precinct(&mut self, file: &mut dyn Outfile) {
         let idx = self.cur_precinct_loc.x as usize
             + self.cur_precinct_loc.y as usize * self.num_precincts.w as usize;
@@ -746,7 +746,7 @@ impl Resolution {
 }
 
 /// Port of `resolution::prepare_precinct`
-/// (external/OpenJPH/src/core/codestream/ojph_resolution.cpp:952-964 @ OpenJPH 0.32.0): the
+/// (external/OpenJPH/src/core/codestream/ojph_resolution.cpp:952-964 @ OpenJPH 0.33.0): the
 /// packet headers of resolution `r` and those below it; their bytes.
 pub(crate) fn prepare_precinct(res: &mut [Resolution], r: usize, scratch: &mut [u8]) -> u32 {
     let (lower, rest) = res.split_at_mut(r);
@@ -765,7 +765,7 @@ pub(crate) fn prepare_precinct(res: &mut [Resolution], r: usize, scratch: &mut [
 }
 
 /// Port of `resolution::get_num_bytes (ui32)`
-/// (external/OpenJPH/src/core/codestream/ojph_resolution.cpp:1038-1047 @ OpenJPH 0.32.0), from
+/// (external/OpenJPH/src/core/codestream/ojph_resolution.cpp:1038-1047 @ OpenJPH 0.33.0), from
 /// resolution `r` down.
 pub(crate) fn get_num_bytes(res: &[Resolution], r: usize, resolution_num: u32) -> u32 {
     let this = &res[r];

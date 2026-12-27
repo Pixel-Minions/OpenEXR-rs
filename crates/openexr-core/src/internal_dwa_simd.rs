@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `internal_dwa_simd.h` (src/lib/OpenEXRCore/internal_dwa_simd.h:1-2400 @ v3.5.3):
+//! Port of `internal_dwa_simd.h` (src/lib/OpenEXRCore/internal_dwa_simd.h:1-2400 @ v3.5.5):
 //! DWA's block kernels (color conversion, byte interleaving, float and half conversion, the
 //! forward and inverse 8x8 DCT) and their run-time dispatch.
 //!
@@ -33,7 +33,7 @@ use crate::internal_cpuid::check_for_x86_simd;
 /// An 8x8 block of floats, row-major, as upstream's 32-byte aligned `float[64]`.
 pub(crate) type Block = [f32; 64];
 
-/// Port of `csc709Inverse` (src/lib/OpenEXRCore/internal_dwa_simd.h:99-111 @ v3.5.3): inverse
+/// Port of `csc709Inverse` (src/lib/OpenEXRCore/internal_dwa_simd.h:99-111 @ v3.5.5): inverse
 /// 709 color conversion, Y'CbCr to R'G'B', of one value.
 pub(crate) fn csc709_inverse(comp0: &mut f32, comp1: &mut f32, comp2: &mut f32) {
     let src = [*comp0, *comp1, *comp2];
@@ -44,7 +44,7 @@ pub(crate) fn csc709_inverse(comp0: &mut f32, comp1: &mut f32, comp2: &mut f32) 
 }
 
 /// Port of the SSE2 `csc709Inverse64` (src/lib/OpenEXRCore/internal_dwa_simd.h:133-180
-/// @ v3.5.3), lane by lane:
+/// @ v3.5.5), lane by lane:
 /// `r + b c0`, `((g c2) + y) + (b c3)` and `(c1 g) + y`, with `c2` and `c3` the negated
 /// coefficients, which round as the scalar `y - 0.1873 g - 0.4682 b` does.
 pub(crate) fn csc709_inverse64(comp0: &mut Block, comp1: &mut Block, comp2: &mut Block) {
@@ -69,7 +69,7 @@ pub(crate) fn csc709_inverse64(comp0: &mut Block, comp1: &mut Block, comp2: &mut
     }
 }
 
-/// Port of `csc709Forward64` (src/lib/OpenEXRCore/internal_dwa_simd.h:191-206 @ v3.5.3):
+/// Port of `csc709Forward64` (src/lib/OpenEXRCore/internal_dwa_simd.h:191-206 @ v3.5.5):
 /// forward 709 color conversion, R'G'B' to Y'CbCr, of a block.
 pub(crate) fn csc709_forward64(comp0: &mut Block, comp1: &mut Block, comp2: &mut Block) {
     for i in 0..64 {
@@ -81,7 +81,7 @@ pub(crate) fn csc709_forward64(comp0: &mut Block, comp1: &mut Block, comp2: &mut
     }
 }
 
-/// Port of `interleaveByte2` (src/lib/OpenEXRCore/internal_dwa_simd.h:223-353 @ v3.5.3):
+/// Port of `interleaveByte2` (src/lib/OpenEXRCore/internal_dwa_simd.h:223-353 @ v3.5.5):
 /// `dst = ABABAB...` from `src0 = AAA...` and `src1 = BBB...`, `numBytes` each. All three of
 /// the SSE2 version's branches (aligned, half-aligned and unaligned) store the same bytes as
 /// the scalar loop.
@@ -93,7 +93,7 @@ pub(crate) fn interleave_byte2(dst: &mut [u8], src0: &[u8], src1: &[u8], num_byt
 }
 
 /// Port of `convertFloatToHalf64_scalar` (src/lib/OpenEXRCore/internal_dwa_simd.h:369-374
-/// @ v3.5.3).
+/// @ v3.5.5).
 fn convert_float_to_half64_scalar(dst: &mut [u16; 64], src: &Block) {
     for i in 0..64 {
         dst[i] = float_to_half(src[i]);
@@ -122,7 +122,7 @@ pub(crate) fn vcvtph2ps(h: u16) -> f32 {
 }
 
 /// Port of `convertFloatToHalf64_f16c` (src/lib/OpenEXRCore/internal_dwa_simd.h:397-454
-/// @ v3.5.3): eight `vcvtps2ph $0` of eight floats each, the instructions themselves
+/// @ v3.5.5): eight `vcvtps2ph $0` of eight floats each, the instructions themselves
 /// (`f16c_simd`), or their emulation.
 fn convert_float_to_half64_f16c(dst: &mut [u16; 64], src: &Block) {
     if crate::f16c_simd::float_to_half64(dst, src) {
@@ -134,14 +134,14 @@ fn convert_float_to_half64_f16c(dst: &mut [u16; 64], src: &Block) {
 }
 
 /// The zig-zag order of `fromHalfZigZag`: `dst[i] = src[ZIG_ZAG[i]]`
-/// (src/lib/OpenEXRCore/internal_dwa_simd.h:456-470 @ v3.5.3).
+/// (src/lib/OpenEXRCore/internal_dwa_simd.h:456-470 @ v3.5.5).
 pub(crate) const ZIG_ZAG: [usize; 64] = [
     0, 1, 5, 6, 14, 15, 27, 28, 2, 4, 7, 13, 16, 26, 29, 42, 3, 8, 12, 17, 25, 30, 41, 43, 9, 11,
     18, 24, 31, 40, 44, 53, 10, 19, 23, 32, 39, 45, 52, 54, 20, 22, 33, 38, 46, 51, 55, 60, 21, 34,
     37, 47, 50, 56, 59, 61, 35, 36, 48, 49, 57, 58, 62, 63,
 ];
 
-/// Port of `fromHalfZigZag_scalar` (src/lib/OpenEXRCore/internal_dwa_simd.h:471-544 @ v3.5.3):
+/// Port of `fromHalfZigZag_scalar` (src/lib/OpenEXRCore/internal_dwa_simd.h:471-544 @ v3.5.5):
 /// an 8x8 block of halves in zig-zag order to floats in normal order.
 fn from_half_zig_zag_scalar(src: &[u16; 64], dst: &mut Block) {
     for i in 0..64 {
@@ -149,7 +149,7 @@ fn from_half_zig_zag_scalar(src: &[u16; 64], dst: &mut Block) {
     }
 }
 
-/// Port of `fromHalfZigZag_f16c` (src/lib/OpenEXRCore/internal_dwa_simd.h:623-803 @ v3.5.3):
+/// Port of `fromHalfZigZag_f16c` (src/lib/OpenEXRCore/internal_dwa_simd.h:623-803 @ v3.5.5):
 /// its shuffles reorder the block as the scalar version does, then `vcvtph2ps` converts it:
 /// here the reordered halves through the instruction itself (`f16c_simd`), or its emulation.
 fn from_half_zig_zag_f16c(src: &[u16; 64], dst: &mut Block) {
@@ -163,14 +163,14 @@ fn from_half_zig_zag_f16c(src: &[u16; 64], dst: &mut Block) {
 }
 
 /// Port of the SSE2 `dctInverse8x8DcOnly` (src/lib/OpenEXRCore/internal_dwa_simd.h:877-885
-/// @ v3.5.3), the same as the scalar one: the inverse DCT of a block whose AC terms are 0.
+/// @ v3.5.5), the same as the scalar one: the inverse DCT of a block whose AC terms are 0.
 pub(crate) fn dct_inverse_8x8_dc_only(data: &mut Block) {
     let val = data[0] * 3.535536e-01f32 * 3.535536e-01f32;
     data.fill(val);
 }
 
 /// Port of `dctInverse8x8_scalar` (src/lib/OpenEXRCore/internal_dwa_simd.h:926-1028
-/// @ v3.5.3), for the last `zeroed_rows` rows 0. Its constants come from the platform's
+/// @ v3.5.5), for the last `zeroed_rows` rows 0. Its constants come from the platform's
 /// `cosf`.
 fn dct_inverse_8x8_scalar(data: &mut Block, zeroed_rows: i32) {
     let a = 0.5f32 * (3.14159f32 / 4.0f32).cos();
@@ -313,7 +313,7 @@ fn store_vecs(data: &mut Block, v: &[V4; 16]) {
     }
 }
 
-/// Port of `dctInverse8x8_sse2` (src/lib/OpenEXRCore/internal_dwa_simd.h:1082-1313 @ v3.5.3),
+/// Port of `dctInverse8x8_sse2` (src/lib/OpenEXRCore/internal_dwa_simd.h:1082-1313 @ v3.5.5),
 /// for the last `zeroed_rows` rows 0: the rows as broadcasts times the matrix columns, summed
 /// from a zeroed register, then four columns at a time.
 fn dct_inverse_8x8_sse2(data: &mut Block, zeroed_rows: i32) {
@@ -484,7 +484,7 @@ fn perm2f128(src1: V8, src2: V8, imm: u32) -> V8 {
     [lo[0], lo[1], lo[2], lo[3], hi[0], hi[1], hi[2], hi[3]]
 }
 
-/// `sAvxCoef` (src/lib/OpenEXRCore/internal_dwa_simd.h:1698-1716 @ v3.5.3): M1 then M2, each
+/// `sAvxCoef` (src/lib/OpenEXRCore/internal_dwa_simd.h:1698-1716 @ v3.5.5): M1 then M2, each
 /// column-major.
 pub(crate) const AVX_COEF: [f32; 32] = [
     3.535536e-01,
@@ -531,7 +531,7 @@ impl Ymm {
     }
 
     /// `IDCT_AVX_SETUP_2_ROWS` (src/lib/OpenEXRCore/internal_dwa_simd.h:1371-1386
-    /// @ v3.5.3): rows `2 * pair` and `2 * pair + 1`, the even columns of each into `dst0`
+    /// @ v3.5.5): rows `2 * pair` and `2 * pair + 1`, the even columns of each into `dst0`
     /// and the odd ones into `dst1`, one row per lane.
     fn setup_2_rows(&mut self, data: &Block, dst0: usize, dst1: usize, pair: usize) {
         let r0 = &data[16 * pair..16 * pair + 8];
@@ -540,7 +540,7 @@ impl Ymm {
         self.0[dst1] = [r0[1], r0[3], r0[5], r0[7], r1[1], r1[3], r1[5], r1[7]];
     }
 
-    /// `IDCT_AVX_MMULT_ROWS` (src/lib/OpenEXRCore/internal_dwa_simd.h:1388-1404 @ v3.5.3):
+    /// `IDCT_AVX_MMULT_ROWS` (src/lib/OpenEXRCore/internal_dwa_simd.h:1388-1404 @ v3.5.5):
     /// `src = (x0 m0 + x1 m1) + (x2 m2 + x3 m3)`, with the matrix columns in ymm8-11.
     fn mmult_rows(&mut self, src: usize) {
         let y = &mut self.0;
@@ -560,7 +560,7 @@ impl Ymm {
     }
 
     /// `IDCT_AVX_EO_TO_ROW_HALVES` (src/lib/OpenEXRCore/internal_dwa_simd.h:1406-1410
-    /// @ v3.5.3).
+    /// @ v3.5.5).
     fn eo_to_row_halves(&mut self, even: usize, odd: usize, front: usize, back: usize) {
         let y = &mut self.0;
         y[back] = sub8(y[even], y[odd]);
@@ -571,7 +571,7 @@ impl Ymm {
 }
 
 /// Port of `IDCT_AVX_BODY` and `dctInverse8x8_avx_0` to `_6`
-/// (src/lib/OpenEXRCore/internal_dwa_simd.h:1421-1814 @ v3.5.3): the instructions of rows
+/// (src/lib/OpenEXRCore/internal_dwa_simd.h:1421-1814 @ v3.5.5): the instructions of rows
 /// `0..8 - zeroed_rows` (each wrapped in `ROWn ()` upstream), in order. Operands are named in
 /// Intel order: `vsubps %%ymmA, %%ymmB, %%ymmC` is `C = B - A`.
 fn dct_inverse_8x8_avx(data: &mut Block, zeroed_rows: i32) {
@@ -835,7 +835,7 @@ fn dct_inverse_8x8_avx(data: &mut Block, zeroed_rows: i32) {
 }
 
 /// Port of `dctInverse8x8_avx_7` (src/lib/OpenEXRCore/internal_dwa_simd.h:1816-1876
-/// @ v3.5.3): rows 0 and 1 through the row DCT, then row 0 times `a` into every row.
+/// @ v3.5.5): rows 0 and 1 through the row DCT, then row 0 times `a` into every row.
 fn dct_inverse_8x8_avx_7(data: &mut Block) {
     let mut r = Ymm::new();
     r.setup_2_rows(data, 0, 4, 0);
@@ -870,7 +870,7 @@ fn dct_inverse_8x8_avx_7(data: &mut Block) {
 }
 
 /// Port of the SSE2 `dctForward8x8` (src/lib/OpenEXRCore/internal_dwa_simd.h:2108-2306
-/// @ v3.5.3): the 1D DCT on four columns at a time, then a transpose by 4x4 blocks, twice.
+/// @ v3.5.5): the 1D DCT on four columns at a time, then a transpose by 4x4 blocks, twice.
 pub(crate) fn dct_forward_8x8(data: &mut Block) {
     let mut src_vec = load_vecs(data);
 
@@ -1068,7 +1068,7 @@ impl DwaFuncs {
     }
 }
 
-/// Port of `initializeFuncs` (src/lib/OpenEXRCore/internal_dwa_simd.h:2340-2400 @ v3.5.3),
+/// Port of `initializeFuncs` (src/lib/OpenEXRCore/internal_dwa_simd.h:2340-2400 @ v3.5.5),
 /// once per process.
 pub(crate) fn initialize_funcs() -> DwaFuncs {
     static FUNCS: OnceLock<DwaFuncs> = OnceLock::new();

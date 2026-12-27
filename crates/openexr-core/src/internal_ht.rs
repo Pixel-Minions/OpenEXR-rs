@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `internal_ht.cpp` (src/lib/OpenEXRCore/internal_ht.cpp:1-1079 @ v3.5.3): an HTJ2K
+//! Port of `internal_ht.cpp` (src/lib/OpenEXRCore/internal_ht.cpp:1-1082 @ v3.5.5): an HTJ2K
 //! chunk, a header then a JPEG 2000 codestream, decoded with OpenJPH line by line into the
 //! chunk's raster, and encoded from it.
 
@@ -22,12 +22,12 @@ use crate::internal_ht_common::{
 use crate::internal_ht_quality::is_lossy_htj2k_quality;
 
 /// `OJPH_NLT_BINARY_COMPLEMENT_NLT` and `OJPH_NLT_BINARY_COMPLEMENT_PLUS_LUT`
-/// (external/OpenJPH/src/core/openjph/ojph_params.h:281-288 @ OpenJPH 0.32.0).
+/// (external/OpenJPH/src/core/openjph/ojph_params.h:314-321 @ OpenJPH 0.33.0).
 const NLT_BINARY_COMPLEMENT_NLT: u8 = 3;
 const NLT_BINARY_COMPLEMENT_PLUS_LUT: u8 = 4;
 use crate::openexr_attr::{Compression, PixelType, Storage};
 
-/// Port of `ht_context_cache` (src/lib/OpenEXRCore/internal_ht.cpp:282-288 @ v3.5.3).
+/// Port of `ht_context_cache` (src/lib/OpenEXRCore/internal_ht.cpp:274-280 @ v3.5.5).
 struct HtContextCache {
     cs_to_file_ch: Vec<CodestreamChannelInfo>,
     cs: Codestream,
@@ -35,10 +35,10 @@ struct HtContextCache {
     magic: HeaderMagic,
 }
 
-/// `HT_NUM_DECOMPS` (src/lib/OpenEXRCore/internal_ht.cpp:324 @ v3.5.3).
+/// `HT_NUM_DECOMPS` (src/lib/OpenEXRCore/internal_ht.cpp:316 @ v3.5.5).
 const HT_NUM_DECOMPS: i32 = 5;
 
-/// Port of `ht_padded_length` (src/lib/OpenEXRCore/internal_ht.cpp:326-335 @ v3.5.3): the
+/// Port of `ht_padded_length` (src/lib/OpenEXRCore/internal_ht.cpp:318-327 @ v3.5.5): the
 /// smallest `n' >= n` with `n' == 1 (mod 2^num_decomps)`, or -1.
 fn ht_padded_length(n: i64, num_decomps: i32) -> i64 {
     if n < 0 || !(0..=HT_NUM_DECOMPS).contains(&num_decomps) {
@@ -53,7 +53,7 @@ fn ht_padded_length(n: i64, num_decomps: i32) -> i64 {
     padded
 }
 
-/// Port of `decode_line` (src/lib/OpenEXRCore/internal_ht.cpp:346-382 @ v3.5.3): a line of
+/// Port of `decode_line` (src/lib/OpenEXRCore/internal_ht.cpp:338-374 @ v3.5.5): a line of
 /// samples into the raster, in file order (little-endian); with `legacy_tf` the legacy
 /// transfer function is undone on the way.
 fn decode_line(out: &mut [u8], src: &[i32], width: i32, type_: u16, legacy_tf: bool) {
@@ -82,7 +82,7 @@ fn corrupt() -> Error {
     Error::bare(ErrorCode::CorruptChunk)
 }
 
-/// Port of `ht_undo_impl` (src/lib/OpenEXRCore/internal_ht.cpp:384-671 @ v3.5.3).
+/// Port of `ht_undo_impl` (src/lib/OpenEXRCore/internal_ht.cpp:376-663 @ v3.5.5).
 fn ht_undo_impl(
     decode: &mut DecodePipeline<'_>,
     compressed: &[u8],
@@ -376,7 +376,7 @@ fn ht_undo_ctxt(
     Ok(())
 }
 
-/// Port of `internal_exr_undo_ht` (src/lib/OpenEXRCore/internal_ht.cpp:673-691 @ v3.5.3): any
+/// Port of `internal_exr_undo_ht` (src/lib/OpenEXRCore/internal_ht.cpp:665-683 @ v3.5.5): any
 /// failure of the codestream is `EXR_ERR_CORRUPT_CHUNK`.
 pub(crate) fn internal_exr_undo_ht(
     decode: &mut DecodePipeline<'_>,
@@ -404,7 +404,7 @@ fn float_nlt_lut_half_range() -> &'static [u32] {
     T.get_or_init(|| build_nlt_lut_32(FLOAT_NLT_LUT_POINTS, HALF_MAX))
 }
 
-/// Port of `chunk_max_linear_float` (src/lib/OpenEXRCore/internal_ht.cpp:41-140 @ v3.5.3): the
+/// Port of `chunk_max_linear_float` (src/lib/OpenEXRCore/internal_ht.cpp:33-132 @ v3.5.5): the
 /// range the float NLT table has to cover for a chunk, half's max unless its RGB float
 /// samples exceed it.
 fn chunk_max_linear_float(
@@ -485,7 +485,7 @@ fn chunk_max_linear_float(
     }
 }
 
-/// Port of `staticmem_outfile` (src/lib/OpenEXRCore/internal_ht.cpp:143-280 @ v3.5.3): writes
+/// Port of `staticmem_outfile` (src/lib/OpenEXRCore/internal_ht.cpp:135-272 @ v3.5.5): writes
 /// into a fixed window. Upstream throws `std::range_error` at the first write past it; the
 /// port records the overflow and takes the rest of the writes without storing them (they have
 /// no other effect), and the encoder checks it where upstream's throw would have landed.
@@ -882,7 +882,7 @@ fn ht_apply_impl(encode: &mut EncodePipeline, ctxt: &Context) -> Result<(), Appl
     result
 }
 
-/// Port of `internal_exr_apply_ht` (src/lib/OpenEXRCore/internal_ht.cpp:1066-1079 @ v3.5.3):
+/// Port of `internal_exr_apply_ht` (src/lib/OpenEXRCore/internal_ht.cpp:1069-1082 @ v3.5.5):
 /// any throw is `EXR_ERR_INCORRECT_CHUNK`.
 pub(crate) fn internal_exr_apply_ht(
     encode: &mut EncodePipeline,

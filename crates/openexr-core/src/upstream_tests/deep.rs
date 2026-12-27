@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Ports of `src/test/OpenEXRCoreTest/deep.cpp` @ v3.5.3.
+//! Ports of `src/test/OpenEXRCoreTest/deep.cpp` @ v3.5.5.
 //!
 //! Upstream's `testOpenDeep` and `testReadDeep` write their deep files with the C++ library
 //! (`generateRandomScanFile`, `generateRandomTileFile`); the wheel stands in for it
@@ -14,7 +14,7 @@ use crate::decoding::EXR_DECODE_SAMPLE_COUNTS_AS_INDIVIDUAL;
 use crate::errors::ErrorCode;
 use crate::upstream_tests::read::make_temp_dir;
 
-/// `err_cb` (src/test/OpenEXRCoreTest/deep.cpp:28-32 @ v3.5.3).
+/// `err_cb` (src/test/OpenEXRCoreTest/deep.cpp:28-32 @ v3.5.5).
 fn err_cb(r: &ErrorReport<'_>) {
     eprintln!(
         "err_cb ERROR {}: {}",
@@ -31,7 +31,7 @@ fn cinit() -> Option<Initializer> {
     })
 }
 
-/// `width`, `height`, `minY` (src/test/OpenEXRCoreTest/deep.cpp:35-38 @ v3.5.3).
+/// `width`, `height`, `minY` (src/test/OpenEXRCoreTest/deep.cpp:35-38 @ v3.5.5).
 #[cfg(feature = "heavy")]
 const WIDTH: i32 = 273;
 #[cfg(feature = "heavy")]
@@ -40,7 +40,7 @@ const HEIGHT: i32 = 169;
 const MIN_Y: i32 = 11;
 
 /// `generateRandomScanFile` and `generateRandomTileFile`
-/// (src/test/OpenEXRCoreTest/deep.cpp:48-370 @ v3.5.3), done by the wheel
+/// (src/test/OpenEXRCoreTest/deep.cpp:48-370 @ v3.5.5), done by the wheel
 /// (`oracle/write_deep.py`), seeded by the file's place in the test's loops.
 #[cfg(feature = "heavy")]
 fn generate(fn_: &str, tiled: bool, channel_count: i32, compression: &str, seed: u32) {
@@ -66,7 +66,7 @@ fn generate(fn_: &str, tiled: bool, channel_count: i32, compression: &str, seed:
 #[cfg(feature = "heavy")]
 const COMPS: [&str; 3] = ["NO_COMPRESSION", "RLE_COMPRESSION", "ZIPS_COMPRESSION"];
 
-/// Port of `testOpenDeep` (src/test/OpenEXRCoreTest/deep.cpp:372-408) @ v3.5.3, the files
+/// Port of `testOpenDeep` (src/test/OpenEXRCoreTest/deep.cpp:372-408) @ v3.5.5, the files
 /// written by the wheel; its check that the C++ library opens them is the wheel's writing
 /// them.
 #[cfg(feature = "heavy")]
@@ -91,7 +91,7 @@ fn test_open_deep() {
     let _ = std::fs::remove_file(&fn_);
 }
 
-/// Port of `testReadDeep` (src/test/OpenEXRCoreTest/deep.cpp:410-498) @ v3.5.3, the files
+/// Port of `testReadDeep` (src/test/OpenEXRCoreTest/deep.cpp:410-498) @ v3.5.5, the files
 /// written by the wheel.
 #[cfg(feature = "heavy")]
 #[test]
@@ -175,12 +175,12 @@ fn test_read_deep() {
     let _ = std::fs::remove_file(&fn_);
 }
 
-/// Port of `testWriteDeep` (src/test/OpenEXRCoreTest/deep.cpp:500-503) @ v3.5.3: empty
+/// Port of `testWriteDeep` (src/test/OpenEXRCoreTest/deep.cpp:500-503) @ v3.5.5: empty
 /// upstream.
 #[test]
 fn test_write_deep() {}
 
-/// `deepZstdTileData` (src/test/OpenEXRCoreTest/deep.cpp:525-567 @ v3.5.3): a single 1x3
+/// `deepZstdTileData` (src/test/OpenEXRCoreTest/deep.cpp:525-567 @ v3.5.5): a single 1x3
 /// deep tile (channels A half, B float), ZSTD compressed, whose 12-byte sample count table
 /// (100, 10, -10) is stored uncompressed before the 52-byte ZSTD payload at the end of the file.
 #[rustfmt::skip]
@@ -229,7 +229,7 @@ pub(crate) const DEEP_ZSTD_TILE_DATA: [u8; 502] = [
     0x10, 0x00, 0x8c, 0x4a, 0x08, 0x43, 0xa4, 0x77, 0xc0, 0x02,
 ];
 
-/// Port of `decodeDeepZstdTile` (src/test/OpenEXRCoreTest/deep.cpp:509-605 @ v3.5.3): the
+/// Port of `decodeDeepZstdTile` (src/test/OpenEXRCoreTest/deep.cpp:509-605 @ v3.5.5): the
 /// fixture with its sample count table replaced by `counts`, its tile decoded with the extra
 /// `decode_flags`; the result of `exr_decoding_run`.
 fn decode_deep_zstd_tile(
@@ -268,7 +268,7 @@ fn decode_deep_zstd_tile(
 }
 
 /// Port of `testDeepZstdNegativeSampleCounts` (src/test/OpenEXRCoreTest/deep.cpp:611-626)
-/// @ v3.5.3: negative sample counts are rejected before the pixel data is unsorted.
+/// @ v3.5.5: negative sample counts are rejected before the pixel data is unsorted.
 #[test]
 fn test_deep_zstd_negative_sample_counts() {
     let tempdir = make_temp_dir();
@@ -287,7 +287,7 @@ fn test_deep_zstd_negative_sample_counts() {
 }
 
 /// Port of `testDeepZstdValidSampleCounts` (src/test/OpenEXRCoreTest/deep.cpp:628-639)
-/// @ v3.5.3: a valid chunk whose sample count table is stored uncompressed decodes.
+/// @ v3.5.5: a valid chunk whose sample count table is stored uncompressed decodes.
 #[test]
 fn test_deep_zstd_valid_sample_counts() {
     let tempdir = make_temp_dir();

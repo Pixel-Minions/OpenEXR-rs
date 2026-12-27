@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: BSD-2-Clause
 // Copyright (c) 2019, Aous Naman
 
-//! Port of `ojph_arch.h` (external/OpenJPH/src/core/openjph/ojph_arch.h:1-498 @ OpenJPH 0.32.0)
-//! and `ojph_defs.h` (external/OpenJPH/src/core/openjph/ojph_defs.h:1-83 @ OpenJPH 0.32.0):
+//! Port of `ojph_arch.h` (external/OpenJPH/src/core/openjph/ojph_arch.h:1-498 @ OpenJPH 0.33.0)
+//! and `ojph_defs.h` (external/OpenJPH/src/core/openjph/ojph_defs.h:1-83 @ OpenJPH 0.33.0):
 //! the bit-counting helpers, rounding and alignment; and of `ojph_arch.cpp`
-//! (external/OpenJPH/src/core/others/ojph_arch.cpp:1-305 @ OpenJPH 0.32.0), the CPU's extension
+//! (external/OpenJPH/src/core/others/ojph_arch.cpp:1-305 @ OpenJPH 0.33.0), the CPU's extension
 //! level, by which upstream chooses its SIMD kernels.
 
-/// `NUM_FRAC_BITS` (external/OpenJPH/src/core/openjph/ojph_defs.h:67 @ OpenJPH 0.32.0).
+/// `NUM_FRAC_BITS` (external/OpenJPH/src/core/openjph/ojph_defs.h:67 @ OpenJPH 0.33.0).
 pub(crate) const NUM_FRAC_BITS: i32 = 13;
 
-/// `ojph_div_ceil` (external/OpenJPH/src/core/openjph/ojph_defs.h:70 @ OpenJPH 0.32.0), on
+/// `ojph_div_ceil` (external/OpenJPH/src/core/openjph/ojph_defs.h:70 @ OpenJPH 0.33.0), on
 /// `ui32` (whose sum wraps, as upstream's does).
 #[inline]
 pub(crate) fn div_ceil(a: u32, b: u32) -> u32 {
@@ -18,14 +18,14 @@ pub(crate) fn div_ceil(a: u32, b: u32) -> u32 {
 }
 
 /// Port of `population_count` (external/OpenJPH/src/core/openjph/ojph_arch.h:186-201
-/// @ OpenJPH 0.32.0).
+/// @ OpenJPH 0.33.0).
 #[inline]
 pub(crate) fn population_count(val: u32) -> u32 {
     val.count_ones()
 }
 
 /// Port of `count_leading_zeros (ui32)` (external/OpenJPH/src/core/openjph/ojph_arch.h:207-223
-/// @ OpenJPH 0.32.0). Of 0, MSVC's `_BitScanReverse` leaves its result 0, so the Windows
+/// @ OpenJPH 0.33.0). Of 0, MSVC's `_BitScanReverse` leaves its result 0, so the Windows
 /// build answers 31; GCC's `__builtin_clz (0)` is undefined, and this answers 32 there
 /// (`lzcnt`'s answer). Callers never pass 0 where it changes an output.
 #[inline]
@@ -37,7 +37,7 @@ pub(crate) fn count_leading_zeros(val: u32) -> u32 {
 }
 
 /// Port of `count_leading_zeros (ui64)` (external/OpenJPH/src/core/openjph/ojph_arch.h:235-264
-/// @ OpenJPH 0.32.0); of 0, 63 on Windows, as [`count_leading_zeros`].
+/// @ OpenJPH 0.33.0); of 0, 63 on Windows, as [`count_leading_zeros`].
 #[inline]
 pub(crate) fn count_leading_zeros64(val: u64) -> u32 {
     if val == 0 && cfg!(target_env = "msvc") {
@@ -47,14 +47,14 @@ pub(crate) fn count_leading_zeros64(val: u64) -> u32 {
 }
 
 /// Port of `count_trailing_zeros (ui32)` (external/OpenJPH/src/core/openjph/ojph_arch.h:270-286
-/// @ OpenJPH 0.32.0); never of 0.
+/// @ OpenJPH 0.33.0); never of 0.
 #[inline]
 pub(crate) fn count_trailing_zeros(val: u32) -> u32 {
     val.trailing_zeros()
 }
 
 /// Port of `count_trailing_zeros (ui64)` (external/OpenJPH/src/core/openjph/ojph_arch.h:292-315
-/// @ OpenJPH 0.32.0); never of 0.
+/// @ OpenJPH 0.33.0); never of 0.
 #[inline]
 pub(crate) fn count_trailing_zeros64(val: u64) -> u32 {
     val.trailing_zeros()
@@ -71,25 +71,25 @@ pub(crate) fn cvtt_f32_i32(f: f32) -> i32 {
 }
 
 /// Port of `ojph_round` (external/OpenJPH/src/core/openjph/ojph_arch.h:318-327
-/// @ OpenJPH 0.32.0): `(si32) (val + (val >= 0 ? 0.5f : -0.5f))`, the sum in `float`.
+/// @ OpenJPH 0.33.0): `(si32) (val + (val >= 0 ? 0.5f : -0.5f))`, the sum in `float`.
 #[inline]
 pub(crate) fn ojph_round(val: f32) -> i32 {
     cvtt_f32_i32(val + if val >= 0.0 { 0.5 } else { -0.5 })
 }
 
 /// Port of `ojph_trunc` (external/OpenJPH/src/core/openjph/ojph_arch.h:330-339
-/// @ OpenJPH 0.32.0).
+/// @ OpenJPH 0.33.0).
 #[inline]
 pub(crate) fn ojph_trunc(val: f32) -> i32 {
     cvtt_f32_i32(val)
 }
 
-/// `byte_alignment` (external/OpenJPH/src/core/openjph/ojph_arch.h:345 @ OpenJPH 0.32.0): 64
+/// `byte_alignment` (external/OpenJPH/src/core/openjph/ojph_arch.h:345 @ OpenJPH 0.33.0): 64
 /// bytes, which line buffers are padded to.
 pub(crate) const BYTE_ALIGNMENT: u32 = 64;
 
 /// Port of `calc_aligned_size` (external/OpenJPH/src/core/openjph/ojph_arch.h:360-366
-/// @ OpenJPH 0.32.0): `size` elements of `elem` bytes, rounded up to `n` bytes, in elements.
+/// @ OpenJPH 0.33.0): `size` elements of `elem` bytes, rounded up to `n` bytes, in elements.
 #[inline]
 pub(crate) fn calc_aligned_size(size: usize, elem: usize, n: usize) -> usize {
     let s = (size * elem + n - 1) & !(n - 1);
@@ -97,7 +97,7 @@ pub(crate) fn calc_aligned_size(size: usize, elem: usize, n: usize) -> usize {
 }
 
 /// `X86_CPU_EXT_LEVEL_*` (external/OpenJPH/src/core/openjph/ojph_arch.h:153-166
-/// @ OpenJPH 0.32.0).
+/// @ OpenJPH 0.33.0).
 pub(crate) mod x86_level {
     pub(crate) const GENERIC: i32 = 0;
     pub(crate) const MMX: i32 = 1;
@@ -114,7 +114,7 @@ pub(crate) mod x86_level {
 }
 
 /// Port of `init_cpu_ext_level` (external/OpenJPH/src/core/others/ojph_arch.cpp:84-166
-/// @ OpenJPH 0.32.0), on x86-64. Upstream reads the extended control register with `xgetbv`
+/// @ OpenJPH 0.33.0), on x86-64. Upstream reads the extended control register with `xgetbv`
 /// (`_xgetbv` under MSVC); the port asks Rust's feature detection, which reads it the same way:
 /// `avx` is detected exactly when OSXSAVE, the CPUID AVX bit and `(xcr0 & 6) == 6` are, and
 /// `avx512f`, past that, when the CPUID AVX512F bit and `(xcr0 & 0xE0) == 0xE0` are.
@@ -187,7 +187,7 @@ fn init_cpu_ext_level() -> i32 {
 }
 
 /// Port of `get_cpu_ext_level` (external/OpenJPH/src/core/others/ojph_arch.cpp:294-303
-/// @ OpenJPH 0.32.0): the level, found once.
+/// @ OpenJPH 0.33.0): the level, found once.
 pub(crate) fn get_cpu_ext_level() -> i32 {
     static LEVEL: std::sync::OnceLock<i32> = std::sync::OnceLock::new();
     *LEVEL.get_or_init(init_cpu_ext_level)

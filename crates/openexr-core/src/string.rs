@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `string.c` (src/lib/OpenEXRCore/string.c:1-275 @ v3.5.3) and of `exr_attr_string_t`
-//! (src/lib/OpenEXRCore/openexr_attr.h:268-275 @ v3.5.3).
+//! Port of `string.c` (src/lib/OpenEXRCore/string.c:1-275 @ v3.5.5) and of `exr_attr_string_t`
+//! (src/lib/OpenEXRCore/openexr_attr.h:268-275 @ v3.5.5).
 //!
 //! The C string keeps its observable state: `length`, `alloc_size` (0 for a "static" string,
 //! which upstream points at the caller's memory instead of copying), and the bytes of `str`
@@ -16,7 +16,7 @@
 use crate::context::{ContextCore, Error};
 use crate::errors::ErrorCode;
 
-/// Port of `exr_attr_string_t` (src/lib/OpenEXRCore/openexr_attr.h:268-275 @ v3.5.3).
+/// Port of `exr_attr_string_t` (src/lib/OpenEXRCore/openexr_attr.h:268-275 @ v3.5.5).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AttrString {
     pub(crate) length: i32,
@@ -84,7 +84,7 @@ fn strlen(d: &[u8]) -> usize {
 }
 
 impl ContextCore {
-    /// Port of `exr_attr_string_init` (src/lib/OpenEXRCore/string.c:15-40 @ v3.5.3).
+    /// Port of `exr_attr_string_init` (src/lib/OpenEXRCore/string.c:15-40 @ v3.5.5).
     pub(crate) fn attr_string_init(&self, s: &mut AttrString, len: i32) -> Result<(), Error> {
         if len < 0 {
             return Err(self.print_error(
@@ -101,7 +101,7 @@ impl ContextCore {
     }
 
     /// Port of `exr_attr_string_init_static_with_length` (src/lib/OpenEXRCore/string.c:44-73
-    /// @ v3.5.3).
+    /// @ v3.5.5).
     pub(crate) fn attr_string_init_static_with_length(
         &self,
         s: &mut AttrString,
@@ -130,7 +130,7 @@ impl ContextCore {
         Ok(())
     }
 
-    /// Port of `exr_attr_string_init_static` (src/lib/OpenEXRCore/string.c:77-98 @ v3.5.3).
+    /// Port of `exr_attr_string_init_static` (src/lib/OpenEXRCore/string.c:77-98 @ v3.5.5).
     pub(crate) fn attr_string_init_static(
         &self,
         s: &mut AttrString,
@@ -151,7 +151,7 @@ impl ContextCore {
     }
 
     /// Port of `exr_attr_string_create_with_length` (src/lib/OpenEXRCore/string.c:102-151
-    /// @ v3.5.3).
+    /// @ v3.5.5).
     ///
     /// With NULL data upstream zeroes only `len` of the `len + 1` bytes, leaving the last one
     /// as `alloc_fn` returned it; the port's buffer is zeroed (docs/improvements.md, U-1).
@@ -178,7 +178,7 @@ impl ContextCore {
         Ok(())
     }
 
-    /// Port of `exr_attr_string_create` (src/lib/OpenEXRCore/string.c:155-173 @ v3.5.3).
+    /// Port of `exr_attr_string_create` (src/lib/OpenEXRCore/string.c:155-173 @ v3.5.5).
     pub(crate) fn attr_string_create(
         &self,
         s: &mut AttrString,
@@ -199,7 +199,7 @@ impl ContextCore {
     }
 
     /// Port of `exr_attr_string_set_with_length` (src/lib/OpenEXRCore/string.c:177-235
-    /// @ v3.5.3): reuses the buffer when it is large enough.
+    /// @ v3.5.5): reuses the buffer when it is large enough.
     pub(crate) fn attr_string_set_with_length(
         &self,
         s: &mut AttrString,
@@ -234,7 +234,7 @@ impl ContextCore {
         self.attr_string_create_with_length(s, d, len)
     }
 
-    /// Port of `exr_attr_string_set` (src/lib/OpenEXRCore/string.c:239-258 @ v3.5.3).
+    /// Port of `exr_attr_string_set` (src/lib/OpenEXRCore/string.c:239-258 @ v3.5.5).
     pub(crate) fn attr_string_set(
         &self,
         s: &mut AttrString,
@@ -254,7 +254,7 @@ impl ContextCore {
         self.attr_string_set_with_length(s, d, len)
     }
 
-    /// Port of `exr_attr_string_destroy` (src/lib/OpenEXRCore/string.c:262-275 @ v3.5.3).
+    /// Port of `exr_attr_string_destroy` (src/lib/OpenEXRCore/string.c:262-275 @ v3.5.5).
     pub(crate) fn attr_string_destroy(&self, s: &mut AttrString) {
         *s = AttrString::default();
     }

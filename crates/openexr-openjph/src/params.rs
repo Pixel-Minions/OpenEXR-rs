@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: BSD-2-Clause
 // Copyright (c) 2019, Aous Naman
 
-//! Port of `ojph_params.cpp` (external/OpenJPH/src/core/codestream/ojph_params.cpp:1-3396
-//! @ OpenJPH 0.32.0) and `ojph_params_local.h`
-//! (external/OpenJPH/src/core/codestream/ojph_params_local.h:1-1333 @ OpenJPH 0.32.0): the
+//! Port of `ojph_params.cpp` (external/OpenJPH/src/core/codestream/ojph_params.cpp:1-3532
+//! @ OpenJPH 0.33.0) and `ojph_params_local.h`
+//! (external/OpenJPH/src/core/codestream/ojph_params_local.h:1-1390 @ OpenJPH 0.33.0): the
 //! codestream's marker segments, their reading, writing and checks.
 //!
 //! Upstream chains COC segments behind the COD one and points each back to it; the port keeps
@@ -22,7 +22,7 @@ fn err(code: u32, line: u32, fmt: &str, args: &[Arg<'_>]) -> crate::message::Ojp
 }
 
 /// Port of `JP2K_MARKER` (external/OpenJPH/src/core/codestream/ojph_params_local.h:119-148
-/// @ OpenJPH 0.32.0).
+/// @ OpenJPH 0.33.0).
 #[allow(dead_code)] // the markers the codestream reads and writes
 pub(crate) mod marker {
     pub(crate) const SOC: u16 = 0xFF4F;
@@ -55,7 +55,7 @@ pub(crate) mod marker {
 }
 
 /// Port of `PROGRESSION_ORDER` (external/OpenJPH/src/core/codestream/ojph_params_local.h:57-64
-/// @ OpenJPH 0.32.0).
+/// @ OpenJPH 0.33.0).
 pub(crate) mod prog_order {
     pub(crate) const LRCP: u8 = 0;
     pub(crate) const RLCP: u8 = 1;
@@ -90,7 +90,7 @@ fn write_all(file: &mut dyn Outfile, b: &[u8]) -> bool {
 }
 
 /// Port of `siz_comp_info` (external/OpenJPH/src/core/codestream/ojph_params_local.h:157-162
-/// @ OpenJPH 0.32.0).
+/// @ OpenJPH 0.33.0).
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct SizCompInfo {
     pub(crate) ssiz: u8,
@@ -99,7 +99,7 @@ pub(crate) struct SizCompInfo {
 }
 
 /// Port of `param_siz` (external/OpenJPH/src/core/codestream/ojph_params_local.h:165-335
-/// @ OpenJPH 0.32.0): the SIZ segment, the image and tile sizes and each component's depth,
+/// @ OpenJPH 0.33.0): the SIZ segment, the image and tile sizes and each component's depth,
 /// signedness and subsampling.
 #[derive(Debug, Clone)]
 pub(crate) struct ParamSiz {
@@ -206,7 +206,7 @@ impl ParamSiz {
     }
 
     /// `param_siz::check_validity`
-    /// (external/OpenJPH/src/core/codestream/ojph_params_local.h:235-249 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_params_local.h:235-249 @ OpenJPH 0.33.0).
     pub(crate) fn check_validity(&self) -> OjphResult<()> {
         const F: &str = "ojph_params_local.h";
         if self.xsiz == 0 || self.ysiz == 0 || self.xtsiz == 0 || self.ytsiz == 0 {
@@ -287,8 +287,8 @@ impl ParamSiz {
         self.rsiz &= !flag;
     }
 
-    /// Port of `param_siz::write` (external/OpenJPH/src/core/codestream/ojph_params.cpp:823-869
-    /// @ OpenJPH 0.32.0).
+    /// Port of `param_siz::write` (external/OpenJPH/src/core/codestream/ojph_params.cpp:840-886
+    /// @ OpenJPH 0.33.0).
     pub(crate) fn write(&mut self, file: &mut dyn Outfile) -> bool {
         self.lsiz = (38 + 3 * u32::from(self.csiz)) as u16;
         let mut result = true;
@@ -316,8 +316,8 @@ impl ParamSiz {
         result
     }
 
-    /// Port of `param_siz::read` (external/OpenJPH/src/core/codestream/ojph_params.cpp:872-946
-    /// @ OpenJPH 0.32.0).
+    /// Port of `param_siz::read` (external/OpenJPH/src/core/codestream/ojph_params.cpp:889-963
+    /// @ OpenJPH 0.33.0).
     pub(crate) fn read(&mut self, file: &mut dyn Infile) -> OjphResult<()> {
         self.lsiz =
             read_be16(file).ok_or_else(|| err(0x00050041, 875, "error reading SIZ marker", &[]))?;
@@ -450,7 +450,7 @@ impl ParamSiz {
     }
 
     /// Port of `param_siz::get_recon_size`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:965-974 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:984-993 @ OpenJPH 0.33.0).
     pub(crate) fn get_recon_size(
         &self,
         comp_num: u32,
@@ -465,8 +465,8 @@ impl ParamSiz {
     }
 }
 
-/// Port of `param_cap` (external/OpenJPH/src/core/codestream/ojph_params_local.h:1015-1050
-/// @ OpenJPH 0.32.0): the CAP segment.
+/// Port of `param_cap` (external/OpenJPH/src/core/codestream/ojph_params_local.h:1072-1107
+/// @ OpenJPH 0.33.0): the CAP segment.
 #[derive(Debug, Clone)]
 pub(crate) struct ParamCap {
     pub(crate) lcap: u16,
@@ -502,8 +502,8 @@ impl ParamCap {
         self.ccap[0] |= bp as u16;
     }
 
-    /// Port of `param_cap::write` (external/OpenJPH/src/core/codestream/ojph_params.cpp:986-1007
-    /// @ OpenJPH 0.32.0).
+    /// Port of `param_cap::write` (external/OpenJPH/src/core/codestream/ojph_params.cpp:1005-1026
+    /// @ OpenJPH 0.33.0).
     pub(crate) fn write(&mut self, file: &mut dyn Outfile) -> bool {
         self.lcap = 8;
         let mut result = true;
@@ -514,8 +514,8 @@ impl ParamCap {
         result
     }
 
-    /// Port of `param_cap::read` (external/OpenJPH/src/core/codestream/ojph_params.cpp:1010-1031
-    /// @ OpenJPH 0.32.0); `Ccap` is kept as read, unswapped, as upstream keeps it.
+    /// Port of `param_cap::read` (external/OpenJPH/src/core/codestream/ojph_params.cpp:1029-1050
+    /// @ OpenJPH 0.33.0); `Ccap` is kept as read, unswapped, as upstream keeps it.
     pub(crate) fn read(&mut self, file: &mut dyn Infile) -> OjphResult<()> {
         self.lcap = read_be16(file)
             .ok_or_else(|| err(0x00050061, 1013, "error reading CAP marker", &[]))?;
@@ -551,7 +551,7 @@ impl ParamCap {
 }
 
 /// Port of `cod_SPcod` (external/OpenJPH/src/core/codestream/ojph_params_local.h:344-372
-/// @ OpenJPH 0.32.0).
+/// @ OpenJPH 0.33.0).
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct CodSPcod {
     pub(crate) num_decomp: u8,
@@ -595,7 +595,7 @@ impl CodSPcod {
 }
 
 /// Port of `cod_SGcod` (external/OpenJPH/src/core/codestream/ojph_params_local.h:375-381
-/// @ OpenJPH 0.32.0).
+/// @ OpenJPH 0.33.0).
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct CodSGcod {
     pub(crate) prog_order: u8,
@@ -631,7 +631,7 @@ pub(crate) const OJPH_COD_DEFAULT: u16 = 65535;
 pub(crate) const OJPH_COD_UNKNOWN: u16 = 65534;
 
 /// Port of `param_cod` (external/OpenJPH/src/core/codestream/ojph_params_local.h:384-677
-/// @ OpenJPH 0.32.0): one COD or COC segment. Its links to the COD and to an ATK segment are
+/// @ OpenJPH 0.33.0): one COD or COC segment. Its links to the COD and to an ATK segment are
 /// the COD set and the index of the ATK segment.
 #[derive(Debug, Clone)]
 pub(crate) struct ParamCod {
@@ -813,7 +813,7 @@ impl CodSet {
     }
 
     /// Port of `param_cod::get_coc`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1318-1329 @ OpenJPH 0.32.0): component `comp_idx`'s COC, or the COD.
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1337-1348 @ OpenJPH 0.33.0): component `comp_idx`'s COC, or the COD.
     pub(crate) fn get_coc(&self, comp_idx: u32) -> &ParamCod {
         if comp_idx == u32::from(OJPH_COD_DEFAULT) {
             return &self.cod;
@@ -825,7 +825,7 @@ impl CodSet {
     }
 
     /// Port of `param_cod::get_or_add_coc`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1359-1366 @ OpenJPH 0.32.0), with `add_coc_object` (lines 1341-1356): component
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1378-1385 @ OpenJPH 0.33.0), with `add_coc_object` (lines 1341-1356): component
     /// `comp_idx`'s COC, made from the defaults when it has none.
     pub(crate) fn get_or_add_coc(&mut self, comp_idx: u32) -> &mut ParamCod {
         match self
@@ -843,7 +843,7 @@ impl CodSet {
     }
 
     /// Port of `param_cod::get_num_decompositions`
-    /// (external/OpenJPH/src/core/codestream/ojph_params_local.h:504-519 @ OpenJPH 0.32.0), of a segment of the set: a COC with a DFS index takes the
+    /// (external/OpenJPH/src/core/codestream/ojph_params_local.h:504-519 @ OpenJPH 0.33.0), of a segment of the set: a COC with a DFS index takes the
     /// COD's.
     pub(crate) fn get_num_decompositions(&self, c: &ParamCod) -> u8 {
         if c.type_ == CodType::CocMain && c.is_dfs_defined() {
@@ -859,7 +859,7 @@ impl CodSet {
     }
 
     /// Port of `param_cod::is_reversible`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1042-1050 @ OpenJPH 0.32.0): the 5/3 kernel, or a reversible ATK kernel.
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1061-1069 @ OpenJPH 0.33.0): the 5/3 kernel, or a reversible ATK kernel.
     pub(crate) fn is_reversible(&self, c: &ParamCod, atks: &AtkSet) -> bool {
         if c.sp_cod.wavelet_trans <= 1 {
             c.get_wavelet_kern() == DWT_REV53
@@ -869,7 +869,7 @@ impl CodSet {
     }
 
     /// Port of `param_cod::update_atk`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1297-1315 @ OpenJPH 0.32.0): each segment linked to its kernel's ATK segment. A COC's
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1316-1334 @ OpenJPH 0.33.0): each segment linked to its kernel's ATK segment. A COC's
     /// error names the COD's kernel, as upstream's does.
     pub(crate) fn update_atk(&mut self, atks: &mut AtkSet) -> OjphResult<()> {
         let k = self.cod.sp_cod.wavelet_trans;
@@ -897,7 +897,7 @@ impl CodSet {
     }
 
     /// Port of `param_cod::set_num_decomposition`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:167-173 @ OpenJPH 0.32.0), of a segment.
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:167-173 @ OpenJPH 0.33.0), of a segment.
     pub(crate) fn set_num_decomposition(
         c: &mut ParamCod,
         num_decompositions: u32,
@@ -915,7 +915,7 @@ impl CodSet {
     }
 
     /// Port of `param_cod::set_block_dims`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:176-187 @ OpenJPH 0.32.0), of a segment.
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:176-187 @ OpenJPH 0.33.0), of a segment.
     pub(crate) fn set_block_dims(c: &mut ParamCod, width: u32, height: u32) -> OjphResult<()> {
         let log_width = 31u32.wrapping_sub(count_leading_zeros(width));
         let log_height = 31u32.wrapping_sub(count_leading_zeros(height));
@@ -935,7 +935,7 @@ impl CodSet {
     }
 
     /// Port of `param_cod::set_progression_order`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:218-242 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:218-242 @ OpenJPH 0.33.0).
     pub(crate) fn set_progression_order(&mut self, name: &str) -> OjphResult<()> {
         let po = if name.len() == 4 {
             match name {
@@ -954,7 +954,7 @@ impl CodSet {
     }
 
     /// Port of `param_cod::check_validity`
-    /// (external/OpenJPH/src/core/codestream/ojph_params_local.h:443-501 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_params_local.h:443-501 @ OpenJPH 0.33.0).
     pub(crate) fn check_validity(&self, siz: &ParamSiz) -> OjphResult<()> {
         const F: &str = "ojph_params_local.h";
         let num_comps = u32::from(siz.get_num_components());
@@ -1026,8 +1026,8 @@ impl CodSet {
         Ok(())
     }
 
-    /// Port of `param_cod::write` (external/OpenJPH/src/core/codestream/ojph_params.cpp:1053-1096
-    /// @ OpenJPH 0.32.0).
+    /// Port of `param_cod::write` (external/OpenJPH/src/core/codestream/ojph_params.cpp:1072-1115
+    /// @ OpenJPH 0.33.0).
     pub(crate) fn write(&mut self, file: &mut dyn Outfile) -> bool {
         let c = &mut self.cod;
         c.lcod = 12;
@@ -1049,7 +1049,7 @@ impl CodSet {
     }
 
     /// Port of `param_cod::write_coc`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1099-1111 @ OpenJPH 0.32.0), with `internal_write_coc` (lines 1114-1161).
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1118-1130 @ OpenJPH 0.33.0), with `internal_write_coc` (lines 1114-1161).
     pub(crate) fn write_coc(&mut self, file: &mut dyn Outfile, num_comps: u32) -> bool {
         let mut result = true;
         for p in &mut self.cocs {
@@ -1076,8 +1076,8 @@ impl CodSet {
         result
     }
 
-    /// Port of `param_cod::read` (external/OpenJPH/src/core/codestream/ojph_params.cpp:1164-1221
-    /// @ OpenJPH 0.32.0): the COD segment.
+    /// Port of `param_cod::read` (external/OpenJPH/src/core/codestream/ojph_params.cpp:1183-1240
+    /// @ OpenJPH 0.33.0): the COD segment.
     pub(crate) fn read(&mut self, file: &mut dyn Infile) -> OjphResult<()> {
         const MSG: &str = "error reading COD segment";
         let c = &mut self.cod;
@@ -1136,7 +1136,7 @@ impl CodSet {
     }
 
     /// Port of `param_cod::read_coc`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1224-1294 @ OpenJPH 0.32.0), with `add_coc_object` (lines 1341-1356): a COC segment,
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1243-1313 @ OpenJPH 0.33.0), with `add_coc_object` (lines 1341-1356): a COC segment,
     /// added to the set.
     pub(crate) fn read_coc(&mut self, file: &mut dyn Infile, num_comps: u32) -> OjphResult<()> {
         const MSG: &str = "error reading COC segment";
@@ -1220,7 +1220,7 @@ impl CodSet {
     }
 }
 
-/// `sqrt_energy_gains::gain_9x7_l` (external/OpenJPH/src/core/codestream/ojph_params.cpp:530-537 @ OpenJPH 0.32.0).
+/// `sqrt_energy_gains::gain_9x7_l` (external/OpenJPH/src/core/codestream/ojph_params.cpp:547-554 @ OpenJPH 0.33.0).
 #[rustfmt::skip]
 const SQRT_ENERGY_GAIN_9X7_L: [f32; 34] = [
     1.0000e+00, 1.4021e+00, 2.0304e+00, 2.9012e+00, 4.1153e+00, 5.8245e+00,
@@ -1230,7 +1230,7 @@ const SQRT_ENERGY_GAIN_9X7_L: [f32; 34] = [
     4.2185e+03, 5.9659e+03, 8.4371e+03, 1.1932e+04, 1.6874e+04, 2.3864e+04,
     3.3748e+04, 4.7727e+04, 6.7496e+04, 9.5454e+04,
 ];
-/// `sqrt_energy_gains::gain_9x7_h` (external/OpenJPH/src/core/codestream/ojph_params.cpp:538-545 @ OpenJPH 0.32.0).
+/// `sqrt_energy_gains::gain_9x7_h` (external/OpenJPH/src/core/codestream/ojph_params.cpp:555-562 @ OpenJPH 0.33.0).
 #[rustfmt::skip]
 const SQRT_ENERGY_GAIN_9X7_H: [f32; 34] = [
     1.4425e+00, 1.9669e+00, 2.8839e+00, 4.1475e+00, 5.8946e+00, 8.3472e+00,
@@ -1240,7 +1240,7 @@ const SQRT_ENERGY_GAIN_9X7_H: [f32; 34] = [
     6.0467e+03, 8.5513e+03, 1.2093e+04, 1.7103e+04, 2.4187e+04, 3.4205e+04,
     4.8373e+04, 6.8410e+04, 9.6747e+04, 1.3682e+05,
 ];
-/// `sqrt_energy_gains::gain_5x3_l` (external/OpenJPH/src/core/codestream/ojph_params.cpp:546-553 @ OpenJPH 0.32.0).
+/// `sqrt_energy_gains::gain_5x3_l` (external/OpenJPH/src/core/codestream/ojph_params.cpp:563-570 @ OpenJPH 0.33.0).
 #[rustfmt::skip]
 const SQRT_ENERGY_GAIN_5X3_L: [f32; 34] = [
     1.0000e+00, 1.2247e+00, 1.3229e+00, 1.5411e+00, 1.7139e+00, 1.9605e+00,
@@ -1250,7 +1250,7 @@ const SQRT_ENERGY_GAIN_5X3_L: [f32; 34] = [
     2.0493e+01, 2.3192e+01, 2.6246e+01, 2.9702e+01, 3.3614e+01, 3.8041e+01,
     4.3051e+01, 4.8721e+01, 5.5138e+01, 6.2399e+01,
 ];
-/// `sqrt_energy_gains::gain_5x3_h` (external/OpenJPH/src/core/codestream/ojph_params.cpp:554-561 @ OpenJPH 0.32.0).
+/// `sqrt_energy_gains::gain_5x3_h` (external/OpenJPH/src/core/codestream/ojph_params.cpp:571-578 @ OpenJPH 0.33.0).
 #[rustfmt::skip]
 const SQRT_ENERGY_GAIN_5X3_H: [f32; 34] = [
     1.0458e+00, 1.3975e+00, 1.4389e+00, 1.7287e+00, 1.8880e+00, 2.1841e+00,
@@ -1260,7 +1260,7 @@ const SQRT_ENERGY_GAIN_5X3_H: [f32; 34] = [
     2.2735e+01, 2.5729e+01, 2.9117e+01, 3.2952e+01, 3.7292e+01, 4.2203e+01,
     4.7761e+01, 5.4051e+01, 6.1170e+01, 6.9226e+01,
 ];
-/// `bibo_gains::gain_9x7_l` (external/OpenJPH/src/core/codestream/ojph_params.cpp:581-588 @ OpenJPH 0.32.0).
+/// `bibo_gains::gain_9x7_l` (external/OpenJPH/src/core/codestream/ojph_params.cpp:598-605 @ OpenJPH 0.33.0).
 #[rustfmt::skip]
 const BIBO_GAIN_9X7_L: [f32; 34] = [
     1.0000e+00, 1.3803e+00, 1.3328e+00, 1.3067e+00, 1.3028e+00, 1.3001e+00,
@@ -1270,7 +1270,7 @@ const BIBO_GAIN_9X7_L: [f32; 34] = [
     1.2992e+00, 1.2992e+00, 1.2992e+00, 1.2992e+00, 1.2992e+00, 1.2992e+00,
     1.2992e+00, 1.2992e+00, 1.2992e+00, 1.2992e+00,
 ];
-/// `bibo_gains::gain_9x7_h` (external/OpenJPH/src/core/codestream/ojph_params.cpp:589-596 @ OpenJPH 0.32.0).
+/// `bibo_gains::gain_9x7_h` (external/OpenJPH/src/core/codestream/ojph_params.cpp:606-613 @ OpenJPH 0.33.0).
 #[rustfmt::skip]
 const BIBO_GAIN_9X7_H: [f32; 34] = [
     1.2976e+00, 1.3126e+00, 1.2757e+00, 1.2352e+00, 1.2312e+00, 1.2285e+00,
@@ -1280,7 +1280,7 @@ const BIBO_GAIN_9X7_H: [f32; 34] = [
     1.2278e+00, 1.2278e+00, 1.2278e+00, 1.2278e+00, 1.2278e+00, 1.2278e+00,
     1.2278e+00, 1.2278e+00, 1.2278e+00, 1.2278e+00,
 ];
-/// `bibo_gains::gain_5x3_l` (external/OpenJPH/src/core/codestream/ojph_params.cpp:597-604 @ OpenJPH 0.32.0).
+/// `bibo_gains::gain_5x3_l` (external/OpenJPH/src/core/codestream/ojph_params.cpp:614-621 @ OpenJPH 0.33.0).
 #[rustfmt::skip]
 const BIBO_GAIN_5X3_L: [f32; 34] = [
     1.0000e+00, 1.5000e+00, 1.6250e+00, 1.6875e+00, 1.6963e+00, 1.7067e+00,
@@ -1290,7 +1290,7 @@ const BIBO_GAIN_5X3_L: [f32; 34] = [
     1.7156e+00, 1.7156e+00, 1.7156e+00, 1.7156e+00, 1.7156e+00, 1.7156e+00,
     1.7156e+00, 1.7156e+00, 1.7156e+00, 1.7156e+00,
 ];
-/// `bibo_gains::gain_5x3_h` (external/OpenJPH/src/core/codestream/ojph_params.cpp:605-612 @ OpenJPH 0.32.0).
+/// `bibo_gains::gain_5x3_h` (external/OpenJPH/src/core/codestream/ojph_params.cpp:622-629 @ OpenJPH 0.33.0).
 #[rustfmt::skip]
 const BIBO_GAIN_5X3_H: [f32; 34] = [
     2.0000e+00, 2.5000e+00, 2.7500e+00, 2.8047e+00, 2.8198e+00, 2.8410e+00,
@@ -1300,7 +1300,7 @@ const BIBO_GAIN_5X3_H: [f32; 34] = [
     2.8671e+00, 2.8671e+00, 2.8671e+00, 2.8671e+00, 2.8671e+00, 2.8671e+00,
     2.8671e+00, 2.8671e+00, 2.8671e+00, 2.8671e+00,
 ];
-/// `visual_weights::cb420` (external/OpenJPH/src/core/codestream/ojph_params.cpp:756-762 @ OpenJPH 0.32.0).
+/// `visual_weights::cb420` (external/OpenJPH/src/core/codestream/ojph_params.cpp:773-779 @ OpenJPH 0.33.0).
 #[rustfmt::skip]
 const VW_CB420: [f32; 19] = [
     0.2724, 0.5128, 0.5128, 0.6692, 0.9382, 0.9382,
@@ -1308,7 +1308,7 @@ const VW_CB420: [f32; 19] = [
     2.0, 2.0, 2.0, 2.0, 2.0, 2.0,
     2.0,
 ];
-/// `visual_weights::cr420` (external/OpenJPH/src/core/codestream/ojph_params.cpp:763-769 @ OpenJPH 0.32.0).
+/// `visual_weights::cr420` (external/OpenJPH/src/core/codestream/ojph_params.cpp:780-786 @ OpenJPH 0.33.0).
 #[rustfmt::skip]
 const VW_CR420: [f32; 19] = [
     0.5196, 0.8260, 0.8260, 1.0080, 1.2928, 1.2928,
@@ -1316,7 +1316,7 @@ const VW_CR420: [f32; 19] = [
     2.0, 2.0, 2.0, 2.0, 2.0, 2.0,
     2.0,
 ];
-/// `visual_weights::cb422` (external/OpenJPH/src/core/codestream/ojph_params.cpp:770-776 @ OpenJPH 0.32.0).
+/// `visual_weights::cb422` (external/OpenJPH/src/core/codestream/ojph_params.cpp:787-793 @ OpenJPH 0.33.0).
 #[rustfmt::skip]
 const VW_CB422: [f32; 19] = [
     0.1220, 0.1220, 0.3626, 0.3626, 0.3626, 0.6634,
@@ -1324,7 +1324,7 @@ const VW_CB422: [f32; 19] = [
     1.1027, 1.1027, 1.4142, 1.4142, 1.4142, 1.4142,
     1.4142,
 ];
-/// `visual_weights::cr422` (external/OpenJPH/src/core/codestream/ojph_params.cpp:777-783 @ OpenJPH 0.32.0).
+/// `visual_weights::cr422` (external/OpenJPH/src/core/codestream/ojph_params.cpp:794-800 @ OpenJPH 0.33.0).
 #[rustfmt::skip]
 const VW_CR422: [f32; 19] = [
     0.2595, 0.2595, 0.5841, 0.5841, 0.5841, 0.9141,
@@ -1332,7 +1332,7 @@ const VW_CR422: [f32; 19] = [
     1.3328, 1.3328, 1.4142, 1.4142, 1.4142, 1.4142,
     1.4142,
 ];
-/// `visual_weights::cb444` (external/OpenJPH/src/core/codestream/ojph_params.cpp:784-790 @ OpenJPH 0.32.0).
+/// `visual_weights::cb444` (external/OpenJPH/src/core/codestream/ojph_params.cpp:801-807 @ OpenJPH 0.33.0).
 #[rustfmt::skip]
 const VW_CB444: [f32; 19] = [
     0.0263, 0.0863, 0.0863, 0.1362, 0.2564, 0.2564,
@@ -1340,7 +1340,7 @@ const VW_CB444: [f32; 19] = [
     0.7078, 0.7797, 0.7797, 1.0, 1.0, 1.0,
     1.0,
 ];
-/// `visual_weights::cr444` (external/OpenJPH/src/core/codestream/ojph_params.cpp:791-797 @ OpenJPH 0.32.0).
+/// `visual_weights::cr444` (external/OpenJPH/src/core/codestream/ojph_params.cpp:808-814 @ OpenJPH 0.33.0).
 #[rustfmt::skip]
 const VW_CR444: [f32; 19] = [
     0.0773, 0.1835, 0.1835, 0.2598, 0.4130, 0.4130,
@@ -1348,7 +1348,7 @@ const VW_CR444: [f32; 19] = [
     0.8769, 0.9424, 0.9424, 1.0, 1.0, 1.0,
     1.0,
 ];
-/// `visual_weights::y` (external/OpenJPH/src/core/codestream/ojph_params.cpp:798-804 @ OpenJPH 0.32.0).
+/// `visual_weights::y` (external/OpenJPH/src/core/codestream/ojph_params.cpp:815-821 @ OpenJPH 0.33.0).
 #[rustfmt::skip]
 const VW_Y: [f32; 19] = [
     0.0901, 0.2758, 0.2758, 0.7018, 0.8378, 0.8378,
@@ -1356,7 +1356,7 @@ const VW_Y: [f32; 19] = [
     1.0, 1.0, 1.0, 1.0, 1.0, 1.0,
     1.0,
 ];
-/// `visual_weights::no_weights` (external/OpenJPH/src/core/codestream/ojph_params.cpp:805-811 @ OpenJPH 0.32.0).
+/// `visual_weights::no_weights` (external/OpenJPH/src/core/codestream/ojph_params.cpp:822-828 @ OpenJPH 0.33.0).
 #[rustfmt::skip]
 const VW_NO_WEIGHTS: [f32; 19] = [
     1.0, 1.0, 1.0, 1.0, 1.0, 1.0,
@@ -1366,7 +1366,7 @@ const VW_NO_WEIGHTS: [f32; 19] = [
 ];
 
 /// Port of `sqrt_energy_gains::get_gain_l`
-/// (external/OpenJPH/src/core/codestream/ojph_params.cpp:514-527 @ OpenJPH 0.32.0) and `get_gain_h`.
+/// (external/OpenJPH/src/core/codestream/ojph_params.cpp:531-544 @ OpenJPH 0.33.0) and `get_gain_h`.
 fn sqrt_energy_gain_l(num_decomp: u32, reversible: bool) -> f32 {
     if reversible {
         SQRT_ENERGY_GAIN_5X3_L[num_decomp as usize]
@@ -1384,7 +1384,7 @@ fn sqrt_energy_gain_h(num_decomp: u32, reversible: bool) -> f32 {
 }
 
 /// Port of `bibo_gains::get_bibo_gain_l`
-/// (external/OpenJPH/src/core/codestream/ojph_params.cpp:565-578 @ OpenJPH 0.32.0) and `get_bibo_gain_h`.
+/// (external/OpenJPH/src/core/codestream/ojph_params.cpp:582-595 @ OpenJPH 0.33.0) and `get_bibo_gain_h`.
 fn bibo_gain_l(num_decomp: u32, reversible: bool) -> f32 {
     if reversible {
         BIBO_GAIN_5X3_L[num_decomp as usize]
@@ -1402,14 +1402,14 @@ fn bibo_gain_h(num_decomp: u32, reversible: bool) -> f32 {
 }
 
 /// `param_qcd::comp_type` (external/OpenJPH/src/core/openjph/ojph_params.h:172-177
-/// @ OpenJPH 0.32.0).
+/// @ OpenJPH 0.33.0).
 pub(crate) const OJPH_COMP_Y: u8 = 0;
 pub(crate) const OJPH_COMP_CB: u8 = 1;
 pub(crate) const OJPH_COMP_CR: u8 = 2;
 pub(crate) const OJPH_COMP_UNDEFINED: u8 = 0xFF;
 
 /// Port of `param_qcd::ui8_2_comp_type` (external/OpenJPH/src/core/openjph/ojph_params.h:178-184
-/// @ OpenJPH 0.32.0).
+/// @ OpenJPH 0.33.0).
 pub(crate) fn ui8_2_comp_type(c: u8) -> u8 {
     if c <= OJPH_COMP_CR {
         c
@@ -1425,7 +1425,7 @@ const VW_COLOUR_FORMAT_444: u32 = 3;
 const VW_COLOUR_FORMAT_ERROR: u32 = 4;
 
 /// Port of `visual_weights::get_format`
-/// (external/OpenJPH/src/core/codestream/ojph_params.cpp:630-640 @ OpenJPH 0.32.0).
+/// (external/OpenJPH/src/core/codestream/ojph_params.cpp:647-657 @ OpenJPH 0.33.0).
 fn vw_get_format(s: Point) -> u32 {
     if s.x == 2 && s.y == 2 {
         VW_COLOUR_FORMAT_420
@@ -1439,7 +1439,7 @@ fn vw_get_format(s: Point) -> u32 {
 }
 
 /// Port of `visual_weights::get_weights`
-/// (external/OpenJPH/src/core/codestream/ojph_params.cpp:643-671 @ OpenJPH 0.32.0).
+/// (external/OpenJPH/src/core/codestream/ojph_params.cpp:660-688 @ OpenJPH 0.33.0).
 fn vw_get_weights(format: u32, comp_type: u8) -> &'static [f32; 19] {
     match (comp_type, format) {
         (OJPH_COMP_CB, VW_COLOUR_FORMAT_420) => &VW_CB420,
@@ -1453,7 +1453,7 @@ fn vw_get_weights(format: u32, comp_type: u8) -> &'static [f32; 19] {
 }
 
 /// Port of `visual_weights::get_weight`
-/// (external/OpenJPH/src/core/codestream/ojph_params.cpp:676-689 @ OpenJPH 0.32.0).
+/// (external/OpenJPH/src/core/codestream/ojph_params.cpp:693-706 @ OpenJPH 0.33.0).
 fn vw_get_weight(v: &[f32; 19], decomposition_level: u32, subband_idx: u32) -> f32 {
     if subband_idx == 0 {
         v[18]
@@ -1468,7 +1468,7 @@ fn vw_get_weight(v: &[f32; 19], decomposition_level: u32, subband_idx: u32) -> f
 }
 
 /// Port of `visual_weights::get_gain`
-/// (external/OpenJPH/src/core/codestream/ojph_params.cpp:692-704 @ OpenJPH 0.32.0).
+/// (external/OpenJPH/src/core/codestream/ojph_params.cpp:709-721 @ OpenJPH 0.33.0).
 fn vw_get_gain(comp_type: u8) -> f32 {
     match comp_type {
         OJPH_COMP_Y => 1.0,
@@ -1479,7 +1479,7 @@ fn vw_get_gain(comp_type: u8) -> f32 {
 }
 
 /// Port of `visual_weights::get_delta_ref`
-/// (external/OpenJPH/src/core/codestream/ojph_params.cpp:707-742 @ OpenJPH 0.32.0): the base step of a Qfactor, and the weights' power.
+/// (external/OpenJPH/src/core/codestream/ojph_params.cpp:724-759 @ OpenJPH 0.33.0): the base step of a Qfactor, and the weights' power.
 fn vw_get_delta_ref(qfactor: f32, bit_depth: u32, power: &mut f32) -> f32 {
     const T0: f32 = 65.0;
     const T1: f32 = 97.0;
@@ -1608,7 +1608,7 @@ impl ParamQcd {
     }
 
     /// Port of `param_qcd::get_num_guard_bits`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1727-1730 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1773-1776 @ OpenJPH 0.33.0).
     pub(crate) fn get_num_guard_bits(&self) -> u32 {
         u32::from(self.sqcd >> 5)
     }
@@ -1697,7 +1697,7 @@ impl ParamQcd {
     }
 
     /// Port of `param_qcd::set_rev_quant`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1513-1557 @ OpenJPH 0.32.0): the reversible ranges, from the 5/3 kernel's BIBO gains.
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1546-1590 @ OpenJPH 0.33.0): the reversible ranges, from the 5/3 kernel's BIBO gains.
     fn set_rev_quant(
         &mut self,
         num_decomps: u32,
@@ -1799,7 +1799,7 @@ impl ParamQcd {
     }
 
     /// Port of `param_qcd::encode_SPqcd (ui32, float)`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1620-1630 @ OpenJPH 0.32.0): a step size as its exponent and 11-bit mantissa.
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1666-1676 @ OpenJPH 0.33.0): a step size as its exponent and 11-bit mantissa.
     fn encode_spqcd(&mut self, subband_index: usize, mut delta: f32) {
         let mut exp = 0i32;
         while delta < 1.0 {
@@ -1816,7 +1816,7 @@ impl ParamQcd {
     }
 
     /// Port of `param_qcd::get_irrev_delta`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1668-1699 @ OpenJPH 0.32.0), without DFS segments: subband `subband` of `resolution`'s
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1714-1745 @ OpenJPH 0.33.0), without DFS segments: subband `subband` of `resolution`'s
     /// step size.
     pub(crate) fn get_irrev_delta(
         &self,
@@ -1878,7 +1878,7 @@ impl ParamQcd {
     }
 
     /// Port of `param_qcd::get_Kmax`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1733-1766 @ OpenJPH 0.32.0): the bit
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1779-1812 @ OpenJPH 0.33.0): the bit
     /// planes of a subband.
     pub(crate) fn get_kmax(
         &self,
@@ -1916,7 +1916,7 @@ impl ParamQcd {
     }
 
     /// Port of `param_qcd::get_largest_Kmax`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1769-1793 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1815-1839 @ OpenJPH 0.33.0).
     fn get_largest_kmax(&self) -> u32 {
         let irrev = self.sqcd & 0x1F;
         let mut num_bits = 0u32;
@@ -2067,7 +2067,7 @@ impl QcdSet {
     }
 
     /// Port of `param_qcd::get_qcc`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2065-2076 @ OpenJPH 0.32.0): the index of component `comp_idx`'s QCC, or `None` for
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2137-2148 @ OpenJPH 0.33.0): the index of component `comp_idx`'s QCC, or `None` for
     /// the QCD.
     pub(crate) fn qcc_index(&self, comp_idx: u32) -> Option<usize> {
         if comp_idx == u32::from(OJPH_QCD_DEFAULT) {
@@ -2087,7 +2087,7 @@ impl QcdSet {
     }
 
     /// Port of `param_qcd::add_qcc_object`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2079-2094 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2151-2166 @ OpenJPH 0.33.0).
     pub(crate) fn add_qcc_object(&mut self, comp_idx: u32) -> usize {
         self.qccs
             .push(ParamQcd::new(QcdType::QccMain, comp_idx as u16));
@@ -2095,7 +2095,7 @@ impl QcdSet {
     }
 
     /// Port of `param_qcd::set_qfactor (float)`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1502-1510 @ OpenJPH 0.32.0). Upstream prints the `float` with `%i`, which reads another
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1535-1543 @ OpenJPH 0.33.0). Upstream prints the `float` with `%i`, which reads another
     /// register; the port prints its integer part.
     pub(crate) fn set_qfactor(&mut self, qfactor: f32) -> OjphResult<()> {
         if !(1.0..=100.0).contains(&qfactor) {
@@ -2121,7 +2121,7 @@ impl QcdSet {
     }
 
     /// Port of `param_qcd::set_qfactor (ui32, comp_type, float)`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2039-2053 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2111-2125 @ OpenJPH 0.33.0).
     pub(crate) fn set_qfactor_comp(
         &mut self,
         comp_idx: u32,
@@ -2146,7 +2146,7 @@ impl QcdSet {
     }
 
     /// Port of `param_qcd::check_validity`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1377-1450 @ OpenJPH 0.32.0), with `trim_non_existing_components` (lines 1908-1918): the
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1396-1469 @ OpenJPH 0.33.0), with `trim_non_existing_components` (lines 1908-1918): the
     /// step sizes of every component, a QCC added for each that needs its own.
     pub(crate) fn check_validity(&mut self, siz: &ParamSiz, cods: &CodSet) -> OjphResult<()> {
         let num_comps = u32::from(siz.get_num_components());
@@ -2199,7 +2199,7 @@ impl QcdSet {
     }
 
     /// Port of `param_qcd::get_MAGB`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1633-1665 @ OpenJPH 0.32.0): the largest magnitude bit count of every segment.
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1679-1711 @ OpenJPH 0.33.0): the largest magnitude bit count of every segment.
     pub(crate) fn get_magb(&self) -> u32 {
         let mut b = 0u32;
         for p in std::iter::once(&self.qcd).chain(self.qccs.iter()) {
@@ -2225,7 +2225,7 @@ impl QcdSet {
     }
 
     /// Port of `param_qcd::propose_precision`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1702-1724 @ OpenJPH 0.32.0), of the segment of component `comp` (`get_qcc`), with
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1748-1770 @ OpenJPH 0.33.0), of the segment of component `comp` (`get_qcc`), with
     /// segment `cod`: the bits a line of the component needs.
     pub(crate) fn propose_precision(&self, comp: u32, cods: &CodSet, cod: &ParamCod) -> u32 {
         let comp_idx = u32::from(cod.comp_idx);
@@ -2240,8 +2240,8 @@ impl QcdSet {
         precision.wrapping_add(2)
     }
 
-    /// Port of `param_qcd::write` (external/OpenJPH/src/core/codestream/ojph_params.cpp:1796-1837
-    /// @ OpenJPH 0.32.0).
+    /// Port of `param_qcd::write` (external/OpenJPH/src/core/codestream/ojph_params.cpp:1842-1883
+    /// @ OpenJPH 0.33.0).
     pub(crate) fn write(&mut self, file: &mut dyn Outfile) -> bool {
         let q = &mut self.qcd;
         q.lqcd = (3 + q.sp_len()) as u16;
@@ -2254,7 +2254,7 @@ impl QcdSet {
     }
 
     /// Port of `param_qcd::write_qcc`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1840-1852 @ OpenJPH 0.32.0), with `internal_write_qcc` (lines 1855-1905).
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:1886-1898 @ OpenJPH 0.33.0), with `internal_write_qcc` (lines 1855-1905).
     pub(crate) fn write_qcc(&mut self, file: &mut dyn Outfile, num_comps: u32) -> bool {
         let mut result = true;
         for p in &mut self.qccs {
@@ -2333,16 +2333,16 @@ impl QcdSet {
     }
 }
 
-/// `param_nlt::nonlinearity` (external/OpenJPH/src/core/openjph/ojph_params.h:303-311
-/// @ OpenJPH 0.32.0).
+/// `param_nlt::nonlinearity` (external/OpenJPH/src/core/openjph/ojph_params.h:336-344
+/// @ OpenJPH 0.33.0).
 pub(crate) const OJPH_NLT_NO_NLT: u8 = 0;
 pub(crate) const OJPH_NLT_GAMMA_STYLE_NLT: u8 = 1;
 pub(crate) const OJPH_NLT_LUT_STYLE_NLT: u8 = 2;
 pub(crate) const OJPH_NLT_BINARY_COMPLEMENT_NLT: u8 = 3;
 pub(crate) const OJPH_NLT_BINARY_COMPLEMENT_PLUS_LUT: u8 = 4;
 pub(crate) const OJPH_NLT_UNDEFINED: u8 = 255;
-/// `param_nlt::special_comp_num::ALL_COMPS` (external/OpenJPH/src/core/openjph/ojph_params.h:302
-/// @ OpenJPH 0.32.0).
+/// `param_nlt::special_comp_num::ALL_COMPS` (external/OpenJPH/src/core/openjph/ojph_params.h:335
+/// @ OpenJPH 0.33.0).
 pub(crate) const ALL_COMPS: u16 = 65535;
 
 /// Port of `nlt_rec` (external/OpenJPH/src/core/codestream/ojph_params_local.h:840-904
@@ -2500,13 +2500,13 @@ impl NltSet {
     }
 
     /// Port of `param_nlt::get_nlt_object`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2743-2753 @ OpenJPH 0.32.0): the segment of `comp_num` (the default for `ALL_COMPS`).
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2879-2889 @ OpenJPH 0.33.0): the segment of `comp_num` (the default for `ALL_COMPS`).
     fn get_nlt_object(&self, comp_num: u32) -> Option<usize> {
         self.nlts.iter().position(|p| u32::from(p.cnlt) == comp_num)
     }
 
     /// Port of `param_nlt::add_object`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2756-2776 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2892-2912 @ OpenJPH 0.33.0).
     fn add_object(&mut self, comp_num: u32) -> usize {
         self.nlts.push(ParamNlt::new(comp_num as u16));
         self.nlts.len() - 1
@@ -2521,13 +2521,13 @@ impl NltSet {
     }
 
     /// Port of `param_nlt::is_any_enabled`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2779-2786 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2915-2922 @ OpenJPH 0.33.0).
     pub(crate) fn is_any_enabled(&self) -> bool {
         self.nlts.iter().any(|p| p.enabled)
     }
 
     /// Port of `param_nlt::get_nlt_rec`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2721-2731 @ OpenJPH 0.32.0): component `comp_num`'s nonlinearity, or the default one.
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2857-2867 @ OpenJPH 0.33.0): component `comp_num`'s nonlinearity, or the default one.
     pub(crate) fn get_nlt_rec(&self, comp_num: u32) -> Option<&NltRec> {
         match self.get_nlt_object(comp_num) {
             Some(i) if self.nlts[i].enabled => Some(&self.nlts[i].rec),
@@ -2537,7 +2537,7 @@ impl NltSet {
     }
 
     /// Port of `param_nlt::find_unsupported_nlt`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2234-2252 @ OpenJPH 0.32.0): the first component with a LUT nonlinearity and the
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2351-2369 @ OpenJPH 0.33.0): the first component with a LUT nonlinearity and the
     /// reversible wavelet, or -1.
     pub(crate) fn find_unsupported_nlt(&self, siz: &ParamSiz, cods: &CodSet, atks: &AtkSet) -> i32 {
         for c in 0..u32::from(siz.get_num_components()) {
@@ -2555,7 +2555,7 @@ impl NltSet {
     }
 
     /// Port of `param_nlt::check_validity`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2255-2356 @ OpenJPH 0.32.0), with `trim_non_existing_components` (lines 2789-2800).
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2372-2473 @ OpenJPH 0.33.0), with `trim_non_existing_components` (lines 2789-2800).
     pub(crate) fn check_validity(
         &mut self,
         siz: &mut ParamSiz,
@@ -2654,7 +2654,7 @@ impl NltSet {
     }
 
     /// Port of `param_nlt::set_nonlinear_transform (ui32, ui8)`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2359-2372 @ OpenJPH 0.32.0): no nonlinearity, or the binary complement.
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2476-2489 @ OpenJPH 0.33.0): no nonlinearity, or the binary complement.
     pub(crate) fn set_nonlinear_transform(&mut self, comp_num: u32, nl_type: u8) -> OjphResult<()> {
         if nl_type != OJPH_NLT_NO_NLT && nl_type != OJPH_NLT_BINARY_COMPLEMENT_NLT {
             return Err(err(
@@ -2791,7 +2791,7 @@ impl NltSet {
     }
 
     /// Port of `param_nlt::get_nonlinear_transform`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2505-2522 @ OpenJPH 0.32.0): component `comp_num`'s bit depth, signedness and type,
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2632-2649 @ OpenJPH 0.33.0): component `comp_num`'s bit depth, signedness and type,
     /// if any.
     pub(crate) fn get_nonlinear_transform(&self, comp_num: u32) -> Option<(u8, bool, u8)> {
         let p = match self.get_nlt_object(comp_num) {
@@ -2807,8 +2807,8 @@ impl NltSet {
         }
     }
 
-    /// Port of `param_nlt::write` (external/OpenJPH/src/core/codestream/ojph_params.cpp:2525-2593
-    /// @ OpenJPH 0.32.0).
+    /// Port of `param_nlt::write` (external/OpenJPH/src/core/codestream/ojph_params.cpp:2652-2720
+    /// @ OpenJPH 0.33.0).
     pub(crate) fn write(&self, file: &mut dyn Outfile) -> bool {
         if !self.is_any_enabled() {
             return true;
@@ -2958,8 +2958,8 @@ impl NltSet {
     }
 }
 
-/// Port of `param_sot` (external/OpenJPH/src/core/codestream/ojph_params_local.h:1060-1092
-/// @ OpenJPH 0.32.0): an SOT segment, a tile-part's header.
+/// Port of `param_sot` (external/OpenJPH/src/core/codestream/ojph_params_local.h:1117-1149
+/// @ OpenJPH 0.33.0): an SOT segment, a tile-part's header.
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct ParamSot {
     pub(crate) lsot: u16,
@@ -3001,8 +3001,8 @@ impl ParamSot {
         self.tn_sot
     }
 
-    /// Port of `param_sot::write` (external/OpenJPH/src/core/codestream/ojph_params.cpp:2812-2833
-    /// @ OpenJPH 0.32.0).
+    /// Port of `param_sot::write` (external/OpenJPH/src/core/codestream/ojph_params.cpp:2948-2969
+    /// @ OpenJPH 0.33.0).
     pub(crate) fn write(&mut self, file: &mut dyn Outfile, payload_len: u32) -> bool {
         self.psot = payload_len.wrapping_add(14); // inc. SOT marker, field & SOD
         let mut result = true;
@@ -3016,7 +3016,7 @@ impl ParamSot {
     }
 
     /// Port of `param_sot::write (outfile_base*, ui32, ui8, ui8)`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2836-2856 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2972-2992 @ OpenJPH 0.33.0).
     pub(crate) fn write_parts(
         &self,
         file: &mut dyn Outfile,
@@ -3034,8 +3034,8 @@ impl ParamSot {
         result
     }
 
-    /// Port of `param_sot::read` (external/OpenJPH/src/core/codestream/ojph_params.cpp:2859-2930
-    /// @ OpenJPH 0.32.0): `resilient` informs and answers false where the other errs.
+    /// Port of `param_sot::read` (external/OpenJPH/src/core/codestream/ojph_params.cpp:2995-3066
+    /// @ OpenJPH 0.33.0): `resilient` informs and answers false where the other errs.
     pub(crate) fn read(&mut self, file: &mut dyn Infile, resilient: bool) -> OjphResult<bool> {
         let steps: [(u32, u32, u32, &str, &str); 7] = [
             (
@@ -3129,15 +3129,15 @@ impl ParamSot {
 }
 
 /// Port of `param_tlm::Ttlm_Ptlm_pair`
-/// (external/OpenJPH/src/core/codestream/ojph_params_local.h:1099-1103 @ OpenJPH 0.32.0).
+/// (external/OpenJPH/src/core/codestream/ojph_params_local.h:1156-1160 @ OpenJPH 0.33.0).
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct TtlmPtlmPair {
     pub(crate) ttlm: u16,
     pub(crate) ptlm: u32,
 }
 
-/// Port of `param_tlm` (external/OpenJPH/src/core/codestream/ojph_params_local.h:1097-1126
-/// @ OpenJPH 0.32.0): the TLM segments, each tile-part's length.
+/// Port of `param_tlm` (external/OpenJPH/src/core/codestream/ojph_params_local.h:1154-1183
+/// @ OpenJPH 0.33.0): the TLM segments, each tile-part's length.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct ParamTlm {
     pub(crate) pairs: Vec<TtlmPtlmPair>,
@@ -3150,8 +3150,8 @@ impl ParamTlm {
     const MAX_PAIRS_PER_SEG: u32 = (65535 - 4) / 6;
     const MAX_SEGMENTS: u32 = 256;
 
-    /// Port of `param_tlm::init` (external/OpenJPH/src/core/codestream/ojph_params.cpp:2941-2951
-    /// @ OpenJPH 0.32.0).
+    /// Port of `param_tlm::init` (external/OpenJPH/src/core/codestream/ojph_params.cpp:3077-3087
+    /// @ OpenJPH 0.33.0).
     pub(crate) fn init(&mut self, num_pairs: u32) -> OjphResult<()> {
         if num_pairs > Self::MAX_PAIRS_PER_SEG * Self::MAX_SEGMENTS {
             return Err(err(
@@ -3172,7 +3172,7 @@ impl ParamTlm {
     }
 
     /// Port of `param_tlm::set_next_pair`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:2954-2960 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:3090-3096 @ OpenJPH 0.33.0).
     pub(crate) fn set_next_pair(&mut self, ttlm: u16, ptlm: u32) {
         let p = &mut self.pairs[self.next_pair_index as usize];
         p.ttlm = ttlm;
@@ -3180,8 +3180,8 @@ impl ParamTlm {
         self.next_pair_index += 1;
     }
 
-    /// Port of `param_tlm::write` (external/OpenJPH/src/core/codestream/ojph_params.cpp:2963-2997
-    /// @ OpenJPH 0.32.0).
+    /// Port of `param_tlm::write` (external/OpenJPH/src/core/codestream/ojph_params.cpp:3099-3133
+    /// @ OpenJPH 0.33.0).
     pub(crate) fn write(&self, file: &mut dyn Outfile) -> bool {
         let mut result = true;
         let mut written = 0u32;
@@ -3219,8 +3219,8 @@ pub(crate) const BIDIR_DWT: u8 = 1;
 pub(crate) const HORZ_DWT: u8 = 2;
 pub(crate) const VERT_DWT: u8 = 3;
 
-/// Port of `param_dfs` (external/OpenJPH/src/core/codestream/ojph_params_local.h:1131-1199
-/// @ OpenJPH 0.32.0): a DFS segment, the kind of each decomposition level.
+/// Port of `param_dfs` (external/OpenJPH/src/core/codestream/ojph_params_local.h:1188-1256
+/// @ OpenJPH 0.33.0): a DFS segment, the kind of each decomposition level.
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct ParamDfs {
     pub(crate) ldfs: u16,
@@ -3236,7 +3236,7 @@ impl ParamDfs {
     }
 
     /// Port of `param_dfs::get_dwt_type`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:3017-3025 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:3153-3161 @ OpenJPH 0.33.0).
     pub(crate) fn get_dwt_type(&self, decomp_level: u32) -> u8 {
         let decomp_level = decomp_level.min(u32::from(self.ids));
         let d = decomp_level.wrapping_sub(1); // decomp_level starts from 1
@@ -3246,7 +3246,7 @@ impl ParamDfs {
     }
 
     /// Port of `param_dfs::get_subband_idx`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:3028-3050 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:3164-3186 @ OpenJPH 0.33.0).
     pub(crate) fn get_subband_idx(
         &self,
         num_decompositions: u32,
@@ -3271,7 +3271,7 @@ impl ParamDfs {
     }
 
     /// Port of `param_dfs::get_res_downsamp`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:3053-3071 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:3189-3207 @ OpenJPH 0.33.0).
     pub(crate) fn get_res_downsamp(&self, mut skipped_resolutions: u32) -> Point {
         let mut factor = Point::new(1, 1);
         let mut decomp_level = 1;
@@ -3306,13 +3306,13 @@ impl DfsSet {
     }
 
     /// Port of `param_dfs::get_dfs`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:3008-3014 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:3144-3150 @ OpenJPH 0.33.0).
     pub(crate) fn get_dfs(&self, index: i32) -> Option<&ParamDfs> {
         self.dfss.iter().find(|p| i32::from(p.sdfs) == index)
     }
 
-    /// Port of `param_dfs::read` (external/OpenJPH/src/core/codestream/ojph_params.cpp:3074-3121
-    /// @ OpenJPH 0.32.0): a DFS segment, into the first one or a new one after the others.
+    /// Port of `param_dfs::read` (external/OpenJPH/src/core/codestream/ojph_params.cpp:3210-3257
+    /// @ OpenJPH 0.33.0): a DFS segment, into the first one or a new one after the others.
     pub(crate) fn read(&mut self, file: &mut dyn Infile) -> OjphResult<bool> {
         if self.dfss[0].ldfs != 0 {
             // this param_dfs is used
@@ -3364,8 +3364,8 @@ impl DfsSet {
     }
 }
 
-/// Port of `lifting_step` (external/OpenJPH/src/core/codestream/ojph_params_local.h:1204-1218
-/// @ OpenJPH 0.32.0): the union of an irreversible step (`Aatk`, a `float`) and a reversible
+/// Port of `lifting_step` (external/OpenJPH/src/core/codestream/ojph_params_local.h:1261-1275
+/// @ OpenJPH 0.33.0): the union of an irreversible step (`Aatk`, a `float`) and a reversible
 /// one (`Eatk`, `Batk`, `Aatk`), as its 8 bytes.
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct LiftingStep([u8; 8]);
@@ -3404,8 +3404,8 @@ impl LiftingStep {
     }
 }
 
-/// Port of `param_atk` (external/OpenJPH/src/core/codestream/ojph_params_local.h:1223-1328
-/// @ OpenJPH 0.32.0): an ATK segment, a wavelet kernel's lifting steps.
+/// Port of `param_atk` (external/OpenJPH/src/core/codestream/ojph_params_local.h:1280-1385
+/// @ OpenJPH 0.33.0): an ATK segment, a wavelet kernel's lifting steps.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct ParamAtk {
     pub(crate) latk: u16,
@@ -3461,7 +3461,7 @@ impl ParamAtk {
     }
 
     /// Port of `param_atk::init_irv97`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:3348-3359 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:3484-3495 @ OpenJPH 0.33.0).
     fn init_irv97(&mut self) {
         self.satk = 0x4a00; // illegal because ATK = 0
         self.katk = 1.230174104914001f64 as f32;
@@ -3474,7 +3474,7 @@ impl ParamAtk {
     }
 
     /// Port of `param_atk::init_rev53`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:3362-3374 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:3498-3510 @ OpenJPH 0.33.0).
     fn init_rev53(&mut self) {
         self.satk = 0x5801; // illegal because ATK = 1
         self.natk = 2;
@@ -3489,7 +3489,7 @@ impl ParamAtk {
     }
 
     /// Port of `param_atk::read_coefficient (float&)`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:3165-3223 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:3301-3359 @ OpenJPH 0.33.0).
     fn read_coefficient_f(
         &self,
         file: &mut dyn Infile,
@@ -3540,7 +3540,7 @@ impl ParamAtk {
     }
 
     /// Port of `param_atk::read_coefficient (si16&)`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:3227-3245 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:3363-3381 @ OpenJPH 0.33.0).
     fn read_coefficient_i(&self, file: &mut dyn Infile, bytes: &mut i32) -> Option<i16> {
         match self.get_coeff_type() {
             0 => {
@@ -3572,7 +3572,7 @@ impl AtkSet {
     }
 
     /// Port of `param_atk::get_atk`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:3132-3162 @ OpenJPH 0.32.0): the segment of kernel `index`; the first unused one, or a
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:3268-3298 @ OpenJPH 0.33.0): the segment of kernel `index`; the first unused one, or a
     /// new one, becomes the 9/7 or 5/3 kernel for index 0 or 1.
     pub(crate) fn get_atk(&mut self, index: i32) -> Option<usize> {
         if self.atks[0].latk == 0 {
@@ -3611,8 +3611,8 @@ impl AtkSet {
             .position(|p| i32::from(p.get_index()) == index)
     }
 
-    /// Port of `param_atk::read` (external/OpenJPH/src/core/codestream/ojph_params.cpp:3248-3345
-    /// @ OpenJPH 0.32.0): an ATK segment, into the first one or a new one.
+    /// Port of `param_atk::read` (external/OpenJPH/src/core/codestream/ojph_params.cpp:3384-3481
+    /// @ OpenJPH 0.33.0): an ATK segment, into the first one or a new one.
     pub(crate) fn read(&mut self, file: &mut dyn Infile) -> OjphResult<bool> {
         let i = if self.atks[0].latk != 0 {
             // this param_atk is used

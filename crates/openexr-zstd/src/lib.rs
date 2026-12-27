@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-//! An exact port of zstd v1.5.7 (`external/zstd` @ v3.5.3 of OpenEXR), the library
+//! An exact port of zstd v1.5.7 (`external/zstd` @ v3.5.5 of OpenEXR), the library
 //! OpenEXRCore uses for ZSTD: `ZSTD_decompressDCtx`, `ZSTD_getFrameContentSize`,
 //! `ZSTD_compressBound` and `ZSTD_compressCCtx`, without dictionaries (Core uses none). The
 //! compressor has the greedy, lazy and lazy2 strategies so far (Core's default level among

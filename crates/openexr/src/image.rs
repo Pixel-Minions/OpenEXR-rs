@@ -2,7 +2,7 @@
 // Copyright Contributors to the OpenEXR Project.
 
 //! A whole file in memory: every part's header and channels, as the wheel's `OpenEXR.File`
-//! gives them (PyOpenEXR.cpp:386-470 @ v3.5.3), read through [`FrameBuffer`] and
+//! gives them (PyOpenEXR.cpp:386-470 @ v3.5.5), read through [`FrameBuffer`] and
 //! [`DeepFrameBuffer`].
 
 use std::path::Path;

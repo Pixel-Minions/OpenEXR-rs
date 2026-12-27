@@ -312,7 +312,7 @@ fn deep_files_decode_as_the_wheel_does() {
 
 /// The chunk the C++ library's deep writer makes through Core
 /// (`ImfDeepScanLineOutputFile.cpp:690-760`, `ImfDeepTiledOutputFile.cpp:940-1030` and
-/// `ImfCompressor.cpp:99-226` @ v3.5.3): the sample count table, cumulative per row in file
+/// `ImfCompressor.cpp:99-226` @ v3.5.5): the sample count table, cumulative per row in file
 /// order, compressed by `exr_compress_chunk` as a plain buffer (kept raw when it does not
 /// shrink), then the samples compressed with the table at hand and its compression skipped
 /// (kept raw likewise). `t` is a temporary context holding the file's header, as the C++
@@ -622,7 +622,7 @@ fn deep_parts(f: &Context) -> Vec<i32> {
 /// and without pointer tables. A part the wheel reads and the port refuses fails, and so does
 /// one the port reads and the wheel refuses, unless Core does not validate its chunk table,
 /// which the C++ library refuses (`ImfDeepScanLineInputFile.cpp:294`,
-/// `ImfDeepTiledInputFile.cpp:312` @ v3.5.3).
+/// `ImfDeepTiledInputFile.cpp:312` @ v3.5.5).
 #[test]
 fn existing_deep_files_decode_as_the_wheel_does() {
     let scratch = std::env::temp_dir().join(format!(

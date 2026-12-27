@@ -2,8 +2,8 @@
 // Copyright (c) 2019, Aous Naman
 
 //! Port of `ojph_transform.cpp` (external/OpenJPH/src/core/transform/ojph_transform.cpp:1-855
-//! @ OpenJPH 0.32.0) and `ojph_transform.h`
-//! (external/OpenJPH/src/core/transform/ojph_transform.h:1-101 @ OpenJPH 0.32.0): the generic
+//! @ OpenJPH 0.33.0) and `ojph_transform.h`
+//! (external/OpenJPH/src/core/transform/ojph_transform.h:1-101 @ OpenJPH 0.33.0): the generic
 //! wavelet lifting steps, reversible (integer, any ATK kernel) and irreversible (float).
 //! The SSE2/AVX2 reversible kernels compute the same integers, but for their shifts by an
 //! ATK-Eatk at or past a sample's width, which each lifting loop takes as the wheels' builds
@@ -16,7 +16,7 @@ use crate::params::{LiftingStep, ParamAtk};
 /// ojph_transform.cpp), or on x86-64 SSE2's (`sse2_rev_*`, ojph_transform_sse2.cpp, chosen
 /// from `X86_CPU_EXT_LEVEL_SSE2`) or AVX2's (`avx2_rev_*`, ojph_transform_avx2.cpp, from
 /// `X86_CPU_EXT_LEVEL_AVX2`; AVX-512's are not enabled, ojph_transform.cpp:155-160)
-/// @ OpenJPH 0.32.0. They differ only in how they shift by an ATK-Eatk at or past the width
+/// @ OpenJPH 0.33.0. They differ only in how they shift by an ATK-Eatk at or past the width
 /// of the line's integers ([`RevInt::shift`], [`general_loop`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum RevKernel {
@@ -259,7 +259,7 @@ fn lift_line<T: RevInt>(
 }
 
 /// Port of `gen_rev_vert_step32` and `gen_rev_vert_step64`
-/// (external/OpenJPH/src/core/transform/ojph_transform.cpp:209-309 @ OpenJPH 0.32.0).
+/// (external/OpenJPH/src/core/transform/ojph_transform.cpp:209-309 @ OpenJPH 0.33.0).
 #[inline(always)]
 fn rev_vert_step_t<T: RevInt>(
     s: &LiftingStep,
@@ -277,7 +277,7 @@ fn rev_vert_step_t<T: RevInt>(
 }
 
 /// Port of `gen_rev_vert_step` (external/OpenJPH/src/core/transform/ojph_transform.cpp:312-333
-/// @ OpenJPH 0.32.0): `aug` lifted by `sig` and `other`, `repeat` samples.
+/// @ OpenJPH 0.33.0): `aug` lifted by `sig` and `other`, `repeat` samples.
 pub(crate) fn rev_vert_step(
     s: &LiftingStep,
     sig: &LineBuf,
@@ -430,7 +430,7 @@ fn rev_horz_ana_t<T: RevInt>(
 }
 
 /// Port of `gen_rev_horz_ana` (external/OpenJPH/src/core/transform/ojph_transform.cpp:493-511
-/// @ OpenJPH 0.32.0).
+/// @ OpenJPH 0.33.0).
 pub(crate) fn rev_horz_ana(
     atk: &ParamAtk,
     ldst: Option<&mut LineBuf>,
@@ -478,7 +478,7 @@ pub(crate) fn rev_horz_ana_gen(
 }
 
 /// Port of `gen_rev_horz_syn32` and `gen_rev_horz_syn64`
-/// (external/OpenJPH/src/core/transform/ojph_transform.cpp:514-668 @ OpenJPH 0.32.0): the low
+/// (external/OpenJPH/src/core/transform/ojph_transform.cpp:514-668 @ OpenJPH 0.33.0): the low
 /// and high lines lifted back, in place, then interleaved into `dst`.
 #[allow(clippy::too_many_arguments)]
 #[inline(always)]
@@ -583,7 +583,7 @@ fn or_dummy<'a>(
 }
 
 /// Port of `gen_rev_horz_syn` (external/OpenJPH/src/core/transform/ojph_transform.cpp:671-689
-/// @ OpenJPH 0.32.0). `lsrc` or `hsrc` is `None` where upstream's is NULL.
+/// @ OpenJPH 0.33.0). `lsrc` or `hsrc` is `None` where upstream's is NULL.
 pub(crate) fn rev_horz_syn(
     atk: &ParamAtk,
     dst: &mut LineBuf,
@@ -628,7 +628,7 @@ pub(crate) fn rev_horz_syn_gen(
 
 /// Whether upstream's build lifts the irreversible transform with fused multiply-adds: its
 /// AVX-512 kernels (`avx512_irv_vert_step`, `avx512_irv_horz_ana`, `avx512_irv_horz_syn`,
-/// external/OpenJPH/src/core/transform/ojph_transform_avx512.cpp:220-400 @ OpenJPH 0.32.0),
+/// external/OpenJPH/src/core/transform/ojph_transform_avx512.cpp:220-400 @ OpenJPH 0.33.0),
 /// which `init_wavelet_transform_functions` (ojph_transform.cpp:155-167) picks on a CPU of
 /// level AVX-512, compute as the generic steps, but GCC builds them with `-mavx512f` (which
 /// brings FMA) in `-std=gnu++14`, which contracts: each `p + f * (m + n)` and `p - f * (m + n)`
@@ -691,7 +691,7 @@ pub(crate) fn irv_simd() -> IrvSimd {
 }
 
 /// Port of `gen_irv_vert_step` (external/OpenJPH/src/core/transform/ojph_transform.cpp:691-704
-/// @ OpenJPH 0.32.0), and of `avx512_irv_vert_step` (ojph_transform_avx512.cpp:220-241), fused
+/// @ OpenJPH 0.33.0), and of `avx512_irv_vert_step` (ojph_transform_avx512.cpp:220-241), fused
 /// in GCC builds ([`fused_irv_lifting`]).
 pub(crate) fn irv_vert_step(
     s: &LiftingStep,
@@ -736,7 +736,7 @@ pub(crate) fn irv_vert_step_gen(
 }
 
 /// Port of `gen_irv_vert_times_K`
-/// (external/OpenJPH/src/core/transform/ojph_transform.cpp:707-712 @ OpenJPH 0.32.0).
+/// (external/OpenJPH/src/core/transform/ojph_transform.cpp:707-712 @ OpenJPH 0.33.0).
 pub(crate) fn irv_vert_times_k(k: f32, aug: &mut LineBuf, repeat: u32) {
     #[cfg(target_arch = "x86_64")]
     if crate::transform_avx2::irv_vert_times_k(k, aug, repeat) {
@@ -754,7 +754,7 @@ pub(crate) fn irv_vert_times_k_gen(k: f32, aug: &mut LineBuf, repeat: u32) {
 }
 
 /// Port of `gen_irv_horz_ana` (external/OpenJPH/src/core/transform/ojph_transform.cpp:715-783
-/// @ OpenJPH 0.32.0), and of `avx512_irv_horz_ana` (ojph_transform_avx512.cpp:250-322), fused in
+/// @ OpenJPH 0.33.0), and of `avx512_irv_horz_ana` (ojph_transform_avx512.cpp:250-322), fused in
 /// GCC builds ([`fused_irv_lifting`]).
 pub(crate) fn irv_horz_ana(
     atk: &ParamAtk,
@@ -866,7 +866,7 @@ pub(crate) fn irv_horz_ana_gen(
 }
 
 /// Port of `gen_irv_horz_syn` (external/OpenJPH/src/core/transform/ojph_transform.cpp:786-851
-/// @ OpenJPH 0.32.0), and of `avx512_irv_horz_syn` (ojph_transform_avx512.cpp:325-400), fused
+/// @ OpenJPH 0.33.0), and of `avx512_irv_horz_syn` (ojph_transform_avx512.cpp:325-400), fused
 /// in GCC builds ([`fused_irv_lifting`]): `p - f * (m + n)` as `vfnmadd213ps`.
 pub(crate) fn irv_horz_syn(
     atk: &ParamAtk,

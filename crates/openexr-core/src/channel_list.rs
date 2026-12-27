@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `channel_list.c` (src/lib/OpenEXRCore/channel_list.c:1-286 @ v3.5.3) and of
+//! Port of `channel_list.c` (src/lib/OpenEXRCore/channel_list.c:1-286 @ v3.5.5) and of
 //! `exr_attr_chlist_entry_t` and `exr_attr_chlist_t` (src/lib/OpenEXRCore/openexr_attr.h:310-329
-//! @ v3.5.3). The list is kept sorted by name, as `strcmp` orders it.
+//! @ v3.5.5). The list is kept sorted by name, as `strcmp` orders it.
 
 // Ported ahead of its callers (attributes, header parsing: Phases 2-3).
 #![allow(dead_code)]
@@ -14,7 +14,7 @@ use crate::errors::ErrorCode;
 use crate::openexr_attr::{PerceptualTreatment, PixelType};
 use crate::string::AttrString;
 
-/// Port of `exr_attr_chlist_entry_t` (src/lib/OpenEXRCore/openexr_attr.h:310-320 @ v3.5.3).
+/// Port of `exr_attr_chlist_entry_t` (src/lib/OpenEXRCore/openexr_attr.h:310-320 @ v3.5.5).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AttrChlistEntry {
     pub name: AttrString,
@@ -25,7 +25,7 @@ pub struct AttrChlistEntry {
     pub y_sampling: i32,
 }
 
-/// Port of `exr_attr_chlist_t` (src/lib/OpenEXRCore/openexr_attr.h:323-329 @ v3.5.3).
+/// Port of `exr_attr_chlist_t` (src/lib/OpenEXRCore/openexr_attr.h:323-329 @ v3.5.5).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AttrChlist {
     pub(crate) num_channels: i32,
@@ -57,7 +57,7 @@ fn c_str(name: &[u8]) -> &[u8] {
 }
 
 impl ContextCore {
-    /// Port of `exr_attr_chlist_init` (src/lib/OpenEXRCore/channel_list.c:15-50 @ v3.5.3).
+    /// Port of `exr_attr_chlist_init` (src/lib/OpenEXRCore/channel_list.c:15-50 @ v3.5.5).
     pub(crate) fn attr_chlist_init(
         &self,
         clist: &mut AttrChlist,
@@ -76,7 +76,7 @@ impl ContextCore {
         Ok(())
     }
 
-    /// Port of `exr_attr_chlist_add` (src/lib/OpenEXRCore/channel_list.c:54-68 @ v3.5.3).
+    /// Port of `exr_attr_chlist_add` (src/lib/OpenEXRCore/channel_list.c:54-68 @ v3.5.5).
     pub(crate) fn attr_chlist_add(
         &self,
         clist: &mut AttrChlist,
@@ -91,7 +91,7 @@ impl ContextCore {
     }
 
     /// Port of `exr_attr_chlist_add_with_length` (src/lib/OpenEXRCore/channel_list.c:72-220
-    /// @ v3.5.3): validates, then inserts in `strcmp` order; the array grows to twice its
+    /// @ v3.5.5): validates, then inserts in `strcmp` order; the array grows to twice its
     /// size, or to one past the new count.
     pub(crate) fn attr_chlist_add_with_length(
         &self,
@@ -187,7 +187,7 @@ impl ContextCore {
     }
 
     /// Port of `exr_attr_chlist_duplicate` (src/lib/OpenEXRCore/channel_list.c:224-264
-    /// @ v3.5.3).
+    /// @ v3.5.5).
     pub(crate) fn attr_chlist_duplicate(
         &self,
         chl: &mut AttrChlist,
@@ -220,7 +220,7 @@ impl ContextCore {
         Ok(())
     }
 
-    /// Port of `exr_attr_chlist_destroy` (src/lib/OpenEXRCore/channel_list.c:268-286 @ v3.5.3).
+    /// Port of `exr_attr_chlist_destroy` (src/lib/OpenEXRCore/channel_list.c:268-286 @ v3.5.5).
     pub(crate) fn attr_chlist_destroy(&self, clist: &mut AttrChlist) {
         *clist = AttrChlist::default();
     }

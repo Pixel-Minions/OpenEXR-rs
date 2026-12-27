@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Ports of `src/test/OpenEXRCoreTest/read.cpp` @ v3.5.3.
+//! Ports of `src/test/OpenEXRCoreTest/read.cpp` @ v3.5.5.
 
 use std::sync::Arc;
 
@@ -10,7 +10,7 @@ use crate::context::{Context, ErrorReport, Initializer};
 use crate::errors::ErrorCode;
 use crate::openexr_attr::{Compression, PixelType, Storage};
 
-/// `ILM_IMF_TEST_IMAGEDIR` (src/test/OpenEXRCoreTest/CMakeLists.txt:27 @ v3.5.3): upstream's
+/// `ILM_IMF_TEST_IMAGEDIR` (src/test/OpenEXRCoreTest/CMakeLists.txt:27 @ v3.5.5): upstream's
 /// test images, with a trailing separator.
 pub(crate) fn test_image_dir() -> String {
     concat!(
@@ -20,7 +20,7 @@ pub(crate) fn test_image_dir() -> String {
     .to_string()
 }
 
-/// `makeTempDir` (src/test/OpenEXRCoreTest/main.cpp:65-120 @ v3.5.3): a fresh directory under
+/// `makeTempDir` (src/test/OpenEXRCoreTest/main.cpp:65-120 @ v3.5.5): a fresh directory under
 /// the system temporary directory, with a trailing separator.
 pub(crate) fn make_temp_dir() -> String {
     use std::sync::atomic::{AtomicU32, Ordering};
@@ -33,7 +33,7 @@ pub(crate) fn make_temp_dir() -> String {
     s
 }
 
-/// `err_cb` (src/test/OpenEXRCoreTest/read.cpp:19-23 @ v3.5.3).
+/// `err_cb` (src/test/OpenEXRCoreTest/read.cpp:19-23 @ v3.5.5).
 fn err_cb(r: &ErrorReport<'_>) {
     eprintln!(
         "err_cb ERROR {}: {}",
@@ -50,7 +50,7 @@ fn cinit() -> Option<Initializer> {
     })
 }
 
-/// Port of `testReadBadArgs` (src/test/OpenEXRCoreTest/read.cpp:65-106) @ v3.5.3. Left out:
+/// Port of `testReadBadArgs` (src/test/OpenEXRCoreTest/read.cpp:65-106) @ v3.5.5. Left out:
 /// the NULL context pointer and the malloc failure (PLAN.md O8).
 #[test]
 fn test_read_bad_args() {
@@ -83,7 +83,7 @@ fn test_read_bad_args() {
     );
 }
 
-/// Port of `testReadBadFiles` (src/test/OpenEXRCoreTest/read.cpp:107-123) @ v3.5.3.
+/// Port of `testReadBadFiles` (src/test/OpenEXRCoreTest/read.cpp:107-123) @ v3.5.5.
 #[test]
 fn test_read_bad_files() {
     let fn_ = format!("{}invalid.exr", test_image_dir());
@@ -99,7 +99,7 @@ fn test_read_bad_files() {
     );
 }
 
-/// Port of `testOpenScans` (src/test/OpenEXRCoreTest/read.cpp:211-234) @ v3.5.3.
+/// Port of `testOpenScans` (src/test/OpenEXRCoreTest/read.cpp:211-234) @ v3.5.5.
 #[test]
 fn test_open_scans() {
     for name in [
@@ -113,7 +113,7 @@ fn test_open_scans() {
     }
 }
 
-/// Port of `testOpenTiles` (src/test/OpenEXRCoreTest/read.cpp:235-252) @ v3.5.3.
+/// Port of `testOpenTiles` (src/test/OpenEXRCoreTest/read.cpp:235-252) @ v3.5.5.
 #[test]
 fn test_open_tiles() {
     for name in ["tiled.exr", "v1.7.test.tiled.exr"] {
@@ -123,12 +123,12 @@ fn test_open_tiles() {
     }
 }
 
-/// Port of `testOpenMultiPart` (src/test/OpenEXRCoreTest/read.cpp:253-255) @ v3.5.3: upstream's
+/// Port of `testOpenMultiPart` (src/test/OpenEXRCoreTest/read.cpp:253-255) @ v3.5.5: upstream's
 /// body is empty.
 #[test]
 fn test_open_multi_part() {}
 
-/// Port of `testReadMeta` (src/test/OpenEXRCoreTest/read.cpp:124-209) @ v3.5.3. Left out: the
+/// Port of `testReadMeta` (src/test/OpenEXRCoreTest/read.cpp:124-209) @ v3.5.5. Left out: the
 /// NULL context and output pointers (PLAN.md O8); `exr_get_user_data`'s `NULL` is `None`.
 #[test]
 fn test_read_meta() {
@@ -175,7 +175,7 @@ fn test_read_meta() {
     f.finish().expect("finish");
 }
 
-/// Port of `testReadScans` (src/test/OpenEXRCoreTest/read.cpp:257-403) @ v3.5.3. Left out: the
+/// Port of `testReadScans` (src/test/OpenEXRCoreTest/read.cpp:257-403) @ v3.5.5. Left out: the
 /// NULL context and output calls (PLAN.md O8). The channels name the output buffers by index
 /// (`BufferRef`) where upstream sets `decode_to_ptr`; `exr_finish` is the drop.
 #[test]
@@ -303,7 +303,7 @@ fn test_read_scans() {
     f.decoding_destroy(&mut decoder).unwrap();
 }
 
-/// Port of `testReadTiles` (src/test/OpenEXRCoreTest/read.cpp:405-580) @ v3.5.3. Left out: the
+/// Port of `testReadTiles` (src/test/OpenEXRCoreTest/read.cpp:405-580) @ v3.5.5. Left out: the
 /// NULL context and output calls (PLAN.md O8); `exr_get_tile_levels` and `exr_get_tile_sizes`
 /// return both values, so the calls asking for one of them check that one.
 #[test]
@@ -424,12 +424,12 @@ fn test_read_tiles() {
     f.decoding_destroy(&mut decoder).unwrap();
 }
 
-/// Port of `testReadMultiPart` (src/test/OpenEXRCoreTest/read.cpp:582-584) @ v3.5.3: empty
+/// Port of `testReadMultiPart` (src/test/OpenEXRCoreTest/read.cpp:582-584) @ v3.5.5: empty
 /// upstream.
 #[test]
 fn test_read_multi_part() {}
 
-/// Port of `testReadUnpack` (src/test/OpenEXRCoreTest/read.cpp:586-630) @ v3.5.3.
+/// Port of `testReadUnpack` (src/test/OpenEXRCoreTest/read.cpp:586-630) @ v3.5.5.
 #[test]
 fn test_read_unpack() {
     let fn_ = test_image_dir() + "v1.7.test.tiled.exr";
@@ -468,7 +468,7 @@ fn test_read_unpack() {
     }
 }
 
-/// Port of `hardway_height` (src/test/OpenEXRCoreTest/read.cpp:634-650 @ v3.5.3): the sampled
+/// Port of `hardway_height` (src/test/OpenEXRCoreTest/read.cpp:634-650 @ v3.5.5): the sampled
 /// lines of `height` lines from `start_y`, counted one by one.
 fn hardway_height(height: i32, y_sampling: i32, start_y: i32) -> i32 {
     let mut nlines = 0;
@@ -491,7 +491,7 @@ fn hardway_height(height: i32, y_sampling: i32, start_y: i32) -> i32 {
     nlines
 }
 
-/// Port of `test_lpc` (src/test/OpenEXRCoreTest/read.cpp:652-675 @ v3.5.3).
+/// Port of `test_lpc` (src/test/OpenEXRCoreTest/read.cpp:652-675 @ v3.5.5).
 fn test_lpc(samp: i32, h: i32, lpc: i32) {
     for y in -100..100 {
         let sy = y * samp;
@@ -516,7 +516,7 @@ fn test_lpc(samp: i32, h: i32, lpc: i32) {
     }
 }
 
-/// Port of `testSamplingCalcs` (src/test/OpenEXRCoreTest/read.cpp:677-694) @ v3.5.3.
+/// Port of `testSamplingCalcs` (src/test/OpenEXRCoreTest/read.cpp:677-694) @ v3.5.5.
 #[test]
 fn test_sampling_calcs() {
     let lines = [1, 16, 32, 256];

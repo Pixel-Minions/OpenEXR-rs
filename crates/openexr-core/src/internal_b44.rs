@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `internal_b44.c` (src/lib/OpenEXRCore/internal_b44.c:1-753 @ v3.5.3): the B44 and
+//! Port of `internal_b44.c` (src/lib/OpenEXRCore/internal_b44.c:1-753 @ v3.5.5): the B44 and
 //! B44A codecs. Half channels are cut into 4 x 4 blocks, each packed into 14 bytes (a base
 //! value, a shift and 15 running differences of 6 bits) or, for B44A, 3 bytes when the block
 //! is flat; perceptually linear channels go through the exp and log tables
@@ -19,7 +19,7 @@ use crate::errors::ErrorCode;
 use crate::internal_b44_table::exrcore_ensure_b44_tables;
 use crate::openexr_attr::PixelType;
 
-/// Port of `shiftAndRound` (src/lib/OpenEXRCore/internal_b44.c:37-56 @ v3.5.3): `x * 2^-shift`,
+/// Port of `shiftAndRound` (src/lib/OpenEXRCore/internal_b44.c:37-56 @ v3.5.5): `x * 2^-shift`,
 /// rounded to the nearest integer, ties to even.
 #[inline]
 fn shift_and_round(x: i32, shift: i32) -> i32 {
@@ -30,7 +30,7 @@ fn shift_and_round(x: i32, shift: i32) -> i32 {
     (x + a + b) >> shift
 }
 
-/// Port of `pack` (src/lib/OpenEXRCore/internal_b44.c:103-235 @ v3.5.3): a block of 4 by 4
+/// Port of `pack` (src/lib/OpenEXRCore/internal_b44.c:103-235 @ v3.5.5): a block of 4 by 4
 /// half pixels into 14 bytes of `b`, or into 3 when `flatfields` and the block is flat;
 /// `exactmax` represents the largest pixel as accurately as possible. Returns the bytes used.
 fn pack(s: &[u16; 16], b: &mut [u8], flatfields: bool, exactmax: bool) -> usize {
@@ -140,7 +140,7 @@ fn pack(s: &[u16; 16], b: &mut [u8], flatfields: bool, exactmax: bool) -> usize 
     14
 }
 
-/// Port of `unpack14` (src/lib/OpenEXRCore/internal_b44.c:237-321 @ v3.5.3): a 14-byte block.
+/// Port of `unpack14` (src/lib/OpenEXRCore/internal_b44.c:237-321 @ v3.5.5): a 14-byte block.
 fn unpack14(b: &[u8], s: &mut [u16; 16]) {
     let b = |i: usize| u32::from(b[i]);
     s[0] = ((b(0) << 8) as u16) | (b(1) as u16);
@@ -183,7 +183,7 @@ fn unpack14(b: &[u8], s: &mut [u16; 16]) {
     }
 }
 
-/// Port of `unpack3` (src/lib/OpenEXRCore/internal_b44.c:323-335 @ v3.5.3): a flat block.
+/// Port of `unpack3` (src/lib/OpenEXRCore/internal_b44.c:323-335 @ v3.5.5): a flat block.
 fn unpack3(b: &[u8], s: &mut [u16; 16]) {
     s[0] = ((u16::from(b[0])) << 8) | u16::from(b[1]);
     if s[0] & 0x8000 != 0 {
@@ -379,7 +379,7 @@ fn compress_b44_impl(
     Ok(())
 }
 
-/// Port of `internal_exr_apply_b44` (src/lib/OpenEXRCore/internal_b44.c:508-512 @ v3.5.3).
+/// Port of `internal_exr_apply_b44` (src/lib/OpenEXRCore/internal_b44.c:508-512 @ v3.5.5).
 pub(crate) fn internal_exr_apply_b44(
     encode: &mut EncodePipeline,
     ctxt: &Context,
@@ -387,7 +387,7 @@ pub(crate) fn internal_exr_apply_b44(
     compress_b44_impl(encode, ctxt, false)
 }
 
-/// Port of `internal_exr_apply_b44a` (src/lib/OpenEXRCore/internal_b44.c:514-518 @ v3.5.3).
+/// Port of `internal_exr_apply_b44a` (src/lib/OpenEXRCore/internal_b44.c:514-518 @ v3.5.5).
 pub(crate) fn internal_exr_apply_b44a(
     encode: &mut EncodePipeline,
     ctxt: &Context,
@@ -395,7 +395,7 @@ pub(crate) fn internal_exr_apply_b44a(
     compress_b44_impl(encode, ctxt, true)
 }
 
-/// Port of `uncompress_b44_impl` (src/lib/OpenEXRCore/internal_b44.c:522-657 @ v3.5.3): the
+/// Port of `uncompress_b44_impl` (src/lib/OpenEXRCore/internal_b44.c:522-657 @ v3.5.5): the
 /// blocks of each half channel decoded into the scratch buffer, the other channels copied,
 /// then the lines put back in order.
 fn uncompress_b44_impl(
@@ -702,7 +702,7 @@ fn uncompress_b44_direct(
     Ok(())
 }
 
-/// Port of `compute_scratch_buffer_size` (src/lib/OpenEXRCore/internal_b44.c:661-692 @ v3.5.3):
+/// Port of `compute_scratch_buffer_size` (src/lib/OpenEXRCore/internal_b44.c:661-692 @ v3.5.5):
 /// the larger of the unpacked size and the channels' sizes padded to whole blocks; `None` for
 /// a size that overflows (upstream's `UINT64_MAX`).
 fn compute_scratch_buffer_size(decode: &DecodePipeline<'_>, uncompressed_size: u64) -> Option<u64> {
@@ -732,7 +732,7 @@ fn compute_scratch_buffer_size(decode: &DecodePipeline<'_>, uncompressed_size: u
 }
 
 /// Port of `internal_exr_undo_b44` and `internal_exr_undo_b44a`
-/// (src/lib/OpenEXRCore/internal_b44.c:694-753 @ v3.5.3): the B44 and B44A decompressor of the
+/// (src/lib/OpenEXRCore/internal_b44.c:694-753 @ v3.5.5): the B44 and B44A decompressor of the
 /// decode pipeline (the two are the same).
 pub(crate) fn internal_exr_undo_b44(
     decode: &mut DecodePipeline<'_>,

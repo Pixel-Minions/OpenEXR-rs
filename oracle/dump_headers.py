@@ -38,12 +38,12 @@ are both a Python `float`); those are checked against Core itself, not here.
 
 The headers come from `OpenEXR.File(image, header_only=True)`, which gives every part: a
 pixel read drops each part whose pixels the wheel cannot read (PyOpenEXR.cpp:445-466 @
-v3.5.3). A header's `Channel` objects carry no pixel type (PyOpenEXR.cpp:1842-1855), so each
+v3.5.5). A header's `Channel` objects carry no pixel type (PyOpenEXR.cpp:1884-1897), so each
 channel's type comes from a second open that reads the pixels, as the type of the channel the
 binding reads; a channel of a part whose pixels the wheel cannot read has type `-`.
 
 The binding refuses a file holding an attribute type it does not know, `deepImageState`
-among them (PyOpenEXR.cpp:2064-2066), as `dump_pixels.py` notes; such a file is an error here.
+among them (PyOpenEXR.cpp:2106-2108), as `dump_pixels.py` notes; such a file is an error here.
 
 This script reports what the library does; it computes no expected values.
 """

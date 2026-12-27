@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `part.c` (src/lib/OpenEXRCore/part.c:1-715 @ v3.5.3), so far the read side: the
+//! Port of `part.c` (src/lib/OpenEXRCore/part.c:1-715 @ v3.5.5), so far the read side: the
 //! part's storage, tile levels and sizes, chunk count and codec levels. `exr_get_count` is in
 //! `context.rs`; adding parts, the chunk table and the setters come with Phases 4 and 6.
 
@@ -16,7 +16,7 @@ use crate::openexr_attr::Storage;
 use crate::string::AttrString;
 
 impl Context {
-    /// Port of `exr_get_storage` (src/lib/OpenEXRCore/part.c:41-52 @ v3.5.3).
+    /// Port of `exr_get_storage` (src/lib/OpenEXRCore/part.c:41-52 @ v3.5.5).
     pub fn get_storage(&self, part_index: i32) -> Result<Storage, Error> {
         Ok(self.part_ref(part_index)?.storage_mode)
     }
@@ -51,13 +51,13 @@ impl Context {
         Ok(part)
     }
 
-    /// Port of `exr_get_tile_levels` (src/lib/OpenEXRCore/part.c:221-245 @ v3.5.3).
+    /// Port of `exr_get_tile_levels` (src/lib/OpenEXRCore/part.c:221-245 @ v3.5.5).
     pub fn get_tile_levels(&self, part_index: i32) -> Result<(i32, i32), Error> {
         let part = self.tiled_part(part_index, None)?;
         Ok((part.num_tile_levels_x, part.num_tile_levels_y))
     }
 
-    /// Port of `exr_get_tile_counts` (src/lib/OpenEXRCore/part.c:249-284 @ v3.5.3).
+    /// Port of `exr_get_tile_counts` (src/lib/OpenEXRCore/part.c:249-284 @ v3.5.5).
     pub fn get_tile_counts(
         &self,
         part_index: i32,
@@ -71,7 +71,7 @@ impl Context {
         ))
     }
 
-    /// Port of `exr_get_tile_sizes` (src/lib/OpenEXRCore/part.c:288-342 @ v3.5.3): the tile size,
+    /// Port of `exr_get_tile_sizes` (src/lib/OpenEXRCore/part.c:288-342 @ v3.5.5): the tile size,
     /// or the level's size when the level is smaller than a tile.
     pub fn get_tile_sizes(
         &self,
@@ -98,7 +98,7 @@ impl Context {
         Ok((tilew, tileh))
     }
 
-    /// Port of `exr_get_level_sizes` (src/lib/OpenEXRCore/part.c:346-384 @ v3.5.3).
+    /// Port of `exr_get_level_sizes` (src/lib/OpenEXRCore/part.c:346-384 @ v3.5.5).
     pub fn get_level_sizes(
         &self,
         part_index: i32,
@@ -112,7 +112,7 @@ impl Context {
         ))
     }
 
-    /// Port of `exr_get_chunk_count` (src/lib/OpenEXRCore/part.c:388-438 @ v3.5.3).
+    /// Port of `exr_get_chunk_count` (src/lib/OpenEXRCore/part.c:388-438 @ v3.5.5).
     pub fn get_chunk_count(&self, part_index: i32) -> Result<i32, Error> {
         let part = self.part_ref(part_index)?;
         if part.data_window_attr.is_some() {
@@ -143,7 +143,7 @@ impl Context {
         ))
     }
 
-    /// Port of `exr_get_chunk_table` (src/lib/OpenEXRCore/part.c:447-468 @ v3.5.3): the part's
+    /// Port of `exr_get_chunk_table` (src/lib/OpenEXRCore/part.c:447-468 @ v3.5.5): the part's
     /// chunk table, read from the file on first use, and its chunk count. Upstream keeps a
     /// write context's lock on return (U-21); the port has no locks.
     pub fn get_chunk_table(&self, part_index: i32) -> Result<(&[u64], i32), Error> {
@@ -153,7 +153,7 @@ impl Context {
         Ok((table, count))
     }
 
-    /// Port of `exr_validate_chunk_table` (src/lib/OpenEXRCore/part.c:472-502 @ v3.5.3):
+    /// Port of `exr_validate_chunk_table` (src/lib/OpenEXRCore/part.c:472-502 @ v3.5.5):
     /// `EXR_ERR_INCOMPLETE_CHUNK_TABLE` unless every chunk offset lies after the chunk table
     /// and inside the file. Upstream keeps a write context's lock on return (U-21).
     pub fn validate_chunk_table(&self, part_index: i32) -> Result<(), Error> {
@@ -176,7 +176,7 @@ impl Context {
         Ok(())
     }
 
-    /// Port of `exr_get_scanlines_per_chunk` (src/lib/OpenEXRCore/part.c:506-523 @ v3.5.3).
+    /// Port of `exr_get_scanlines_per_chunk` (src/lib/OpenEXRCore/part.c:506-523 @ v3.5.5).
     pub fn get_scanlines_per_chunk(&self, part_index: i32) -> Result<i32, Error> {
         let part = self.part_ref(part_index)?;
         if part.storage_mode == Storage::SCANLINE || part.storage_mode == Storage::DEEP_SCANLINE {
@@ -185,27 +185,27 @@ impl Context {
         Err(self.standard_error(ErrorCode::ScanTileMixedapi))
     }
 
-    /// Port of `exr_get_chunk_unpacked_size` (src/lib/OpenEXRCore/part.c:527-540 @ v3.5.3).
+    /// Port of `exr_get_chunk_unpacked_size` (src/lib/OpenEXRCore/part.c:527-540 @ v3.5.5).
     pub fn get_chunk_unpacked_size(&self, part_index: i32) -> Result<u64, Error> {
         Ok(self.part_ref(part_index)?.unpacked_size_per_chunk)
     }
 
-    /// Port of `exr_get_zip_compression_level` (src/lib/OpenEXRCore/part.c:544-557 @ v3.5.3).
+    /// Port of `exr_get_zip_compression_level` (src/lib/OpenEXRCore/part.c:544-557 @ v3.5.5).
     pub fn get_zip_compression_level(&self, part_index: i32) -> Result<i32, Error> {
         Ok(self.part_ref(part_index)?.zip_compression_level)
     }
 
-    /// Port of `exr_get_dwa_compression_level` (src/lib/OpenEXRCore/part.c:586-599 @ v3.5.3).
+    /// Port of `exr_get_dwa_compression_level` (src/lib/OpenEXRCore/part.c:586-599 @ v3.5.5).
     pub fn get_dwa_compression_level(&self, part_index: i32) -> Result<f32, Error> {
         Ok(self.part_ref(part_index)?.dwa_compression_level)
     }
 
-    /// Port of `exr_get_lossy_htj2k_quality` (src/lib/OpenEXRCore/part.c:635-648 @ v3.5.3).
+    /// Port of `exr_get_lossy_htj2k_quality` (src/lib/OpenEXRCore/part.c:635-648 @ v3.5.5).
     pub fn get_lossy_htj2k_quality(&self, part_index: i32) -> Result<f32, Error> {
         Ok(self.part_ref(part_index)?.lossy_htj2k_quality)
     }
 
-    /// Port of `exr_get_zstd_compression_level` (src/lib/OpenEXRCore/part.c:675-688 @ v3.5.3).
+    /// Port of `exr_get_zstd_compression_level` (src/lib/OpenEXRCore/part.c:675-688 @ v3.5.5).
     pub fn get_zstd_compression_level(&self, part_index: i32) -> Result<i32, Error> {
         Ok(self.part_ref(part_index)?.zstd_compression_level)
     }
@@ -226,7 +226,7 @@ impl Context {
         Ok(&mut self.parts[part_index as usize])
     }
 
-    /// Port of `exr_add_part` (src/lib/OpenEXRCore/part.c:57-219 @ v3.5.3): adds a part of
+    /// Port of `exr_add_part` (src/lib/OpenEXRCore/part.c:57-219 @ v3.5.5): adds a part of
     /// `type_` named `partname`, with its `type` (and for deep parts `version`) attribute;
     /// returns its index.
     pub fn add_part(&mut self, partname: Option<&str>, type_: Storage) -> Result<i32, Error> {
@@ -343,7 +343,7 @@ impl Context {
         Ok(())
     }
 
-    /// Port of `exr_set_zip_compression_level` (src/lib/OpenEXRCore/part.c:560-583 @ v3.5.3).
+    /// Port of `exr_set_zip_compression_level` (src/lib/OpenEXRCore/part.c:560-583 @ v3.5.5).
     pub fn set_zip_compression_level(&mut self, part_index: i32, level: i32) -> Result<(), Error> {
         self.part_for_write(part_index)?;
         if level >= -1 && level < 10 {
@@ -353,7 +353,7 @@ impl Context {
         Err(self.report_error(ErrorCode::InvalidArgument, b"Invalid zip level specified"))
     }
 
-    /// Port of `exr_set_dwa_compression_level` (src/lib/OpenEXRCore/part.c:602-631 @ v3.5.3).
+    /// Port of `exr_set_dwa_compression_level` (src/lib/OpenEXRCore/part.c:602-631 @ v3.5.5).
     pub fn set_dwa_compression_level(&mut self, part_index: i32, level: f32) -> Result<(), Error> {
         self.part_for_write(part_index)?;
         // avoid bad math (fp exceptions or whatever) by clamping here
@@ -367,7 +367,7 @@ impl Context {
         ))
     }
 
-    /// Port of `exr_set_lossy_htj2k_quality` (src/lib/OpenEXRCore/part.c:651-670 @ v3.5.3).
+    /// Port of `exr_set_lossy_htj2k_quality` (src/lib/OpenEXRCore/part.c:651-670 @ v3.5.5).
     pub fn set_lossy_htj2k_quality(&mut self, part_index: i32, level: f32) -> Result<(), Error> {
         self.part_for_write(part_index)?;
         if !is_lossy_htj2k_quality(level) {
@@ -380,7 +380,7 @@ impl Context {
         Ok(())
     }
 
-    /// Port of `exr_set_zstd_compression_level` (src/lib/OpenEXRCore/part.c:691-715 @ v3.5.3).
+    /// Port of `exr_set_zstd_compression_level` (src/lib/OpenEXRCore/part.c:691-715 @ v3.5.5).
     pub fn set_zstd_compression_level(&mut self, part_index: i32, level: i32) -> Result<(), Error> {
         self.part_for_write(part_index)?;
         if level >= 1 && level <= 22 {
@@ -508,7 +508,7 @@ mod tests {
     }
 
     /// `exr_compression_is_lossy`: PXR24, B44, B44A, DWAA, DWAB and LJ2K
-    /// (src/lib/OpenEXRCore/compression.c:480-496 @ v3.5.3).
+    /// (src/lib/OpenEXRCore/compression.c:480-496 @ v3.5.5).
     #[test]
     fn compression_is_lossy() {
         let lossy: Vec<i32> = (-1..16)

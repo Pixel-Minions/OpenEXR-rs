@@ -446,7 +446,7 @@ fn images_decode_as_the_wheel_does() {
                     image.display()
                 ),
                 // the C++ library refuses a part whose chunk table Core does not validate
-                // (ImfInputFile.cpp:439, ImfContext.cpp:858-861 @ v3.5.3, "Unable to use generic API to read with
+                // (ImfInputFile.cpp:439, ImfContext.cpp:858-861 @ v3.5.5, "Unable to use generic API to read with
                 // (partially?) corrupt chunk table"), where Core reads the chunks there are
                 Ok(Some(_)) if !wheel_read_it && f.validate_chunk_table(p).is_err() => {
                     parts_refused += 1;
@@ -544,7 +544,7 @@ fn rewrite_header(src: &Context) -> Result<Vec<u8>, Error> {
 
 /// A single-part header without its `type` attribute: the record (name, type name, size,
 /// value) is cut out, every other byte kept. The C++ library always writes `type`; a legacy
-/// Core header leaves it out of single-part files (write_header.c:719-728 @ v3.5.3).
+/// Core header leaves it out of single-part files (write_header.c:719-728 @ v3.5.5).
 fn without_type_attr(header: &[u8]) -> Vec<u8> {
     let mut out = header[..8].to_vec();
     let mut at = 8;

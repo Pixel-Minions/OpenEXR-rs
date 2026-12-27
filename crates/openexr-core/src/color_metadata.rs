@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `color_metadata.c` (src/lib/OpenEXRCore/color_metadata.c:1-387 @ v3.5.3) and
-//! `openexr_color_metadata.h` (src/lib/OpenEXRCore/openexr_color_metadata.h:1-224 @ v3.5.3):
+//! Port of `color_metadata.c` (src/lib/OpenEXRCore/color_metadata.c:1-387 @ v3.5.5) and
+//! `openexr_color_metadata.h` (src/lib/OpenEXRCore/openexr_color_metadata.h:1-224 @ v3.5.5):
 //! the Color Interop IDs and their chromaticities, and the checks of a part's color metadata.
 //!
 
@@ -12,11 +12,11 @@ use crate::errors::{ErrorCode, ExrResult};
 use crate::openexr_attr::Chromaticities;
 
 /// `EXR_COLOR_INTEROP_ID_CHROMATICITIES_TOLERANCE`
-/// (src/lib/OpenEXRCore/openexr_color_metadata.h:47 @ v3.5.3).
+/// (src/lib/OpenEXRCore/openexr_color_metadata.h:47 @ v3.5.5).
 pub const EXR_COLOR_INTEROP_ID_CHROMATICITIES_TOLERANCE: f32 = 0.001;
 
 /// Port of `exr_color_metadata_warning_t` (src/lib/OpenEXRCore/openexr_color_metadata.h:92-140
-/// @ v3.5.3): bit flags.
+/// @ v3.5.5): bit flags.
 pub mod warnings {
     pub const EXR_COLOR_METADATA_OK: u32 = 0;
     pub const EXR_COLOR_METADATA_EMPTY_INTEROP_ID: u32 = 1 << 0;
@@ -33,7 +33,7 @@ pub mod warnings {
 use warnings::*;
 
 /// Port of `exr_color_metadata_t` (src/lib/OpenEXRCore/openexr_color_metadata.h:142-196
-/// @ v3.5.3). Strings are C strings: `None` for NULL, their bytes up to the NUL otherwise.
+/// @ v3.5.5). Strings are C strings: `None` for NULL, their bytes up to the NUL otherwise.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ColorMetadata<'a> {
     pub color_interop_id: Option<&'a [u8]>,
@@ -59,12 +59,12 @@ const fn chroma(r: (f32, f32), g: (f32, f32), b: (f32, f32), w: (f32, f32)) -> C
     }
 }
 
-/// `D65_WHITE` (src/lib/OpenEXRCore/color_metadata.c:40 @ v3.5.3).
+/// `D65_WHITE` (src/lib/OpenEXRCore/color_metadata.c:40 @ v3.5.5).
 const D65_WHITE: (f32, f32) = (0.3127, 0.3290);
-/// `ACES_WHITE` (src/lib/OpenEXRCore/color_metadata.c:41 @ v3.5.3).
+/// `ACES_WHITE` (src/lib/OpenEXRCore/color_metadata.c:41 @ v3.5.5).
 const ACES_WHITE: (f32, f32) = (0.32168, 0.33767);
 
-/// `the_color_interop_id_chromaticities` (src/lib/OpenEXRCore/color_metadata.c:45-53 @ v3.5.3),
+/// `the_color_interop_id_chromaticities` (src/lib/OpenEXRCore/color_metadata.c:45-53 @ v3.5.5),
 /// in upstream's order, which is the order a match is reported in.
 static THE_COLOR_INTEROP_ID_CHROMATICITIES: [(&str, Chromaticities); 6] = [
     (
@@ -129,7 +129,7 @@ fn c_str(s: &[u8]) -> &[u8] {
 }
 
 /// Port of `exr_color_interop_id_to_chromaticities` (src/lib/OpenEXRCore/color_metadata.c:66-85
-/// @ v3.5.3).
+/// @ v3.5.5).
 pub fn color_interop_id_to_chromaticities(
     color_interop_id: Option<&[u8]>,
 ) -> Result<Chromaticities, ExrResult> {
@@ -144,13 +144,13 @@ pub fn color_interop_id_to_chromaticities(
         .ok_or(ErrorCode::NoAttrByName.code())
 }
 
-/// Port of `within_tolerance` (src/lib/OpenEXRCore/color_metadata.c:88-92 @ v3.5.3).
+/// Port of `within_tolerance` (src/lib/OpenEXRCore/color_metadata.c:88-92 @ v3.5.5).
 fn within_tolerance(a: f32, b: f32, tolerance: f32) -> bool {
     (a - b).abs() <= tolerance
 }
 
 /// Port of `exr_chromaticities_to_color_interop_id` (src/lib/OpenEXRCore/color_metadata.c:94-124
-/// @ v3.5.3): the first ID whose chromaticities are all within `tolerance`.
+/// @ v3.5.5): the first ID whose chromaticities are all within `tolerance`.
 pub fn chromaticities_to_color_interop_id(
     chromaticities: Option<&Chromaticities>,
     tolerance: f32,
@@ -179,7 +179,7 @@ pub fn chromaticities_to_color_interop_id(
 }
 
 /// Port of `exr_check_color_metadata_values` (src/lib/OpenEXRCore/color_metadata.c:127-271
-/// @ v3.5.3): the warnings for one part's color metadata.
+/// @ v3.5.5): the warnings for one part's color metadata.
 pub fn check_color_metadata_values(values: &ColorMetadata<'_>) -> u32 {
     let mut found = EXR_COLOR_METADATA_OK;
     let id = values.color_interop_id.map(c_str);
@@ -243,7 +243,7 @@ pub fn check_color_metadata_values(values: &ColorMetadata<'_>) -> u32 {
 }
 
 /// Port of `exr_get_color_metadata_warning_as_string`
-/// (src/lib/OpenEXRCore/color_metadata.c:357-387 @ v3.5.3).
+/// (src/lib/OpenEXRCore/color_metadata.c:357-387 @ v3.5.5).
 pub fn get_color_metadata_warning_as_string(warning: u32) -> &'static str {
     match warning {
         EXR_COLOR_METADATA_OK => "EXR_COLOR_METADATA_OK",
@@ -279,7 +279,7 @@ pub fn get_color_metadata_warning_as_string(warning: u32) -> &'static str {
     }
 }
 
-/// Port of `get_color_interop_id` (src/lib/OpenEXRCore/color_metadata.c:278-290 @ v3.5.3): the
+/// Port of `get_color_interop_id` (src/lib/OpenEXRCore/color_metadata.c:278-290 @ v3.5.5): the
 /// part's colorInteropID, or `None` when it has none or it is not a string.
 fn get_color_interop_id(ctxt: &Context, part_index: i32) -> Option<&[u8]> {
     match ctxt.get_attribute_by_name(part_index, Some("colorInteropID")) {
@@ -291,14 +291,14 @@ fn get_color_interop_id(ctxt: &Context, part_index: i32) -> Option<&[u8]> {
     }
 }
 
-/// Port of `has_attribute` (src/lib/OpenEXRCore/color_metadata.c:292-299 @ v3.5.3).
+/// Port of `has_attribute` (src/lib/OpenEXRCore/color_metadata.c:292-299 @ v3.5.5).
 fn has_attribute(ctxt: &Context, part_index: i32, name: &str) -> bool {
     ctxt.get_attribute_by_name(part_index, Some(name)).is_ok()
 }
 
 impl Context {
     /// Port of `exr_check_color_metadata` (src/lib/OpenEXRCore/color_metadata.c:301-354
-    /// @ v3.5.3): the warnings for part `part_index`'s color metadata.
+    /// @ v3.5.5): the warnings for part `part_index`'s color metadata.
     pub fn check_color_metadata(&self, part_index: i32) -> Result<u32, Error> {
         let num_parts = self.get_count();
         if part_index < 0 || part_index >= num_parts {

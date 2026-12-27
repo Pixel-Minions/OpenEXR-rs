@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `internal_util.h` (src/lib/OpenEXRCore/internal_util.h:1-87 @ v3.5.3).
+//! Port of `internal_util.h` (src/lib/OpenEXRCore/internal_util.h:1-87 @ v3.5.5).
 
 // Ported ahead of some of its callers (the coding pipeline: Phase 4).
 #![allow(dead_code)]
 
-/// Port of `compute_sampled_height` (src/lib/OpenEXRCore/internal_util.h:12-48 @ v3.5.3): the
+/// Port of `compute_sampled_height` (src/lib/OpenEXRCore/internal_util.h:12-48 @ v3.5.5): the
 /// number of rows of `height` rows starting at `start_y` that a channel sampled every
 /// `y_sampling` rows has. C's `%` truncates toward zero, as Rust's does; `-start_y` and
 /// `height - off` wrap as the wheels' machine code does (they are undefined in C for
@@ -35,7 +35,7 @@ pub(crate) fn compute_sampled_height(height: i32, y_sampling: i32, start_y: i32)
     tmph / y_sampling + 1
 }
 
-/// Port of `compute_sampled_width` (src/lib/OpenEXRCore/internal_util.h:50-63 @ v3.5.3).
+/// Port of `compute_sampled_width` (src/lib/OpenEXRCore/internal_util.h:50-63 @ v3.5.5).
 pub(crate) fn compute_sampled_width(width: i32, x_sampling: i32, _start_x: i32) -> i32 {
     if x_sampling <= 1 {
         return width;
@@ -43,7 +43,7 @@ pub(crate) fn compute_sampled_width(width: i32, x_sampling: i32, _start_x: i32) 
     if width == 1 { 1 } else { width / x_sampling }
 }
 
-/// Port of `checked_mul_accum_u64` (src/lib/OpenEXRCore/internal_util.h:72-85 @ v3.5.3):
+/// Port of `checked_mul_accum_u64` (src/lib/OpenEXRCore/internal_util.h:72-85 @ v3.5.5):
 /// `*accum += a * b`, or `true` (and `accum` unchanged) if either step would overflow.
 pub(crate) fn checked_mul_accum_u64(accum: &mut u64, a: u64, b: u64) -> bool {
     if a != 0 && b > u64::MAX / a {

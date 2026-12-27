@@ -2,7 +2,7 @@
 // Copyright Contributors to the OpenEXR Project.
 
 //! Port of `internal_dwa_channeldata.h` (src/lib/OpenEXRCore/internal_dwa_channeldata.h:1-142
-//! @ v3.5.3): DWA's per-channel state.
+//! @ v3.5.5): DWA's per-channel state.
 //!
 //! Upstream's row pointers and planar buffer pointers become offsets: into the chunk's
 //! unpacked (decoding) or packed (encoding) buffer for the rows, and into the compressor's
@@ -13,8 +13,8 @@ use crate::internal_dwa_helpers::CompressorScheme;
 use crate::internal_dwa_simd::Block;
 
 /// Port of `DctCoderChannelData` (src/lib/OpenEXRCore/internal_dwa_channeldata.h:18-30
-/// @ v3.5.3), with `DctCoderChannelData_construct` and `_push_row`
-/// (src/lib/OpenEXRCore/internal_dwa_channeldata.h:32-71 @ v3.5.3): the block being coded
+/// @ v3.5.5), with `DctCoderChannelData_construct` and `_push_row`
+/// (src/lib/OpenEXRCore/internal_dwa_channeldata.h:32-71 @ v3.5.5): the block being coded
 /// and the channel's rows.
 #[derive(Debug, Clone)]
 pub(crate) struct DctCoderChannelData {
@@ -64,7 +64,7 @@ impl ChanInfo {
     }
 }
 
-/// Port of `ChannelData` (src/lib/OpenEXRCore/internal_dwa_channeldata.h:75-98 @ v3.5.3).
+/// Port of `ChannelData` (src/lib/OpenEXRCore/internal_dwa_channeldata.h:75-98 @ v3.5.5).
 #[derive(Debug, Clone)]
 pub(crate) struct ChannelData {
     pub(crate) dct_data: DctCoderChannelData,
@@ -101,7 +101,7 @@ impl ChannelData {
 pub(crate) type CscChannelSet = [i32; 3];
 
 /// Port of `CscPrefixMapItem` (src/lib/OpenEXRCore/internal_dwa_channeldata.h:109-115
-/// @ v3.5.3): `name` is the index of the channel whose name the entry points to.
+/// @ v3.5.5): `name` is the index of the channel whose name the entry points to.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct CscPrefixMapItem {
     pub(crate) name: Option<usize>,
@@ -110,7 +110,7 @@ pub(crate) struct CscPrefixMapItem {
 }
 
 /// Port of `CscPrefixMap_find` (src/lib/OpenEXRCore/internal_dwa_channeldata.h:117-142
-/// @ v3.5.3): the entry of the prefix `cname[..prefixlen]`, the first free one taken for a
+/// @ v3.5.5): the entry of the prefix `cname[..prefixlen]`, the first free one taken for a
 /// new prefix. `names` holds the channels' names. The map has an entry per channel, so a free
 /// one is always left for a new prefix.
 pub(crate) fn csc_prefix_map_find(

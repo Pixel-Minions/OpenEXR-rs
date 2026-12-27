@@ -2,7 +2,7 @@
 // Copyright (c) 2019, Aous Naman
 
 //! Port of `ojph_colour_avx2.cpp`
-//! (external/OpenJPH/src/core/transform/ojph_colour_avx2.cpp:1-823 @ OpenJPH 0.32.0), the
+//! (external/OpenJPH/src/core/transform/ojph_colour_avx2.cpp:1-1122 @ OpenJPH 0.33.0), the
 //! kernels `init_colour_transform_functions` chooses at `X86_CPU_EXT_LEVEL_AVX2`. The LUT
 //! nonlinearity conversions (`local_avx2_irv_convert_to_integer_nlt2or4` and
 //! `local_avx2_irv_convert_to_float_nlt2or4`, lines 353-582) in AVX2: eight samples a step,

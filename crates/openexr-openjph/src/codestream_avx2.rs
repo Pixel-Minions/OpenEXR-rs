@@ -4,7 +4,7 @@
 //! The codeblock conversions upstream chooses at `X86_CPU_EXT_LEVEL_AVX2`
 //! (`avx2_rev_tx_to_cb32`, `avx2_irv_tx_to_cb32`, `avx2_rev_tx_from_cb32`,
 //! `avx2_irv_tx_from_cb32`, `avx2_rev_tx_to_cb64`, `avx2_rev_tx_from_cb64`,
-//! external/OpenJPH/src/core/codestream/ojph_codestream_avx2.cpp:84-275 @ OpenJPH 0.32.0;
+//! external/OpenJPH/src/core/codestream/ojph_codestream_avx2.cpp:84-275 @ OpenJPH 0.33.0;
 //! `codeblock_fun::init`, ojph_codeblock_fun.cpp:225-251): the generic conversions
 //! (`codestream_gen.rs`; for floats to integers, the rounded one, `cvtps2dq`, as SSE2's and
 //! AVX2's), which upstream's lanes compute (the sign set by OR, `-0.0` for a zero magnitude

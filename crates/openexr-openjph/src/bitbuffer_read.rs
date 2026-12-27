@@ -2,7 +2,7 @@
 // Copyright (c) 2019, Aous Naman
 
 //! Port of `ojph_bitbuffer_read.h`
-//! (external/OpenJPH/src/core/codestream/ojph_bitbuffer_read.h:1-226 @ OpenJPH 0.32.0): the
+//! (external/OpenJPH/src/core/codestream/ojph_bitbuffer_read.h:1-226 @ OpenJPH 0.33.0): the
 //! bit reader of packet headers, with its bit unstuffing, and the reading of codeblock data.
 //! Upstream throws a `const char*` where the file fails; the port returns it as an error.
 
@@ -10,18 +10,18 @@ use crate::file::{Infile, Seek};
 use crate::message::{OjphError, OjphResult};
 
 /// `coded_cb_header::prefix_buf_size` and `suffix_buf_size`
-/// (external/OpenJPH/src/core/codestream/ojph_codeblock.h:123-124 @ OpenJPH 0.32.0): the bytes
+/// (external/OpenJPH/src/core/codestream/ojph_codeblock.h:123-124 @ OpenJPH 0.33.0): the bytes
 /// a codeblock's coded data has before and after it.
 pub(crate) const PREFIX_BUF_SIZE: usize = 8;
 pub(crate) const SUFFIX_BUF_SIZE: usize = 16;
 
 /// `SOP` and `EPH` (external/OpenJPH/src/core/codestream/ojph_params_local.h:144-145
-/// @ OpenJPH 0.32.0).
+/// @ OpenJPH 0.33.0).
 const SOP: u16 = 0xFF91;
 const EPH: u16 = 0xFF92;
 
 /// Port of `bit_read_buf`
-/// (external/OpenJPH/src/core/codestream/ojph_bitbuffer_read.h:57-64 @ OpenJPH 0.32.0); the
+/// (external/OpenJPH/src/core/codestream/ojph_bitbuffer_read.h:57-64 @ OpenJPH 0.33.0); the
 /// file is passed to each call.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct BitReadBuf {
@@ -33,7 +33,7 @@ pub(crate) struct BitReadBuf {
 
 impl BitReadBuf {
     /// Port of `bb_init` (external/OpenJPH/src/core/codestream/ojph_bitbuffer_read.h:67-75
-    /// @ OpenJPH 0.32.0).
+    /// @ OpenJPH 0.33.0).
     pub(crate) fn new(bytes_left: u32) -> Self {
         BitReadBuf {
             tmp: 0,
@@ -44,7 +44,7 @@ impl BitReadBuf {
     }
 
     /// Port of `bb_read` (external/OpenJPH/src/core/codestream/ojph_bitbuffer_read.h:78-99
-    /// @ OpenJPH 0.32.0).
+    /// @ OpenJPH 0.33.0).
     fn read(&mut self, file: &mut dyn Infile) -> OjphResult<bool> {
         if self.bytes_left > 0 {
             let mut t = [0u8; 1];
@@ -65,7 +65,7 @@ impl BitReadBuf {
     }
 
     /// Port of `bb_read_bit` (external/OpenJPH/src/core/codestream/ojph_bitbuffer_read.h:102-110
-    /// @ OpenJPH 0.32.0).
+    /// @ OpenJPH 0.33.0).
     pub(crate) fn read_bit(&mut self, file: &mut dyn Infile, bit: &mut u32) -> OjphResult<bool> {
         let mut result = true;
         if self.avail_bits == 0 {
@@ -77,7 +77,7 @@ impl BitReadBuf {
     }
 
     /// Port of `bb_read_bits`
-    /// (external/OpenJPH/src/core/codestream/ojph_bitbuffer_read.h:113-130 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_bitbuffer_read.h:113-130 @ OpenJPH 0.33.0).
     pub(crate) fn read_bits(
         &mut self,
         file: &mut dyn Infile,
@@ -104,7 +104,7 @@ impl BitReadBuf {
     }
 
     /// Port of `bb_read_chunk`
-    /// (external/OpenJPH/src/core/codestream/ojph_bitbuffer_read.h:133-150 @ OpenJPH 0.32.0): `num_bytes` of codeblock data into a new buffer, with its
+    /// (external/OpenJPH/src/core/codestream/ojph_bitbuffer_read.h:133-150 @ OpenJPH 0.33.0): `num_bytes` of codeblock data into a new buffer, with its
     /// prefix and suffix bytes (zeroed, where upstream's are uninitialized), the bytes past the
     /// file zeroed.
     pub(crate) fn read_chunk(
@@ -124,7 +124,7 @@ impl BitReadBuf {
     }
 
     /// Port of `bb_skip_eph`
-    /// (external/OpenJPH/src/core/codestream/ojph_bitbuffer_read.h:153-165 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_bitbuffer_read.h:153-165 @ OpenJPH 0.33.0).
     fn skip_eph(&mut self, file: &mut dyn Infile) -> OjphResult<()> {
         if self.bytes_left >= 2 {
             let mut marker = [0u8; 2];
@@ -144,7 +144,7 @@ impl BitReadBuf {
     }
 
     /// Port of `bb_terminate`
-    /// (external/OpenJPH/src/core/codestream/ojph_bitbuffer_read.h:168-180 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_bitbuffer_read.h:168-180 @ OpenJPH 0.33.0).
     pub(crate) fn terminate(&mut self, file: &mut dyn Infile, uses_eph: bool) -> OjphResult<bool> {
         let mut result = true;
         if self.unstuff {
@@ -159,7 +159,7 @@ impl BitReadBuf {
     }
 
     /// Port of `bb_skip_sop`
-    /// (external/OpenJPH/src/core/codestream/ojph_bitbuffer_read.h:183-222 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_bitbuffer_read.h:183-222 @ OpenJPH 0.33.0).
     pub(crate) fn skip_sop(&mut self, file: &mut dyn Infile) -> OjphResult<bool> {
         if self.bytes_left >= 2 {
             let mut marker = [0u8; 2];

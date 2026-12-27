@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: BSD-2-Clause
 // Copyright (c) 2019, Aous Naman
 
-//! Port of `ojph_colour.cpp` (external/OpenJPH/src/core/transform/ojph_colour.cpp:1-818
-//! @ OpenJPH 0.32.0) and `ojph_colour_local.h`
-//! (external/OpenJPH/src/core/transform/ojph_colour_local.h:1-422 @ OpenJPH 0.32.0), its
+//! Port of `ojph_colour.cpp` (external/OpenJPH/src/core/transform/ojph_colour.cpp:1-1021
+//! @ OpenJPH 0.33.0) and `ojph_colour_local.h`
+//! (external/OpenJPH/src/core/transform/ojph_colour_local.h:1-422 @ OpenJPH 0.33.0), its
 //! generic functions: the sample conversions (with the nonlinearities), and the reversible
 //! (RCT) and irreversible (ICT) colour transforms. On x86-64 upstream runs SSE2 or AVX2
 //! kernels instead; the integer ones compute the same values, the float ones follow with the
@@ -32,7 +32,7 @@ fn floor_u32(x: f32) -> u32 {
 }
 
 /// The kernels `init_colour_transform_functions`
-/// (external/OpenJPH/src/core/transform/ojph_colour.cpp:132-254 @ OpenJPH 0.32.0) chooses for
+/// (external/OpenJPH/src/core/transform/ojph_colour.cpp:132-254 @ OpenJPH 0.33.0) chooses for
 /// the conversions of floats to integers: the generic ones, SSE2's
 /// (external/OpenJPH/src/core/transform/ojph_colour_sse2.cpp:91-313 @ OpenJPH 0.32.0) or
 /// AVX2's (external/OpenJPH/src/core/transform/ojph_colour_avx2.cpp:245-452 @ OpenJPH 0.32.0).
@@ -159,7 +159,7 @@ fn irv_convert_to_integer_nlt2or4(
 }
 
 /// Port of `gen_irv_convert_to_integer_nlt`
-/// (external/OpenJPH/src/core/transform/ojph_colour.cpp:335-355 @ OpenJPH 0.32.0).
+/// (external/OpenJPH/src/core/transform/ojph_colour.cpp:335-355 @ OpenJPH 0.33.0).
 pub(crate) fn irv_convert_to_integer_nlt(
     src_line: &LineBuf,
     dst_line: &mut LineBuf,
@@ -283,8 +283,8 @@ pub(crate) fn irv_convert_to_float_nlt(
     }
 }
 
-/// Port of `gen_rev_convert` (external/OpenJPH/src/core/transform/ojph_colour.cpp:484-516
-/// @ OpenJPH 0.32.0): integers shifted, between 32- and 64-bit lines.
+/// Port of `gen_rev_convert` (external/OpenJPH/src/core/transform/ojph_colour.cpp:687-719
+/// @ OpenJPH 0.33.0): integers shifted, between 32- and 64-bit lines.
 pub(crate) fn rev_convert(
     src_line: &LineBuf,
     src_line_offset: u32,
@@ -354,7 +354,7 @@ pub(crate) fn rev_convert_gen(
 }
 
 /// Port of `gen_rev_convert_nlt_type3`
-/// (external/OpenJPH/src/core/transform/ojph_colour.cpp:519-557 @ OpenJPH 0.32.0): the binary complement of negative integers (`-v - shift`).
+/// (external/OpenJPH/src/core/transform/ojph_colour.cpp:722-760 @ OpenJPH 0.33.0): the binary complement of negative integers (`-v - shift`).
 pub(crate) fn rev_convert_nlt_type3(
     src_line: &LineBuf,
     src_line_offset: u32,
@@ -488,7 +488,7 @@ fn irv_convert_to_integer_nlt0or3(
 }
 
 /// Port of `gen_irv_convert_to_integer`
-/// (external/OpenJPH/src/core/transform/ojph_colour.cpp:614-620 @ OpenJPH 0.32.0) and `gen_irv_convert_to_integer_nlt_type3` (lines 623-629).
+/// (external/OpenJPH/src/core/transform/ojph_colour.cpp:817-823 @ OpenJPH 0.33.0) and `gen_irv_convert_to_integer_nlt_type3` (lines 623-629).
 pub(crate) fn irv_convert_to_integer(
     nlt_type3: bool,
     src_line: &LineBuf,
@@ -673,8 +673,8 @@ pub(crate) fn rct_forward_gen(
     }
 }
 
-/// Port of `gen_rct_backward` (external/OpenJPH/src/core/transform/ojph_colour.cpp:738-787
-/// @ OpenJPH 0.32.0).
+/// Port of `gen_rct_backward` (external/OpenJPH/src/core/transform/ojph_colour.cpp:941-990
+/// @ OpenJPH 0.33.0).
 pub(crate) fn rct_backward(
     y: &LineBuf,
     cb: &LineBuf,
@@ -728,7 +728,7 @@ pub(crate) fn rct_backward_gen(
     }
 }
 
-/// `CT_CNST` (external/OpenJPH/src/core/transform/ojph_colour.cpp:257-267 @ OpenJPH 0.32.0):
+/// `CT_CNST` (external/OpenJPH/src/core/transform/ojph_colour.cpp:257-267 @ OpenJPH 0.33.0):
 /// the irreversible colour transform's constants.
 const ALPHA_RF: f32 = 0.299;
 const ALPHA_GF: f32 = 0.587;
@@ -752,8 +752,8 @@ fn gamma_cr2r() -> f32 {
     (2.0 * (1.0 - f64::from(ALPHA_RF))) as f32
 }
 
-/// Port of `gen_ict_forward` (external/OpenJPH/src/core/transform/ojph_colour.cpp:790-801
-/// @ OpenJPH 0.32.0).
+/// Port of `gen_ict_forward` (external/OpenJPH/src/core/transform/ojph_colour.cpp:993-1004
+/// @ OpenJPH 0.33.0).
 pub(crate) fn ict_forward(
     r: &[f32],
     g: &[f32],
@@ -771,8 +771,8 @@ pub(crate) fn ict_forward(
     }
 }
 
-/// Port of `gen_ict_backward` (external/OpenJPH/src/core/transform/ojph_colour.cpp:804-813
-/// @ OpenJPH 0.32.0).
+/// Port of `gen_ict_backward` (external/OpenJPH/src/core/transform/ojph_colour.cpp:1007-1016
+/// @ OpenJPH 0.33.0).
 pub(crate) fn ict_backward(
     y: &[f32],
     cb: &[f32],

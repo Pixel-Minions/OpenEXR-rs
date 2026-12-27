@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `parse_header.c` (src/lib/OpenEXRCore/parse_header.c:1-2897 @ v3.5.3): reading the
+//! Port of `parse_header.c` (src/lib/OpenEXRCore/parse_header.c:1-2939 @ v3.5.5): reading the
 //! magic number, version flags and every part's header, then the tile and chunk-table
 //! bookkeeping that follows from them.
 //!
@@ -29,7 +29,7 @@ use crate::string::AttrString;
 use crate::string_vector::AttrStringVector;
 use crate::validation::{internal_exr_validate_read_part, internal_exr_validate_shared_attrs};
 
-/// `SCRATCH_BUFFER_SIZE` (src/lib/OpenEXRCore/parse_header.c:82 @ v3.5.3).
+/// `SCRATCH_BUFFER_SIZE` (src/lib/OpenEXRCore/parse_header.c:82 @ v3.5.5).
 const SCRATCH_BUFFER_SIZE: usize = 4096;
 
 /// The borrowed context fields header parsing reads.
@@ -44,7 +44,7 @@ pub(crate) struct Parser<'a> {
 }
 
 /// Port of `struct _internal_exr_seq_scratch` (src/lib/OpenEXRCore/parse_header.c:51-64
-/// @ v3.5.3): a 4096-byte read-ahead buffer over the stream.
+/// @ v3.5.5): a 4096-byte read-ahead buffer over the stream.
 pub(crate) struct Scratch {
     scratch: Vec<u8>,
     curpos: u64,
@@ -57,7 +57,7 @@ impl Parser<'_> {
         self.core.print_error(code, fmt, args)
     }
 
-    /// Port of `dispatch_read` (src/lib/OpenEXRCore/context.c:28-66 @ v3.5.3).
+    /// Port of `dispatch_read` (src/lib/OpenEXRCore/context.c:28-66 @ v3.5.5).
     fn do_read(
         &self,
         buf: &mut [u8],
@@ -68,7 +68,7 @@ impl Parser<'_> {
         crate::context::dispatch_read(self.core, self.read_fn, buf, offsetp, nread, rmode)
     }
 
-    /// Port of `scratch_attr_too_big` (src/lib/OpenEXRCore/parse_header.c:66-80 @ v3.5.3).
+    /// Port of `scratch_attr_too_big` (src/lib/OpenEXRCore/parse_header.c:66-80 @ v3.5.5).
     fn scratch_attr_too_big(&self, scr: &Scratch, attrsz: i32) -> bool {
         let acmp = i64::from(attrsz);
         if self.file_size > 0 && acmp > scr.navail {
@@ -83,7 +83,7 @@ impl Parser<'_> {
         false
     }
 
-    /// Port of `scratch_seq_read` (src/lib/OpenEXRCore/parse_header.c:84-178 @ v3.5.3).
+    /// Port of `scratch_seq_read` (src/lib/OpenEXRCore/parse_header.c:84-178 @ v3.5.5).
     fn seq_read(&self, scr: &mut Scratch, buf: &mut [u8]) -> Result<(), Error> {
         let sz = buf.len() as u64;
         let mut out = 0usize;
@@ -163,7 +163,7 @@ impl Parser<'_> {
         }
     }
 
-    /// Port of `scratch_seq_skip` (src/lib/OpenEXRCore/parse_header.c:180-235 @ v3.5.3).
+    /// Port of `scratch_seq_skip` (src/lib/OpenEXRCore/parse_header.c:180-235 @ v3.5.5).
     /// `sz` is converted to `uint64_t` as upstream converts it, so a negative size skips to the
     /// end of the stream.
     fn seq_skip(&self, scr: &mut Scratch, sz: i32) -> Result<(), Error> {
@@ -214,7 +214,7 @@ impl Parser<'_> {
         Ok(u32::from_le_bytes(b))
     }
 
-    /// Port of `check_bad_attrsz` (src/lib/OpenEXRCore/parse_header.c:264-312 @ v3.5.3).
+    /// Port of `check_bad_attrsz` (src/lib/OpenEXRCore/parse_header.c:264-312 @ v3.5.5).
     fn check_bad_attrsz(
         &self,
         scr: &Scratch,
@@ -256,7 +256,7 @@ impl Parser<'_> {
         Ok(n)
     }
 
-    /// Port of `read_text` (src/lib/OpenEXRCore/parse_header.c:314-349 @ v3.5.3): reads a NUL
+    /// Port of `read_text` (src/lib/OpenEXRCore/parse_header.c:314-349 @ v3.5.5): reads a NUL
     /// terminated name of at most `maxlen` bytes into `text`, after the `*outlen` bytes already
     /// there.
     fn read_text(
@@ -353,7 +353,7 @@ impl Parser<'_> {
         rv
     }
 
-    /// Port of `extract_attr_uint8` (src/lib/OpenEXRCore/parse_header.c:422-458 @ v3.5.3).
+    /// Port of `extract_attr_uint8` (src/lib/OpenEXRCore/parse_header.c:430-466 @ v3.5.5).
     fn extract_attr_uint8(
         &self,
         scr: &mut Scratch,
@@ -392,7 +392,7 @@ impl Parser<'_> {
         Ok(b[0])
     }
 
-    /// Port of `extract_attr_64bit` (src/lib/OpenEXRCore/parse_header.c:460-491 @ v3.5.3).
+    /// Port of `extract_attr_64bit` (src/lib/OpenEXRCore/parse_header.c:468-499 @ v3.5.5).
     fn extract_attr_64bit(
         &self,
         scr: &mut Scratch,
@@ -429,7 +429,7 @@ impl Parser<'_> {
             .collect())
     }
 
-    /// Port of `extract_attr_32bit` (src/lib/OpenEXRCore/parse_header.c:493-524 @ v3.5.3).
+    /// Port of `extract_attr_32bit` (src/lib/OpenEXRCore/parse_header.c:501-532 @ v3.5.5).
     fn extract_attr_32bit(
         &self,
         scr: &mut Scratch,
@@ -466,8 +466,8 @@ impl Parser<'_> {
             .collect())
     }
 
-    /// Port of `extract_attr_float_vector` (src/lib/OpenEXRCore/parse_header.c:526-566
-    /// @ v3.5.3).
+    /// Port of `extract_attr_float_vector` (src/lib/OpenEXRCore/parse_header.c:534-574
+    /// @ v3.5.5).
     fn extract_attr_float_vector(
         &self,
         scr: &mut Scratch,
@@ -499,8 +499,8 @@ impl Parser<'_> {
         Ok(())
     }
 
-    /// Port of `extract_attr_string_vector` (src/lib/OpenEXRCore/parse_header.c:593-700
-    /// @ v3.5.3): the array starts at 4 entries and doubles when `nstr + 1` reaches it.
+    /// Port of `extract_attr_string_vector` (src/lib/OpenEXRCore/parse_header.c:601-708
+    /// @ v3.5.5): the array starts at 4 entries and doubles when `nstr + 1` reaches it.
     fn extract_attr_string_vector(
         &self,
         scr: &mut Scratch,
@@ -563,7 +563,7 @@ impl Parser<'_> {
         Ok(())
     }
 
-    /// Port of `extract_attr_tiledesc` (src/lib/OpenEXRCore/parse_header.c:702-750 @ v3.5.3).
+    /// Port of `extract_attr_tiledesc` (src/lib/OpenEXRCore/parse_header.c:710-758 @ v3.5.5).
     fn extract_attr_tiledesc(
         &self,
         scr: &mut Scratch,
@@ -608,7 +608,7 @@ impl Parser<'_> {
         Ok(t)
     }
 
-    /// Port of `extract_attr_bytes` (src/lib/OpenEXRCore/parse_header.c:752-813 @ v3.5.3). The
+    /// Port of `extract_attr_bytes` (src/lib/OpenEXRCore/parse_header.c:760-821 @ v3.5.5). The
     /// data length is `attrsz - 4 - hint_length` in `size_t`, which wraps for a hint longer than
     /// the attribute (then `exr_attr_bytes_init` refuses the size).
     fn extract_attr_bytes(
@@ -679,7 +679,7 @@ impl Parser<'_> {
         Ok(())
     }
 
-    /// Port of `extract_attr_opaque` (src/lib/OpenEXRCore/parse_header.c:815-850 @ v3.5.3).
+    /// Port of `extract_attr_opaque` (src/lib/OpenEXRCore/parse_header.c:823-858 @ v3.5.5).
     fn extract_attr_opaque(
         &self,
         scr: &mut Scratch,
@@ -841,7 +841,7 @@ impl Parser<'_> {
         )
     }
 
-    /// Port of `check_populate_channels` (src/lib/OpenEXRCore/parse_header.c:933-1006 @ v3.5.3).
+    /// Port of `check_populate_channels` (src/lib/OpenEXRCore/parse_header.c:941-1014 @ v3.5.5).
     fn check_populate_channels(
         &self,
         part: &mut Part,
@@ -900,7 +900,7 @@ impl Parser<'_> {
     }
 
     /// Ports of `check_populate_compression` and `check_populate_lineOrder`
-    /// (src/lib/OpenEXRCore/parse_header.c:1008-1079, 1215-1286 @ v3.5.3).
+    /// (src/lib/OpenEXRCore/parse_header.c:1016-1087, 1223-1294 @ v3.5.5).
     fn check_populate_uint8(
         &self,
         part: &mut Part,
@@ -960,7 +960,7 @@ impl Parser<'_> {
     }
 
     /// Ports of `check_populate_dataWindow` and `check_populate_displayWindow`
-    /// (src/lib/OpenEXRCore/parse_header.c:1081-1213 @ v3.5.3).
+    /// (src/lib/OpenEXRCore/parse_header.c:1089-1221 @ v3.5.5).
     fn check_populate_window(
         &self,
         part: &mut Part,
@@ -1021,7 +1021,7 @@ impl Parser<'_> {
     }
 
     /// Ports of `check_populate_pixelAspectRatio` and `check_populate_screenWindowWidth`
-    /// (src/lib/OpenEXRCore/parse_header.c:1288-1373, 1459-1544 @ v3.5.3).
+    /// (src/lib/OpenEXRCore/parse_header.c:1296-1381, 1467-1552 @ v3.5.5).
     fn check_populate_float(
         &self,
         part: &mut Part,
@@ -1083,8 +1083,8 @@ impl Parser<'_> {
         Ok(())
     }
 
-    /// Port of `check_populate_screenWindowCenter` (src/lib/OpenEXRCore/parse_header.c:1375-1457
-    /// @ v3.5.3).
+    /// Port of `check_populate_screenWindowCenter` (src/lib/OpenEXRCore/parse_header.c:1383-1465
+    /// @ v3.5.5).
     fn check_populate_screen_window_center(
         &self,
         part: &mut Part,
@@ -1138,7 +1138,7 @@ impl Parser<'_> {
         Ok(())
     }
 
-    /// Port of `check_populate_tiles` (src/lib/OpenEXRCore/parse_header.c:1546-1641 @ v3.5.3).
+    /// Port of `check_populate_tiles` (src/lib/OpenEXRCore/parse_header.c:1554-1649 @ v3.5.5).
     fn check_populate_tiles(
         &self,
         part: &mut Part,
@@ -1217,7 +1217,7 @@ impl Parser<'_> {
     }
 
     /// Ports of `check_populate_name` and `check_populate_type`
-    /// (src/lib/OpenEXRCore/parse_header.c:1643-1824 @ v3.5.3): the string is read into the
+    /// (src/lib/OpenEXRCore/parse_header.c:1651-1832 @ v3.5.5): the string is read into the
     /// attribute's extra storage and kept as a static string (`alloc_size` 0).
     fn check_populate_string(
         &self,
@@ -1340,7 +1340,7 @@ impl Parser<'_> {
     }
 
     /// Ports of `check_populate_version` and `check_populate_chunk_count`
-    /// (src/lib/OpenEXRCore/parse_header.c:1826-1963 @ v3.5.3).
+    /// (src/lib/OpenEXRCore/parse_header.c:1834-1971 @ v3.5.5).
     fn check_populate_int(
         &self,
         part: &mut Part,
@@ -1410,7 +1410,7 @@ impl Parser<'_> {
         Ok(())
     }
 
-    /// Port of `check_req_attr` (src/lib/OpenEXRCore/parse_header.c:1965-2037 @ v3.5.3): `None`
+    /// Port of `check_req_attr` (src/lib/OpenEXRCore/parse_header.c:1973-2045 @ v3.5.5): `None`
     /// (upstream's `EXR_ERR_UNKNOWN`) when `aname` is not a required attribute.
     fn check_req_attr(
         &self,
@@ -1529,8 +1529,8 @@ impl Parser<'_> {
         rv
     }
 
-    /// The `switch (nattr->type)` of `pull_attr` (src/lib/OpenEXRCore/parse_header.c:2118-2286
-    /// @ v3.5.3).
+    /// The `switch (nattr->type)` of `pull_attr` (src/lib/OpenEXRCore/parse_header.c:2093-2261
+    /// @ v3.5.5).
     fn extract_into(
         &self,
         part: &mut Part,
@@ -1782,7 +1782,7 @@ impl Parser<'_> {
     }
 }
 
-/// Port of `floor_log2` (src/lib/OpenEXRCore/parse_header.c:2295-2306 @ v3.5.3).
+/// Port of `floor_log2` (src/lib/OpenEXRCore/parse_header.c:2337-2348 @ v3.5.5).
 fn floor_log2(mut x: i64) -> i32 {
     let mut y = 0;
     while x > 1 {
@@ -1792,7 +1792,7 @@ fn floor_log2(mut x: i64) -> i32 {
     y
 }
 
-/// Port of `ceil_log2` (src/lib/OpenEXRCore/parse_header.c:2308-2321 @ v3.5.3).
+/// Port of `ceil_log2` (src/lib/OpenEXRCore/parse_header.c:2350-2363 @ v3.5.5).
 fn ceil_log2(mut x: i64) -> i32 {
     let (mut y, mut r) = (0, 0);
     while x > 1 {
@@ -1805,7 +1805,7 @@ fn ceil_log2(mut x: i64) -> i32 {
     y + r
 }
 
-/// Port of `calc_level_size` (src/lib/OpenEXRCore/parse_header.c:2323-2338 @ v3.5.3).
+/// Port of `calc_level_size` (src/lib/OpenEXRCore/parse_header.c:2365-2380 @ v3.5.5).
 fn calc_level_size(mind: i64, maxd: i64, level: i32, rounding: TileRoundMode) -> i64 {
     let dsize = maxd - mind + 1;
     let b: i64 = 1i64.wrapping_shl(level as u32);
@@ -1819,8 +1819,8 @@ fn calc_level_size(mind: i64, maxd: i64, level: i32, rounding: TileRoundMode) ->
     retsize
 }
 
-/// Port of `internal_exr_compute_tile_information` (src/lib/OpenEXRCore/parse_header.c:2341-2474
-/// @ v3.5.3): the number of tile levels and each level's tile count and size.
+/// Port of `internal_exr_compute_tile_information` (src/lib/OpenEXRCore/parse_header.c:2383-2516
+/// @ v3.5.5): the number of tile levels and each level's tile count and size.
 pub(crate) fn internal_exr_compute_tile_information(
     core: &ContextCore,
     curpart: &mut Part,
@@ -1913,8 +1913,8 @@ pub(crate) fn internal_exr_compute_tile_information(
     Ok(())
 }
 
-/// Port of `internal_exr_compute_chunk_offset_size` (src/lib/OpenEXRCore/parse_header.c:2476-2582
-/// @ v3.5.3): the part's chunk count, or -1 if it cannot be represented; also sets the
+/// Port of `internal_exr_compute_chunk_offset_size` (src/lib/OpenEXRCore/parse_header.c:2518-2624
+/// @ v3.5.5): the part's chunk count, or -1 if it cannot be represented; also sets the
 /// unpacked size per chunk and the line sampling flag. `h` and the final division are `int`
 /// arithmetic, as upstream's, so a very tall window truncates and wraps as the wheels do
 /// (docs/improvements.md, I-4).
@@ -2016,7 +2016,7 @@ pub(crate) fn internal_exr_compute_chunk_offset_size(curpart: &mut Part) -> i32 
     retval
 }
 
-/// Port of `update_chunk_offsets` (src/lib/OpenEXRCore/parse_header.c:2584-2644 @ v3.5.3).
+/// Port of `update_chunk_offsets` (src/lib/OpenEXRCore/parse_header.c:2626-2686 @ v3.5.5).
 fn update_chunk_offsets(ctxt: &mut Context, scratch: &Scratch) -> Result<(), Error> {
     if ctxt.parts.is_empty() {
         return Err(Error::bare(ErrorCode::InvalidArgument));
@@ -2067,7 +2067,7 @@ fn update_chunk_offsets(ctxt: &mut Context, scratch: &Scratch) -> Result<(), Err
     Ok(())
 }
 
-/// Port of `read_magic_and_flags` (src/lib/OpenEXRCore/parse_header.c:2646-2716 @ v3.5.3):
+/// Port of `read_magic_and_flags` (src/lib/OpenEXRCore/parse_header.c:2688-2758 @ v3.5.5):
 /// returns the flags without the version, and the offset after them.
 fn read_magic_and_flags(ctxt: &mut Context) -> Result<(u32, u64), Error> {
     let mut b = [0u8; 8];
@@ -2116,7 +2116,7 @@ fn read_magic_and_flags(ctxt: &mut Context) -> Result<(u32, u64), Error> {
     Ok((flags, initpos))
 }
 
-/// Port of `internal_exr_check_magic` (src/lib/OpenEXRCore/parse_header.c:2717-2727 @ v3.5.3).
+/// Port of `internal_exr_check_magic` (src/lib/OpenEXRCore/parse_header.c:2759-2769 @ v3.5.5).
 pub(crate) fn internal_exr_check_magic(ctxt: &mut Context) -> Result<(), Error> {
     read_magic_and_flags(ctxt).map(|_| ())
 }
@@ -2146,7 +2146,7 @@ fn with_parser<R>(ctxt: &mut Context, p: usize, f: impl FnOnce(&Parser<'_>, &mut
     f(&parser, &mut parts[p])
 }
 
-/// Port of `internal_exr_parse_header` (src/lib/OpenEXRCore/parse_header.c:2730-2897 @ v3.5.3).
+/// Port of `internal_exr_parse_header` (src/lib/OpenEXRCore/parse_header.c:2772-2939 @ v3.5.5).
 /// With `EXR_CONTEXT_FLAG_SILENT_HEADER_PARSE` nothing is reported until it returns
 /// (`internal_exr_context_restore_handlers`).
 pub(crate) fn internal_exr_parse_header(ctxt: &mut Context) -> Result<(), Error> {

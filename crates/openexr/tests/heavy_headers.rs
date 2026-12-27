@@ -10,7 +10,7 @@
 //! of all of them (`oracle/native_accept_messages.py`'s). The wheel's view of each header is
 //! `oracle/dump_headers.py`'s; each attribute the API reads is turned into the binding's
 //! Python object, as PyOpenEXR.cpp turns the C++ attribute
-//! (`PyFile::getAttributeObject`, src/wrappers/python/PyOpenEXR.cpp:1814-2069 @ v3.5.3), and
+//! (`PyFile::getAttributeObject`, src/wrappers/python/PyOpenEXR.cpp:1856-2111 @ v3.5.5), and
 //! must be the wheel's, part by part, name by name. Where the binding cannot turn an
 //! attribute (a `deepImageState`, text that is not UTF-8, an unknown `type`, a rational of
 //! denominator 0), the wheel must refuse the file. A file the API refuses, the wheel must
@@ -80,8 +80,8 @@ fn gcd(a: u64, b: u64) -> u64 {
 }
 
 /// The binding's Python object for attribute `name` of `h`, as `dump_headers.py`'s `(kind,
-/// value)`: PyOpenEXR.cpp's `getAttributeObject` (src/wrappers/python/PyOpenEXR.cpp:1814-2069
-/// @ v3.5.3) and the binding's classes (3206-3270). `Err` where the binding throws.
+/// value)`: PyOpenEXR.cpp's `getAttributeObject` (src/wrappers/python/PyOpenEXR.cpp:1856-2111
+/// @ v3.5.5) and the binding's classes (3206-3270). `Err` where the binding throws.
 fn as_the_binding_shows(name: &[u8], a: &Attribute) -> Result<(String, String), String> {
     let s = |k: &str, v: String| Ok((k.to_owned(), v));
     match a {
@@ -179,7 +179,7 @@ fn as_the_binding_shows(name: &[u8], a: &Attribute) -> Result<(String, String), 
             )
         }
         Attribute::String(v) if name == b"type" => {
-            // PyOpenEXR.cpp:1986-2004: the binding's Storage enum
+            // PyOpenEXR.cpp:2028-2046: the binding's Storage enum
             let t = match v.as_slice() {
                 b"scanlineimage" => 0,
                 b"tiledimage" => 1,
@@ -249,7 +249,7 @@ fn as_the_binding_shows(name: &[u8], a: &Attribute) -> Result<(String, String), 
             "array",
             array("float64", "3", [v.x, v.y, v.z].map(f64::to_le_bytes)),
         ),
-        // an attribute type the binding does not know (PyOpenEXR.cpp:2064-2066)
+        // an attribute type the binding does not know (PyOpenEXR.cpp:2106-2108)
         Attribute::DeepImageState(_) => Err("deepImageState".into()),
     }
 }
@@ -263,7 +263,7 @@ fn as_the_binding_shows_all(file: &MultiPartInputFile) -> Result<Parts, String> 
             part.insert(py_str(name)?, as_the_binding_shows(name, a)?);
         }
         // The C++ library gives a part without a `type` one, from the file's tiled flag
-        // (src/lib/OpenEXR/ImfMultiPartInputFile.cpp:70-76, ImfVersion.h:53 @ v3.5.3).
+        // (src/lib/OpenEXR/ImfMultiPartInputFile.cpp:70-76, ImfVersion.h:53 @ v3.5.5).
         if h.part_type().is_none() {
             let t = if file.version() & 0x200 != 0 { 1 } else { 0 };
             part.insert(hex(b"type"), ("enum".into(), format!("Storage:{t}")));

@@ -3,7 +3,7 @@
 
 //! Port of the C half conversions of Imath's `half.h` (src/Imath/half.h:280-443 @ Imath v3.2.3),
 //! which OpenEXRCore includes with `IMATH_HALF_NO_LOOKUP_TABLE`
-//! (src/lib/OpenEXRCore/internal_coding.h:15-25 @ v3.5.3).
+//! (src/lib/OpenEXRCore/internal_coding.h:15-25 @ v3.5.5).
 //!
 //! The official wheels compile these without `__F16C__` (neither build enables F16C for Core's
 //! own files), so the integer code below is the one they run; the `_cvtsh_ss` branches are

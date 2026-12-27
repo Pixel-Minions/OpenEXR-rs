@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: BSD-2-Clause
 // Copyright (c) 2019, Aous Naman
 
-//! Port of `ojph_base.h` (external/OpenJPH/src/core/openjph/ojph_base.h:1-82 @ OpenJPH 0.32.0):
+//! Port of `ojph_base.h` (external/OpenJPH/src/core/openjph/ojph_base.h:1-82 @ OpenJPH 0.33.0):
 //! sizes, points and rectangles.
 
-/// Port of `size` (external/OpenJPH/src/core/openjph/ojph_base.h:47-54 @ OpenJPH 0.32.0).
+/// Port of `size` (external/OpenJPH/src/core/openjph/ojph_base.h:47-54 @ OpenJPH 0.33.0).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Size {
     pub w: u32,
@@ -22,7 +22,7 @@ impl Size {
     }
 }
 
-/// Port of `point` (external/OpenJPH/src/core/openjph/ojph_base.h:57-61 @ OpenJPH 0.32.0).
+/// Port of `point` (external/OpenJPH/src/core/openjph/ojph_base.h:57-61 @ OpenJPH 0.33.0).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Point {
     pub x: u32,
@@ -35,7 +35,7 @@ impl Point {
     }
 }
 
-/// Port of `rect` (external/OpenJPH/src/core/openjph/ojph_base.h:64-76 @ OpenJPH 0.32.0).
+/// Port of `rect` (external/OpenJPH/src/core/openjph/ojph_base.h:64-76 @ OpenJPH 0.33.0).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Rect {
     pub org: Point,

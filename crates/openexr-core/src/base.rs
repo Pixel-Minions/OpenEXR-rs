@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `base.c` (src/lib/OpenEXRCore/base.c:1-251 @ v3.5.3): the library version, the error
+//! Port of `base.c` (src/lib/OpenEXRCore/base.c:1-251 @ v3.5.5): the library version, the error
 //! code names and messages, and the process-wide defaults new contexts start from.
 //!
 //! Upstream keeps the defaults in unsynchronized `static` variables; here they are relaxed
@@ -16,7 +16,7 @@ use crate::version::{
     OPENEXR_VERSION_EXTRA, OPENEXR_VERSION_MAJOR, OPENEXR_VERSION_MINOR, OPENEXR_VERSION_PATCH,
 };
 
-/// Port of `exr_get_library_version` (src/lib/OpenEXRCore/base.c:14-25 @ v3.5.3).
+/// Port of `exr_get_library_version` (src/lib/OpenEXRCore/base.c:14-25 @ v3.5.5).
 /// Returns `(major, minor, patch, extra)`; the C out-pointers are each optional, which a tuple
 /// makes moot.
 pub fn get_library_version() -> (i32, i32, i32, &'static str) {
@@ -28,7 +28,7 @@ pub fn get_library_version() -> (i32, i32, i32, &'static str) {
     )
 }
 
-/// `the_error_code_names` (src/lib/OpenEXRCore/base.c:29-63 @ v3.5.3). Upstream's table has no
+/// `the_error_code_names` (src/lib/OpenEXRCore/base.c:29-63 @ v3.5.5). Upstream's table has no
 /// entries for `EXR_ERR_COMPRESSION_FAILED` and `EXR_ERR_DECOMPRESSION_FAILED`, so it has 34
 /// entries for 36 codes (docs/improvements.md, I-1).
 static THE_ERROR_CODE_NAMES: [&str; 34] = [
@@ -68,7 +68,7 @@ static THE_ERROR_CODE_NAMES: [&str; 34] = [
     "EXR_ERR_UNKNOWN",
 ];
 
-/// `the_default_errors` (src/lib/OpenEXRCore/base.c:69-105 @ v3.5.3).
+/// `the_default_errors` (src/lib/OpenEXRCore/base.c:69-105 @ v3.5.5).
 static THE_DEFAULT_ERRORS: [&str; 36] = [
     "Success",
     "Unable to allocate memory",
@@ -116,21 +116,21 @@ fn table_index(code: ExrResult, count: usize) -> usize {
     }
 }
 
-/// Port of `exr_get_default_error_message` (src/lib/OpenEXRCore/base.c:111-118 @ v3.5.3).
+/// Port of `exr_get_default_error_message` (src/lib/OpenEXRCore/base.c:111-118 @ v3.5.5).
 pub fn get_default_error_message(code: ExrResult) -> &'static str {
     THE_DEFAULT_ERRORS[table_index(code, THE_DEFAULT_ERRORS.len())]
 }
 
-/// Port of `exr_get_error_code_as_string` (src/lib/OpenEXRCore/base.c:122-128 @ v3.5.3).
+/// Port of `exr_get_error_code_as_string` (src/lib/OpenEXRCore/base.c:122-128 @ v3.5.5).
 pub fn get_error_code_as_string(code: ExrResult) -> &'static str {
     THE_ERROR_CODE_NAMES[table_index(code, THE_ERROR_CODE_NAMES.len())]
 }
 
-/// `sMaxW`, `sMaxH` (src/lib/OpenEXRCore/base.c:132-133 @ v3.5.3).
+/// `sMaxW`, `sMaxH` (src/lib/OpenEXRCore/base.c:132-133 @ v3.5.5).
 static S_MAX_W: AtomicI32 = AtomicI32::new(0);
 static S_MAX_H: AtomicI32 = AtomicI32::new(0);
 
-/// Port of `exr_set_default_maximum_image_size` (src/lib/OpenEXRCore/base.c:135-143 @ v3.5.3).
+/// Port of `exr_set_default_maximum_image_size` (src/lib/OpenEXRCore/base.c:135-143 @ v3.5.5).
 pub fn set_default_maximum_image_size(w: i32, h: i32) {
     if w >= 0 && h >= 0 {
         S_MAX_W.store(w, Ordering::Relaxed);
@@ -138,7 +138,7 @@ pub fn set_default_maximum_image_size(w: i32, h: i32) {
     }
 }
 
-/// Port of `exr_get_default_maximum_image_size` (src/lib/OpenEXRCore/base.c:147-152 @ v3.5.3).
+/// Port of `exr_get_default_maximum_image_size` (src/lib/OpenEXRCore/base.c:147-152 @ v3.5.5).
 /// Returns `(w, h)`.
 pub fn get_default_maximum_image_size() -> (i32, i32) {
     (
@@ -147,11 +147,11 @@ pub fn get_default_maximum_image_size() -> (i32, i32) {
     )
 }
 
-/// `sTileMaxW`, `sTileMaxH` (src/lib/OpenEXRCore/base.c:156-157 @ v3.5.3).
+/// `sTileMaxW`, `sTileMaxH` (src/lib/OpenEXRCore/base.c:156-157 @ v3.5.5).
 static S_TILE_MAX_W: AtomicI32 = AtomicI32::new(0);
 static S_TILE_MAX_H: AtomicI32 = AtomicI32::new(0);
 
-/// Port of `exr_set_default_maximum_tile_size` (src/lib/OpenEXRCore/base.c:159-167 @ v3.5.3).
+/// Port of `exr_set_default_maximum_tile_size` (src/lib/OpenEXRCore/base.c:159-167 @ v3.5.5).
 pub fn set_default_maximum_tile_size(w: i32, h: i32) {
     if w >= 0 && h >= 0 {
         S_TILE_MAX_W.store(w, Ordering::Relaxed);
@@ -159,7 +159,7 @@ pub fn set_default_maximum_tile_size(w: i32, h: i32) {
     }
 }
 
-/// Port of `exr_get_default_maximum_tile_size` (src/lib/OpenEXRCore/base.c:171-176 @ v3.5.3).
+/// Port of `exr_get_default_maximum_tile_size` (src/lib/OpenEXRCore/base.c:171-176 @ v3.5.5).
 /// Returns `(w, h)`.
 pub fn get_default_maximum_tile_size() -> (i32, i32) {
     (
@@ -168,10 +168,10 @@ pub fn get_default_maximum_tile_size() -> (i32, i32) {
     )
 }
 
-/// `sDefaultZipLevel` (src/lib/OpenEXRCore/base.c:180 @ v3.5.3).
+/// `sDefaultZipLevel` (src/lib/OpenEXRCore/base.c:180 @ v3.5.5).
 static S_DEFAULT_ZIP_LEVEL: AtomicI32 = AtomicI32::new(-1);
 
-/// Port of `exr_set_default_zip_compression_level` (src/lib/OpenEXRCore/base.c:182-188 @ v3.5.3).
+/// Port of `exr_set_default_zip_compression_level` (src/lib/OpenEXRCore/base.c:182-188 @ v3.5.5).
 pub fn set_default_zip_compression_level(mut l: i32) {
     if l < 0 {
         l = -1;
@@ -182,15 +182,15 @@ pub fn set_default_zip_compression_level(mut l: i32) {
     S_DEFAULT_ZIP_LEVEL.store(l, Ordering::Relaxed);
 }
 
-/// Port of `exr_get_default_zip_compression_level` (src/lib/OpenEXRCore/base.c:192-196 @ v3.5.3).
+/// Port of `exr_get_default_zip_compression_level` (src/lib/OpenEXRCore/base.c:192-196 @ v3.5.5).
 pub fn get_default_zip_compression_level() -> i32 {
     S_DEFAULT_ZIP_LEVEL.load(Ordering::Relaxed)
 }
 
-/// `sDefaultDwaLevel` (src/lib/OpenEXRCore/base.c:200 @ v3.5.3), as the bits of the `float`.
+/// `sDefaultDwaLevel` (src/lib/OpenEXRCore/base.c:200 @ v3.5.5), as the bits of the `float`.
 static S_DEFAULT_DWA_LEVEL: AtomicU32 = AtomicU32::new(45.0f32.to_bits());
 
-/// Port of `exr_set_default_dwa_compression_quality` (src/lib/OpenEXRCore/base.c:202-208 @ v3.5.3).
+/// Port of `exr_set_default_dwa_compression_quality` (src/lib/OpenEXRCore/base.c:202-208 @ v3.5.5).
 /// NaN fails both comparisons and is stored, as in C.
 pub fn set_default_dwa_compression_quality(mut q: f32) {
     if q < 0.0 {
@@ -202,28 +202,28 @@ pub fn set_default_dwa_compression_quality(mut q: f32) {
     S_DEFAULT_DWA_LEVEL.store(q.to_bits(), Ordering::Relaxed);
 }
 
-/// Port of `exr_get_default_dwa_compression_quality` (src/lib/OpenEXRCore/base.c:212-216 @ v3.5.3).
+/// Port of `exr_get_default_dwa_compression_quality` (src/lib/OpenEXRCore/base.c:212-216 @ v3.5.5).
 pub fn get_default_dwa_compression_quality() -> f32 {
     f32::from_bits(S_DEFAULT_DWA_LEVEL.load(Ordering::Relaxed))
 }
 
-/// `sDefaultJ2kQuality` (src/lib/OpenEXRCore/base.c:220 @ v3.5.3), as the bits of the `float`.
+/// `sDefaultJ2kQuality` (src/lib/OpenEXRCore/base.c:220 @ v3.5.5), as the bits of the `float`.
 static S_DEFAULT_J2K_QUALITY: AtomicU32 = AtomicU32::new(110.0f32.to_bits());
 
-/// Port of `exr_set_default_lossy_htj2k_quality` (src/lib/OpenEXRCore/base.c:222-226 @ v3.5.3).
+/// Port of `exr_set_default_lossy_htj2k_quality` (src/lib/OpenEXRCore/base.c:222-226 @ v3.5.5).
 pub fn set_default_lossy_htj2k_quality(q: f32) {
     S_DEFAULT_J2K_QUALITY.store(clamp_lossy_htj2k_quality(q).to_bits(), Ordering::Relaxed);
 }
 
-/// Port of `exr_get_default_lossy_htj2k_quality` (src/lib/OpenEXRCore/base.c:230-234 @ v3.5.3).
+/// Port of `exr_get_default_lossy_htj2k_quality` (src/lib/OpenEXRCore/base.c:230-234 @ v3.5.5).
 pub fn get_default_lossy_htj2k_quality() -> f32 {
     f32::from_bits(S_DEFAULT_J2K_QUALITY.load(Ordering::Relaxed))
 }
 
-/// `sDefaultZstdLevel` (src/lib/OpenEXRCore/base.c:236-237 @ v3.5.3).
+/// `sDefaultZstdLevel` (src/lib/OpenEXRCore/base.c:236-237 @ v3.5.5).
 static S_DEFAULT_ZSTD_LEVEL: AtomicI32 = AtomicI32::new(5);
 
-/// Port of `exr_set_default_zstd_compression_level` (src/lib/OpenEXRCore/base.c:239-245 @ v3.5.3).
+/// Port of `exr_set_default_zstd_compression_level` (src/lib/OpenEXRCore/base.c:239-245 @ v3.5.5).
 pub fn set_default_zstd_compression_level(mut q: i32) {
     if q < 1 {
         q = 1;
@@ -234,7 +234,7 @@ pub fn set_default_zstd_compression_level(mut q: i32) {
     S_DEFAULT_ZSTD_LEVEL.store(q, Ordering::Relaxed);
 }
 
-/// Port of `exr_get_default_zstd_compression_level` (src/lib/OpenEXRCore/base.c:247-251 @ v3.5.3).
+/// Port of `exr_get_default_zstd_compression_level` (src/lib/OpenEXRCore/base.c:247-251 @ v3.5.5).
 pub fn get_default_zstd_compression_level() -> i32 {
     S_DEFAULT_ZSTD_LEVEL.load(Ordering::Relaxed)
 }

@@ -229,7 +229,7 @@ impl<'f> InputPart<'f> {
 
     /// The lines a deep scanline read covers, swapped into order and checked against the
     /// data window (`DeepScanLineInputFile::Data::readData`, src/lib/OpenEXR/
-    /// ImfDeepScanLineInputFile.cpp:480-500 @ v3.5.3).
+    /// ImfDeepScanLineInputFile.cpp:480-500 @ v3.5.5).
     fn deep_lines(&self, y1: i32, y2: i32, window: &Box2i) -> Result<(i32, i32)> {
         self.deep_storage(Storage::DeepScanline)?;
         let (y1, y2) = if y2 < y1 { (y2, y1) } else { (y1, y2) };
@@ -247,7 +247,7 @@ impl<'f> InputPart<'f> {
     /// Reads the sample counts of lines `y1` to `y2` of a deep scanline part into `counts`,
     /// which holds those of `window` row by row (the rest are left as they are): port of
     /// `DeepScanLineInputFile::readPixelSampleCounts` (src/lib/OpenEXR/
-    /// ImfDeepScanLineInputFile.cpp:406-416, 480-585 @ v3.5.3).
+    /// ImfDeepScanLineInputFile.cpp:406-416, 480-585 @ v3.5.5).
     pub fn read_sample_counts(
         &self,
         counts: &mut [u32],
@@ -266,7 +266,7 @@ impl<'f> InputPart<'f> {
     /// Reads the samples of lines `y1` to `y2` of a deep scanline part into `fb`, whose
     /// counts must be the part's (as [`read_sample_counts`](Self::read_sample_counts) read
     /// them): port of `DeepScanLineInputFile::readPixels` (src/lib/OpenEXR/
-    /// ImfDeepScanLineInputFile.cpp:297-307, 480-585 @ v3.5.3).
+    /// ImfDeepScanLineInputFile.cpp:297-307, 480-585 @ v3.5.5).
     pub fn read_deep_pixels(&self, fb: &mut DeepFrameBuffer<'_>, y1: i32, y2: i32) -> Result<()> {
         let window = fb.window;
         let (y1, y2) = self.deep_lines(y1, y2, &window)?;
@@ -290,7 +290,7 @@ impl<'f> InputPart<'f> {
     /// Reads the sample counts of tiles `dx` by `dy` of `level` of a deep tiled part into
     /// `counts`, which holds those of `window` (in the level's coordinates) row by row: port
     /// of `DeepTiledInputFile::readPixelSampleCounts` (src/lib/OpenEXR/
-    /// ImfDeepTiledInputFile.cpp:666-760, 904-1004 @ v3.5.3).
+    /// ImfDeepTiledInputFile.cpp:666-760, 904-1004 @ v3.5.5).
     pub fn read_tile_sample_counts(
         &self,
         counts: &mut [u32],
@@ -308,7 +308,7 @@ impl<'f> InputPart<'f> {
 
     /// Reads the samples of tiles `dx` by `dy` of `level` of a deep tiled part into `fb`:
     /// port of `DeepTiledInputFile::readTiles` (src/lib/OpenEXR/ImfDeepTiledInputFile.cpp:
-    /// 316-356, 904-1004 @ v3.5.3).
+    /// 316-356, 904-1004 @ v3.5.5).
     pub fn read_deep_tiles(
         &self,
         fb: &mut DeepFrameBuffer<'_>,
@@ -335,7 +335,7 @@ impl<'f> InputPart<'f> {
     }
 
     /// Each channel the part has is sampled as its slice, 1 and 1 (`prepFillList`,
-    /// src/lib/OpenEXR/ImfDeepScanLineInputFile.cpp:657-699 @ v3.5.3).
+    /// src/lib/OpenEXR/ImfDeepScanLineInputFile.cpp:657-699 @ v3.5.5).
     fn check_deep_slices(&self, fb: &DeepFrameBuffer<'_>) -> Result<()> {
         for (k, s) in fb.slices.values().enumerate() {
             if s.data.bytes_mut_available().is_none() {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `compression.c` (src/lib/OpenEXRCore/compression.c:1-833 @ v3.5.3), so far the
+//! Port of `compression.c` (src/lib/OpenEXRCore/compression.c:1-833 @ v3.5.5), so far the
 //! functions header parsing needs, the decompression dispatch (`exr_uncompress_chunk`) and
 //! the compression dispatch (`exr_compress_chunk`). Codecs not ported yet report
 //! `EXR_ERR_FEATURE_NOT_IMPLEMENTED` both ways.
@@ -18,7 +18,7 @@ use openexr_deflate::{Decompressor, LibdeflateResult};
 
 pub use crate::internal_rle::{rle_compress_buffer, rle_uncompress_buffer};
 
-/// Port of `exr_compress_max_buffer_size` (src/lib/OpenEXRCore/compression.c:80-117 @ v3.5.3):
+/// Port of `exr_compress_max_buffer_size` (src/lib/OpenEXRCore/compression.c:80-117 @ v3.5.5):
 /// the size of a buffer that holds any compressed form of `in_bytes` bytes, with room for
 /// the Huffman coder's scratch memory, and never under 8192 bytes.
 pub fn compress_max_buffer_size(in_bytes: usize) -> usize {
@@ -64,11 +64,11 @@ pub fn compress_max_buffer_size(in_bytes: usize) -> usize {
     r
 }
 
-/// `EXR_DEFAULT_ZLIB_COMPRESS_LEVEL` (src/lib/OpenEXRCore/compression.c:76 @ v3.5.3): "value Aras
+/// `EXR_DEFAULT_ZLIB_COMPRESS_LEVEL` (src/lib/OpenEXRCore/compression.c:76 @ v3.5.5): "value Aras
 /// found to be better trade off of speed vs size".
 const EXR_DEFAULT_ZLIB_COMPRESS_LEVEL: i32 = 4;
 
-/// Port of `exr_compress_buffer` (src/lib/OpenEXRCore/compression.c:121-173 @ v3.5.3): the zlib
+/// Port of `exr_compress_buffer` (src/lib/OpenEXRCore/compression.c:121-173 @ v3.5.5): the zlib
 /// stream of `input` into `out` at `level` (a negative level is the default one, else 4);
 /// returns its size. A stream that does not fit, or a level libdeflate has no compressor for
 /// (above 12), is `EXR_ERR_OUT_OF_MEMORY`, as upstream reports it.
@@ -129,7 +129,7 @@ fn keep_compressor(level: i32, comp: openexr_deflate::Compressor) {
     });
 }
 
-/// Port of `exr_compress_chunk` (src/lib/OpenEXRCore/compression.c:518-657 @ v3.5.3): the
+/// Port of `exr_compress_chunk` (src/lib/OpenEXRCore/compression.c:518-657 @ v3.5.5): the
 /// encode pipeline's compress stage, the packed bytes into the compressed buffer, with the
 /// part's compression, after the deep sample count table's (D-19). `ctxt` must be the
 /// pipeline's context.
@@ -234,7 +234,7 @@ fn compress_sample_table(
 }
 
 /// The compression switch of `exr_compress_chunk` (src/lib/OpenEXRCore/compression.c:624-656
-/// @ v3.5.3): the packed buffer into the compressed one.
+/// @ v3.5.5): the packed buffer into the compressed one.
 fn compress_packed(
     encode: &mut EncodePipeline,
     ctxt: &Context,
@@ -268,7 +268,7 @@ fn compress_packed(
 }
 
 /// Port of `exr_compression_lines_per_chunk` (src/lib/OpenEXRCore/compression.c:321-348
-/// @ v3.5.3): -1 for an invalid compression.
+/// @ v3.5.5): -1 for an invalid compression.
 pub fn compression_lines_per_chunk(comptype: Compression) -> i32 {
     match comptype {
         Compression::NONE | Compression::RLE | Compression::ZSTD | Compression::ZIPS => 1,
@@ -284,7 +284,7 @@ pub fn compression_lines_per_chunk(comptype: Compression) -> i32 {
     }
 }
 
-/// Port of `exr_compression_is_lossy` (src/lib/OpenEXRCore/compression.c:480-496 @ v3.5.3).
+/// Port of `exr_compression_is_lossy` (src/lib/OpenEXRCore/compression.c:480-496 @ v3.5.5).
 pub fn compression_is_lossy(comptype: Compression) -> bool {
     matches!(
         comptype,
@@ -298,7 +298,7 @@ pub fn compression_is_lossy(comptype: Compression) -> bool {
 }
 
 /// Port of `exr_compression_is_valid_for_deep` (src/lib/OpenEXRCore/compression.c:500-514
-/// @ v3.5.3).
+/// @ v3.5.5).
 pub fn compression_is_valid_for_deep(comptype: Compression) -> bool {
     matches!(
         comptype,
@@ -306,7 +306,7 @@ pub fn compression_is_valid_for_deep(comptype: Compression) -> bool {
     )
 }
 
-/// Port of `exr_compression_name` (src/lib/OpenEXRCore/compression.c:352-374 @ v3.5.3).
+/// Port of `exr_compression_name` (src/lib/OpenEXRCore/compression.c:352-374 @ v3.5.5).
 pub fn compression_name(comptype: Compression) -> &'static str {
     const COMPRESSIONNAMES: [&str; 14] = [
         "none", "rle", "zips", "zip", "piz", "pxr24", "b44", "b44a", "dwaa", "dwab", "htj2k256",
@@ -374,7 +374,7 @@ fn run_codec(
     }
 }
 
-/// Port of `decompress_data` (src/lib/OpenEXRCore/compression.c:662-745 @ v3.5.3): `packsz`
+/// Port of `decompress_data` (src/lib/OpenEXRCore/compression.c:662-745 @ v3.5.5): `packsz`
 /// bytes of the packed buffer (or table) into `unpacksz` bytes of the unpacked one. Each
 /// codec is ported with its Phase 5 chunk; until then it is `EXR_ERR_FEATURE_NOT_IMPLEMENTED`.
 fn decompress_data(
@@ -482,7 +482,7 @@ fn decompress_data(
     }
 }
 
-/// Port of `exr_uncompress_chunk` (src/lib/OpenEXRCore/compression.c:747-833 @ v3.5.3): the
+/// Port of `exr_uncompress_chunk` (src/lib/OpenEXRCore/compression.c:747-833 @ v3.5.5): the
 /// pipeline's decompress stage, for the sample count table and then the image data.
 pub fn uncompress_chunk(
     decode: &mut DecodePipeline<'_>,
@@ -554,7 +554,7 @@ pub fn uncompress_chunk(
     Ok(())
 }
 
-/// Port of `translate_deflate_result` (src/lib/OpenEXRCore/compression.c:197-224 @ v3.5.3).
+/// Port of `translate_deflate_result` (src/lib/OpenEXRCore/compression.c:197-224 @ v3.5.5).
 fn translate_deflate_result(
     res: LibdeflateResult,
     actual_in_bytes: usize,
@@ -578,7 +578,7 @@ fn translate_deflate_result(
 }
 
 /// Port of `internal_exr_decode_uncompress_buffer` (src/lib/OpenEXRCore/compression.c:233-270
-/// @ v3.5.3): inflates the zlib stream `input` into `out` with the pipeline's cached
+/// @ v3.5.5): inflates the zlib stream `input` into `out` with the pipeline's cached
 /// decompressor (made on first use, as upstream caches it in `compression_context`).
 pub(crate) fn internal_exr_decode_uncompress_buffer(
     decode: &mut DecodePipeline<'_>,
@@ -605,7 +605,7 @@ pub(crate) fn internal_exr_decode_uncompress_buffer(
     translate_deflate_result(res, actual_in_bytes, input.len())
 }
 
-/// Port of `exr_uncompress_buffer` (src/lib/OpenEXRCore/compression.c:272-302 @ v3.5.3):
+/// Port of `exr_uncompress_buffer` (src/lib/OpenEXRCore/compression.c:272-302 @ v3.5.5):
 /// inflates the zlib stream `input` into `out` with a decompressor of its own; returns the
 /// bytes written.
 pub fn uncompress_buffer(input: &[u8], out: &mut [u8]) -> Result<usize, Error> {

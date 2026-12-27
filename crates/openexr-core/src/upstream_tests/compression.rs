@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Ports of `src/test/OpenEXRCoreTest/compression.cpp` @ v3.5.3, for the codecs ported so far
+//! Ports of `src/test/OpenEXRCoreTest/compression.cpp` @ v3.5.5, for the codecs ported so far
 //! (NONE, RLE, ZIP, ZIPS); the others come with their codecs.
 //!
 //! Upstream's tests have a Core half (write the image with Core, read it back with Core,
@@ -48,7 +48,7 @@ fn half_bits(v: f32) -> u16 {
     imath_float_to_half(v)
 }
 
-/// Port of `struct pixels` (src/test/OpenEXRCoreTest/compression.cpp:356-695 @ v3.5.3).
+/// Port of `struct pixels` (src/test/OpenEXRCoreTest/compression.cpp:356-695 @ v3.5.5).
 #[derive(Clone)]
 struct Pixels {
     w: i32,
@@ -162,7 +162,7 @@ impl Pixels {
         }
     }
 
-    /// `compareClose` (src/test/OpenEXRCoreTest/compression.cpp:564-694 @ v3.5.3): the uint
+    /// `compareClose` (src/test/OpenEXRCoreTest/compression.cpp:564-694 @ v3.5.5): the uint
     /// channel exactly, the float channel exactly or, for PXR24, within one unit of its 24-bit
     /// value; then the half channels within B44's bounds, H exactly and R, G, B, A within DWA's,
     /// or exactly.
@@ -296,7 +296,7 @@ impl Pixels {
 }
 
 /// Port of the test's `shiftAndRound` (src/test/OpenEXRCoreTest/compression.cpp:166-174
-/// @ v3.5.3).
+/// @ v3.5.5).
 fn shift_and_round(x: i32, shift: i32) -> i32 {
     let x = x << 1;
     let a = (1 << shift) - 1;
@@ -305,7 +305,7 @@ fn shift_and_round(x: i32, shift: i32) -> i32 {
     (x + a + b) >> shift
 }
 
-/// Port of `withinDWAErrorBounds` (src/test/OpenEXRCoreTest/compression.cpp:176-196 @ v3.5.3):
+/// Port of `withinDWAErrorBounds` (src/test/OpenEXRCoreTest/compression.cpp:176-196 @ v3.5.5):
 /// the two halves within 0.1 of each other, relative to the larger magnitude above 1 (a NaN
 /// original passes). `std::max (a, b)` is `(a < b) ? b : a`, and the difference is a float
 /// compared with the double 0.1.
@@ -326,7 +326,7 @@ fn within_dwa_error_bounds(a: u16, b: u16) -> bool {
     true
 }
 
-/// Port of `withinB44ErrorBounds` (src/test/OpenEXRCoreTest/compression.cpp:198-352 @ v3.5.3):
+/// Port of `withinB44ErrorBounds` (src/test/OpenEXRCoreTest/compression.cpp:198-352 @ v3.5.5):
 /// whether block `b` is what compressing and uncompressing block `a` with B44 should give,
 /// within a couple of units in the last place (upstream's tolerance).
 fn within_b44_error_bounds(a: &[[u16; 4]; 4], b: &[[u16; 4]; 4]) -> bool {
@@ -446,7 +446,7 @@ fn within_b44_error_bounds(a: &[[u16; 4]; 4], b: &[[u16; 4]; 4]) -> bool {
     true
 }
 
-/// Port of `fill_pointers`(src/test/OpenEXRCoreTest/compression.cpp:700-760 @ v3.5.3): the
+/// Port of `fill_pointers`(src/test/OpenEXRCoreTest/compression.cpp:700-760 @ v3.5.5): the
 /// channel's buffer, its byte offset for sample `idxoffset`, and its pixel and line strides.
 fn fill_pointers(p: &Pixels, curchan: &CodingChannelInfo, idxoffset: i32) -> (BufferRef, i32, i32) {
     let name = curchan.channel_name.as_slice();
@@ -483,7 +483,7 @@ fn point_channels(p: &Pixels, chans: &mut [CodingChannelInfo], idxoffset: i32, s
     }
 }
 
-/// Port of `doEncodeScan` (src/test/OpenEXRCoreTest/compression.cpp:764-827 @ v3.5.3).
+/// Port of `doEncodeScan` (src/test/OpenEXRCoreTest/compression.cpp:764-827 @ v3.5.5).
 fn do_encode_scan(f: &mut Context, p: &Pixels, _xs: i32, ys: i32) {
     let scansperchunk = f.get_scanlines_per_chunk(0).unwrap();
     let starty = IMG_DATA_Y * ys;
@@ -537,7 +537,7 @@ fn tiles(f: &Context, xs: i32, ys: i32) -> Vec<(i32, i32, i32)> {
     out
 }
 
-/// Port of `doEncodeTile` (src/test/OpenEXRCoreTest/compression.cpp:831-904 @ v3.5.3).
+/// Port of `doEncodeTile` (src/test/OpenEXRCoreTest/compression.cpp:831-904 @ v3.5.5).
 fn do_encode_tile(f: &mut Context, p: &Pixels, xs: i32, ys: i32) {
     let bufs = p.buffers();
     let ins: Vec<&[u8]> = bufs.iter().map(|b| &b[..]).collect();
@@ -561,7 +561,7 @@ fn do_encode_tile(f: &mut Context, p: &Pixels, xs: i32, ys: i32) {
     f.encoding_destroy(encoder.as_mut().unwrap()).unwrap();
 }
 
-/// Port of `doDecodeScan` (src/test/OpenEXRCoreTest/compression.cpp:908-980 @ v3.5.3).
+/// Port of `doDecodeScan` (src/test/OpenEXRCoreTest/compression.cpp:908-980 @ v3.5.5).
 fn do_decode_scan(f: &Context, p: &mut Pixels, xs: i32, ys: i32) {
     let dw = f.get_data_window(0).unwrap();
     assert_eq!(dw.min.x, IMG_DATA_X * xs);
@@ -600,7 +600,7 @@ fn do_decode_scan(f: &Context, p: &mut Pixels, xs: i32, ys: i32) {
     p.set_buffers(&bufs);
 }
 
-/// Port of `doDecodeTile` (src/test/OpenEXRCoreTest/compression.cpp:984-1057 @ v3.5.3).
+/// Port of `doDecodeTile` (src/test/OpenEXRCoreTest/compression.cpp:984-1057 @ v3.5.5).
 fn do_decode_tile(f: &Context, p: &mut Pixels, xs: i32, ys: i32) {
     let mut bufs = p.buffers();
     {
@@ -652,7 +652,7 @@ struct Layout {
     linear: bool,
 }
 
-/// Port of `doWriteRead` (src/test/OpenEXRCoreTest/compression.cpp:1273-1463 @ v3.5.3), for
+/// Port of `doWriteRead` (src/test/OpenEXRCoreTest/compression.cpp:1273-1463 @ v3.5.5), for
 /// the lossless codecs ported so far.
 #[allow(clippy::too_many_arguments)]
 fn do_write_read(
@@ -792,7 +792,7 @@ fn do_write_read(
 }
 
 /// The C++ half of doWriteRead (src/test/OpenEXRCoreTest/compression.cpp:1368-1424
-/// @ v3.5.3), the wheel standing in for the C++ library (`oracle/save_load.py`): `saveCPP`,
+/// @ v3.5.5), the wheel standing in for the C++ library (`oracle/save_load.py`): `saveCPP`,
 /// the byte comparison of the two files (upstream's on Linux only; here everywhere, the
 /// wheel's `type` attribute removed), the Core decode of the C++ file, and `loadCPP` of both
 /// files, all compared with each other.
@@ -901,7 +901,7 @@ fn cpp_half(
     restore.compare_exact(&cpploadcpp, "C++ loaded C++", "C loaded C");
 }
 
-/// Port of `testWriteRead` (src/test/OpenEXRCoreTest/compression.cpp:1467-1490 @ v3.5.3).
+/// Port of `testWriteRead` (src/test/OpenEXRCoreTest/compression.cpp:1467-1490 @ v3.5.5).
 fn test_write_read(p: &Pixels, tempdir: &str, comp: Compression, pattern: &str) {
     let filename = format!("{tempdir}{pattern}_imf_test_comp.exr");
     let cppfilename = format!("{tempdir}{pattern}_imf_test_comp_cpp.exr");
@@ -936,7 +936,7 @@ fn test_write_read(p: &Pixels, tempdir: &str, comp: Compression, pattern: &str) 
     }
 }
 
-/// Port of `testComp` (src/test/OpenEXRCoreTest/compression.cpp:1494-1507 @ v3.5.3).
+/// Port of `testComp` (src/test/OpenEXRCoreTest/compression.cpp:1494-1507 @ v3.5.5).
 fn test_comp(comp: Compression) {
     let _defaults = DEFAULTS.lock().unwrap_or_else(|e| e.into_inner());
     let tempdir = make_temp_dir();
@@ -952,31 +952,31 @@ fn test_comp(comp: Compression) {
     test_write_read(&p, &tempdir, comp, "random");
 }
 
-/// Port of `testNoCompression` (src/test/OpenEXRCoreTest/compression.cpp:1647-1651) @ v3.5.3.
+/// Port of `testNoCompression` (src/test/OpenEXRCoreTest/compression.cpp:1647-1651) @ v3.5.5.
 #[test]
 fn test_no_compression() {
     test_comp(Compression::NONE);
 }
 
-/// Port of `testRLECompression` (src/test/OpenEXRCoreTest/compression.cpp:1653-1657) @ v3.5.3.
+/// Port of `testRLECompression` (src/test/OpenEXRCoreTest/compression.cpp:1653-1657) @ v3.5.5.
 #[test]
 fn test_rle_compression() {
     test_comp(Compression::RLE);
 }
 
-/// Port of `testZIPCompression` (src/test/OpenEXRCoreTest/compression.cpp:1659-1663) @ v3.5.3.
+/// Port of `testZIPCompression` (src/test/OpenEXRCoreTest/compression.cpp:1659-1663) @ v3.5.5.
 #[test]
 fn test_zip_compression() {
     test_comp(Compression::ZIP);
 }
 
-/// Port of `testZIPSCompression` (src/test/OpenEXRCoreTest/compression.cpp:1665-1669) @ v3.5.3.
+/// Port of `testZIPSCompression` (src/test/OpenEXRCoreTest/compression.cpp:1665-1669) @ v3.5.5.
 #[test]
 fn test_zips_compression() {
     test_comp(Compression::ZIPS);
 }
 
-/// Port of `testHUF` (src/test/OpenEXRCoreTest/compression.cpp:1511-1643) @ v3.5.3: Core's
+/// Port of `testHUF` (src/test/OpenEXRCoreTest/compression.cpp:1511-1643) @ v3.5.5: Core's
 /// Huffman coder on three fills of a line, its output decoded back. Upstream also compares
 /// the bytes with the C++ library's `hufCompress`, which the wheel's binding does not expose;
 /// the C++ library codes PIZ through Core's coder, so the wheel's PIZ files check these bytes
@@ -1017,13 +1017,13 @@ fn test_huf() {
     }
 }
 
-/// Port of `testPIZCompression` (src/test/OpenEXRCoreTest/compression.cpp:1671-1675) @ v3.5.3.
+/// Port of `testPIZCompression` (src/test/OpenEXRCoreTest/compression.cpp:1671-1675) @ v3.5.5.
 #[test]
 fn test_piz_compression() {
     test_comp(Compression::PIZ);
 }
 
-/// Port of `testPXR24Compression` (src/test/OpenEXRCoreTest/compression.cpp:1677-1681) @ v3.5.3.
+/// Port of `testPXR24Compression` (src/test/OpenEXRCoreTest/compression.cpp:1677-1681) @ v3.5.5.
 #[test]
 fn test_pxr24_compression() {
     test_comp(Compression::PXR24);
@@ -1041,19 +1041,19 @@ fn test_b44a_compression() {
     test_comp(Compression::B44A);
 }
 
-/// Port of `testDWAACompression` (src/test/OpenEXRCoreTest/compression.cpp:1695-1699) @ v3.5.3.
+/// Port of `testDWAACompression` (src/test/OpenEXRCoreTest/compression.cpp:1776-1780) @ v3.5.5.
 #[test]
 fn test_dwaa_compression() {
     test_comp(Compression::DWAA);
 }
 
-/// Port of `testDWABCompression` (src/test/OpenEXRCoreTest/compression.cpp:1701-1705) @ v3.5.3.
+/// Port of `testDWABCompression` (src/test/OpenEXRCoreTest/compression.cpp:1782-1786) @ v3.5.5.
 #[test]
 fn test_dwab_compression() {
     test_comp(Compression::DWAB);
 }
 
-/// Port of `testZstdCompression` (src/test/OpenEXRCoreTest/compression.cpp:1832-1836) @ v3.5.3.
+/// Port of `testZstdCompression` (src/test/OpenEXRCoreTest/compression.cpp:1981-1985) @ v3.5.5.
 #[test]
 fn test_zstd_compression() {
     test_comp(Compression::ZSTD);
@@ -1104,7 +1104,7 @@ fn named_channel(name: &str) -> CodingChannelInfo {
     }
 }
 
-/// Port of `testHTChannelMap` (src/test/OpenEXRCoreTest/compression.cpp:1714-1760) @ v3.5.3.
+/// Port of `testHTChannelMap` (src/test/OpenEXRCoreTest/compression.cpp:1795-1841) @ v3.5.5.
 #[test]
 fn test_ht_channel_map() {
     use crate::internal_ht_common::make_channel_map;
@@ -1217,22 +1217,22 @@ fn test_ht_header_bounds() {
     assert!(read_header_throws(&bad_nch[..hdr_sz]));
 }
 
-/// Port of `testDeepNoCompression` (src/test/OpenEXRCoreTest/compression.cpp:1838-1840)
-/// @ v3.5.3: empty upstream.
+/// Port of `testDeepNoCompression` (src/test/OpenEXRCoreTest/compression.cpp:1987-1989)
+/// @ v3.5.5: empty upstream.
 #[test]
 fn test_deep_no_compression() {}
 
-/// Port of `testDeepZIPCompression` (src/test/OpenEXRCoreTest/compression.cpp:1842-1844)
-/// @ v3.5.3: empty upstream.
+/// Port of `testDeepZIPCompression` (src/test/OpenEXRCoreTest/compression.cpp:1991-1993)
+/// @ v3.5.5: empty upstream.
 #[test]
 fn test_deep_zip_compression() {}
 
-/// Port of `testDeepZIPSCompression` (src/test/OpenEXRCoreTest/compression.cpp:1846-1848)
-/// @ v3.5.3: empty upstream.
+/// Port of `testDeepZIPSCompression` (src/test/OpenEXRCoreTest/compression.cpp:1995-1997)
+/// @ v3.5.5: empty upstream.
 #[test]
 fn test_deep_zips_compression() {}
 
-/// Port of `testDeepZstdCompression` (src/test/OpenEXRCoreTest/compression.cpp:1850-1852)
-/// @ v3.5.3: empty upstream.
+/// Port of `testDeepZstdCompression` (src/test/OpenEXRCoreTest/compression.cpp:1999-2001)
+/// @ v3.5.5: empty upstream.
 #[test]
 fn test_deep_zstd_compression() {}

@@ -2,7 +2,7 @@
 # Copyright Contributors to the OpenEXR Project.
 """Deep files written by the official openexr==3.5.5 wheel, standing in for the C++ generators
 of upstream's deep tests (src/test/OpenEXRCoreTest/deep.cpp, generateRandomScanFile and
-generateRandomTileFile @ v3.5.3).
+generateRandomTileFile @ v3.5.5).
 
   uv run --project oracle python -I oracle/write_deep.py <out.exr> <scan|tile> <channels> \\
       <compression> <seed>

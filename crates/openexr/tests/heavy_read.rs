@@ -5,7 +5,7 @@
 //! API's `FrameBuffer` and `InputPart::read_pixels`, gives the wheel's pixels bit for bit.
 //!
 //! The wheel reads each part as `InputPart::readPixels (dw.min.y, dw.max.y)` into one array
-//! per channel (PyOpenEXR.cpp:476-604 @ v3.5.3; `oracle/dump_pixels.py`). Each part is read
+//! per channel (PyOpenEXR.cpp:476-604 @ v3.5.5; `oracle/dump_pixels.py`). Each part is read
 //! here whole into typed planes, whole into one interleaved buffer when its channels share a
 //! type and are not sampled, and in four line ranges into planes the size of the data window,
 //! each compared with the wheel's arrays (the rows of the range; the rest must be left as

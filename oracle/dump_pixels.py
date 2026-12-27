@@ -20,7 +20,7 @@ counts (uint32, row by row) and <p>.<i>.bin its samples, pixel after pixel.
 If the wheel refuses the image, manifest.tsv holds a single line `error<TAB><message>`.
 
 The binding has no conversion for the standard `deepImageState` attribute and refuses any file
-that holds one ("unsupported attribute type", PyOpenEXR.cpp:2058-2065), though the C++ library
+that holds one ("unsupported attribute type", PyOpenEXR.cpp:2100-2107), though the C++ library
 reads it and never uses it to decode pixels. For such a file the wheel reads a copy whose
 attribute has its type renamed to one of the same length the binding does not know
 (`xeepImageState`, kept as an opaque attribute): every other byte, offsets included, is the

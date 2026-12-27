@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Ports of upstream's Core tests (`src/test/OpenEXRCoreTest` @ v3.5.3), one module per upstream
+//! Ports of upstream's Core tests (`src/test/OpenEXRCoreTest` @ v3.5.5), one module per upstream
 //! file. They live inside the crate because upstream's tests reach Core's internal headers.
 
 use std::sync::Mutex;

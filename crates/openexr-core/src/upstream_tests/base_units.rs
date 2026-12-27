@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Ports of `src/test/OpenEXRCoreTest/base_units.cpp` @ v3.5.3.
+//! Ports of `src/test/OpenEXRCoreTest/base_units.cpp` @ v3.5.5.
 
 use crate::internal_coding::*;
 use crate::upstream_tests::DEFAULTS;
@@ -9,12 +9,12 @@ use crate::version::OPENEXR_VERSION_HEX;
 use crate::*;
 
 /// `COMP_MAJ`, `COMP_MIN`, `COMP_PATCH`, `COMP_EXTRA`: what upstream's test build compiles in
-/// (src/test/OpenEXRCoreTest/CMakeLists.txt:31-36 @ v3.5.3), from
+/// (src/test/OpenEXRCoreTest/CMakeLists.txt:31-36 @ v3.5.5), from
 /// src/lib/OpenEXRCore/openexr_version.h:11-13 and the default empty release type
 /// (CMakeLists.txt:32) @ v3.5.3.
 const COMP: (i32, i32, i32, &str) = (3, 5, 3, "");
 
-/// Port of `testBase` (src/test/OpenEXRCoreTest/base_units.cpp:29-70) @ v3.5.3.
+/// Port of `testBase` (src/test/OpenEXRCoreTest/base_units.cpp:29-70) @ v3.5.5.
 #[test]
 fn test_base() {
     let (major, minor, patch, extra) = get_library_version();
@@ -30,7 +30,7 @@ fn test_base() {
     const { assert!(OPENEXR_VERSION_HEX > 0) };
 }
 
-/// Port of `testBaseErrors` (src/test/OpenEXRCoreTest/base_units.cpp:72-247) @ v3.5.3.
+/// Port of `testBaseErrors` (src/test/OpenEXRCoreTest/base_units.cpp:72-247) @ v3.5.5.
 #[test]
 fn test_base_errors() {
     // Upstream checks only that these are not NULL, which a `&str` always is.
@@ -107,7 +107,7 @@ fn test_base_errors() {
     }
 }
 
-/// Port of `testBaseLimits` (src/test/OpenEXRCoreTest/base_units.cpp:249-372) @ v3.5.3.
+/// Port of `testBaseLimits` (src/test/OpenEXRCoreTest/base_units.cpp:249-372) @ v3.5.5.
 #[test]
 fn test_base_limits() {
     let _guard = DEFAULTS.lock().unwrap_or_else(|e| e.into_inner());
@@ -171,7 +171,7 @@ fn test_base_limits() {
     set_default_lossy_htj2k_quality(110.0);
 }
 
-/// Port of `testHalf` (src/test/OpenEXRCoreTest/base_units.cpp:424-442) @ v3.5.3.
+/// Port of `testHalf` (src/test/OpenEXRCoreTest/base_units.cpp:424-442) @ v3.5.5.
 #[test]
 fn test_half() {
     assert_eq!(half_to_float(0), 0.0);
@@ -191,10 +191,10 @@ fn test_half() {
     assert_eq!(uint_to_float_int(0), 0);
 }
 
-/// Port of `testCPUIdent` (src/test/OpenEXRCoreTest/base_units.cpp:385-422) @ v3.5.3.
+/// Port of `testCPUIdent` (src/test/OpenEXRCoreTest/base_units.cpp:385-422) @ v3.5.5.
 ///
 /// Upstream compares Core's check with the C++ library's `CpuId`
-/// (src/lib/OpenEXR/ImfSystemSpecific.cpp:81-140 @ v3.5.3). The reference here is that class's
+/// (src/lib/OpenEXR/ImfSystemSpecific.cpp:81-140 @ v3.5.5). The reference here is that class's
 /// rule applied to the platform's own answers: under MSVC its `xgetbv` is a stub returning 0
 /// (ImfSystemSpecific.cpp:69-77), so AVX and F16C are absent; elsewhere AVX and F16C need the
 /// CPU bit plus OS support for AVX state, which Rust's `avx` detection reports.
@@ -226,7 +226,7 @@ fn test_cpu_ident() {
     }
 }
 
-/// Port of `testTempContext` (src/test/OpenEXRCoreTest/base_units.cpp:446-470) @ v3.5.3. The
+/// Port of `testTempContext` (src/test/OpenEXRCoreTest/base_units.cpp:446-470) @ v3.5.5. The
 /// call with a NULL context pointer has no Rust counterpart (PLAN.md O8).
 #[test]
 fn test_temp_context() {

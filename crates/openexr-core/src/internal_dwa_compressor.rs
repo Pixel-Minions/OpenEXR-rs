@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `internal_dwa_compressor.h` (src/lib/OpenEXRCore/internal_dwa_compressor.h:1-1837
-//! @ v3.5.3): the DWA compressor, which sorts a chunk's channels into lossy DCT, RLE and
+//! Port of `internal_dwa_compressor.h` (src/lib/OpenEXRCore/internal_dwa_compressor.h:1-1863
+//! @ v3.5.5): the DWA compressor, which sorts a chunk's channels into lossy DCT, RLE and
 //! leftover ("unknown") data and codes each kind.
 //!
 //! Upstream's buffers are allocated (and zeroed) for each chunk, so each one is a fresh
@@ -14,8 +14,8 @@ use crate::compression::{compress_buffer, compress_max_buffer_size, uncompress_b
 use crate::context::{Context, Error};
 use crate::decoding::{Aliased, DecodePipeline, internal_decode_alloc_buffer};
 use crate::encoding::{
-    EXR_TRANSCODE_BUFFER_SCRATCH1, EncodePipeline, internal_encode_alloc_aliased,
-    internal_encode_alloc_buffer,
+    EXR_TRANSCODE_BUFFER_COMPRESSED, EXR_TRANSCODE_BUFFER_SCRATCH1, EncodePipeline,
+    internal_encode_alloc_aliased, internal_encode_alloc_buffer,
 };
 use crate::errors::ErrorCode;
 use crate::internal_dwa_channeldata::{
@@ -35,7 +35,10 @@ use crate::internal_dwa_helpers::{
 };
 use crate::internal_dwa_simd::{DwaFuncs, initialize_funcs, interleave_byte2};
 use crate::internal_dwa_table::exrcore_ensure_dwa_tables;
-use crate::internal_huf::{internal_huf_compress, internal_huf_decompress};
+use crate::internal_huf::{
+    internal_exr_huf_compress_spare_bytes, internal_exr_huf_decompress_spare_bytes,
+    internal_huf_compress, internal_huf_decompress,
+};
 use crate::internal_rle::{internal_rle_compress, internal_rle_decompress};
 use crate::internal_zip::{internal_zip_deconstruct_bytes, internal_zip_reconstruct_bytes};
 
@@ -43,7 +46,7 @@ fn corrupt() -> Error {
     Error::bare(ErrorCode::CorruptChunk)
 }
 
-/// Port of `DwaCompressor` (src/lib/OpenEXRCore/internal_dwa_compressor.h:11-44 @ v3.5.3).
+/// Port of `DwaCompressor` (src/lib/OpenEXRCore/internal_dwa_compressor.h:11-44 @ v3.5.5).
 #[derive(Debug)]
 pub(crate) struct DwaCompressor {
     pub(crate) ac_compression: AcCompression,
@@ -102,7 +105,7 @@ impl Drop for DwaCompressor {
 
 impl DwaCompressor {
     /// Port of `DwaCompressor_construct` (src/lib/OpenEXRCore/internal_dwa_compressor.h:96-196
-    /// @ v3.5.3), for a decode pipeline.
+    /// @ v3.5.5), for a decode pipeline.
     pub(crate) fn construct_decode(
         ac_compression: AcCompression,
         decode: &DecodePipeline<'_>,
@@ -150,7 +153,7 @@ impl DwaCompressor {
     }
 
     /// Port of `DwaCompressor_initializeBuffers`
-    /// (src/lib/OpenEXRCore/internal_dwa_compressor.h:1340-1563 @ v3.5.3): classifies the
+    /// (src/lib/OpenEXRCore/internal_dwa_compressor.h:1366-1589 @ v3.5.5): classifies the
     /// channels and allocates the buffers; returns the size the compressed data can reach.
     pub(crate) fn initialize_buffers(&mut self) -> Result<u64, Error> {
         let sizes = self.buffer_sizes();
@@ -278,7 +281,7 @@ impl DwaCompressor {
     }
 
     /// Port of `DwaCompressor_readChannelRules`
-    /// (src/lib/OpenEXRCore/internal_dwa_compressor.h:1614-1678 @ v3.5.3): the chunk's rules,
+    /// (src/lib/OpenEXRCore/internal_dwa_compressor.h:1640-1704 @ v3.5.5): the chunk's rules,
     /// from the front of `input`, which is advanced past them; returns their size.
     pub(crate) fn read_channel_rules(&mut self, input: &mut &[u8]) -> Result<u64, Error> {
         let data = *input;
@@ -307,7 +310,7 @@ impl DwaCompressor {
     }
 
     /// Port of `DwaCompressor_classifyChannels`
-    /// (src/lib/OpenEXRCore/internal_dwa_compressor.h:1682-1781 @ v3.5.3): each channel's
+    /// (src/lib/OpenEXRCore/internal_dwa_compressor.h:1708-1807 @ v3.5.5): each channel's
     /// scheme, by the last rule its suffix and type match, and the R, G, B sets of channels
     /// with a common prefix and sampling.
     pub(crate) fn classify_channels(&mut self) {
@@ -368,7 +371,7 @@ impl DwaCompressor {
     }
 
     /// Port of `DwaCompressor_setupChannelData`
-    /// (src/lib/OpenEXRCore/internal_dwa_compressor.h:1785-1837 @ v3.5.3): each channel's
+    /// (src/lib/OpenEXRCore/internal_dwa_compressor.h:1811-1863 @ v3.5.5): each channel's
     /// place in the planar buffer of its scheme, one plane per byte for RLE.
     pub(crate) fn setup_channel_data(&mut self) {
         let mut planar_unc_buffer: [Option<usize>; NUM_COMPRESSOR_SCHEMES] =
@@ -409,8 +412,8 @@ impl DwaCompressor {
         }
     }
 
-    /// Port of `validate_size` (src/lib/OpenEXRCore/internal_dwa_compressor.h:697-732
-    /// @ v3.5.3).
+    /// Port of `validate_size` (src/lib/OpenEXRCore/internal_dwa_compressor.h:716-751
+    /// @ v3.5.5).
     fn validate_size(
         &self,
         compression: CompressorScheme,
@@ -585,8 +588,8 @@ impl DwaCompressor {
         })
     }
 
-    /// Port of `DwaCompressor_uncompress` (src/lib/OpenEXRCore/internal_dwa_compressor.h:734-1336
-    /// @ v3.5.3): the chunk `in_ptr` into `out`, the pipeline's unpacked buffer.
+    /// Port of `DwaCompressor_uncompress` (src/lib/OpenEXRCore/internal_dwa_compressor.h:753-1362
+    /// @ v3.5.5): the chunk `in_ptr` into `out`, the pipeline's unpacked buffer.
     pub(crate) fn uncompress(
         &mut self,
         decode: &mut DecodePipeline<'_>,
@@ -651,6 +654,10 @@ impl DwaCompressor {
             match ac_compression {
                 0 => {
                     // STATIC_HUFFMAN
+                    internal_decode_alloc_buffer(
+                        &mut decode.scratch_buffer_1,
+                        internal_exr_huf_decompress_spare_bytes() as usize,
+                    );
                     let spare = decode
                         .scratch_buffer_1
                         .as_ref()
@@ -997,7 +1004,7 @@ fn streams<'a>(
 
 impl DwaCompressor {
     /// Port of `DwaCompressor_construct` (src/lib/OpenEXRCore/internal_dwa_compressor.h:96-196
-    /// @ v3.5.3), for an encode pipeline: the part's zip and DWA levels come from `ctxt`.
+    /// @ v3.5.5), for an encode pipeline: the part's zip and DWA levels come from `ctxt`.
     pub(crate) fn construct_encode(
         ac_compression: AcCompression,
         encode: &EncodePipeline,
@@ -1038,7 +1045,7 @@ impl DwaCompressor {
     }
 
     /// Port of `DwaCompressor_writeRelevantChannelRules`
-    /// (src/lib/OpenEXRCore/internal_dwa_compressor.h:1567-1610 @ v3.5.3): the rules that
+    /// (src/lib/OpenEXRCore/internal_dwa_compressor.h:1593-1636 @ v3.5.5): the rules that
     /// some channel matches, after their total size, at `*out_ptr` in `out`.
     fn write_relevant_channel_rules(
         &self,
@@ -1087,8 +1094,8 @@ impl DwaCompressor {
         Ok(())
     }
 
-    /// Port of `DwaCompressor_compress` (src/lib/OpenEXRCore/internal_dwa_compressor.h:227-693
-    /// @ v3.5.3): the pipeline's packed chunk into its compressed buffer: the counters, the
+    /// Port of `DwaCompressor_compress` (src/lib/OpenEXRCore/internal_dwa_compressor.h:227-712
+    /// @ v3.5.5): the pipeline's packed chunk into its compressed buffer: the counters, the
     /// channel rules, then the UNKNOWN data (deflated), the AC values (Huffman or deflate),
     /// the DC values (predicted and deflated) and the RLE data (deflated). A result no smaller
     /// than the packed bytes is replaced by them.
@@ -1118,7 +1125,7 @@ impl DwaCompressor {
         internal_encode_alloc_aliased(
             ctxt,
             encode.part_index,
-            EXR_TRANSCODE_BUFFER_SCRATCH1,
+            EXR_TRANSCODE_BUFFER_COMPRESSED,
             &mut encode.compressed_buffer,
             out_buffer_size as usize,
         )?;
@@ -1145,8 +1152,7 @@ impl DwaCompressor {
         let header = NUM_SIZES_SINGLE * 8;
         let out_buffer_size = n_avail as usize;
 
-        // Zero all the numbers in the chunk header (upstream zeroes the whole buffer)
-        out.fill(0);
+        // Zero all the numbers in the chunk header (written from `sizes` at the end)
         let mut sizes = [0u64; NUM_SIZES_SINGLE];
 
         // Now write in the channel rules...
@@ -1357,6 +1363,13 @@ impl DwaCompressor {
                     let end = out_data_ptr.saturating_add(out_data_size).min(out.len());
                     // The packed AC buffer is XDR (little-endian), but the Huffman coder works
                     // on native 16-bit values, as in PIZ.
+                    internal_encode_alloc_buffer(
+                        ctxt,
+                        encode.part_index,
+                        EXR_TRANSCODE_BUFFER_SCRATCH1,
+                        &mut encode.scratch_buffer_1,
+                        internal_exr_huf_compress_spare_bytes() as usize,
+                    )?;
                     let spare = encode
                         .scratch_buffer_1
                         .as_ref()
@@ -1364,8 +1377,13 @@ impl DwaCompressor {
                     match internal_huf_compress(&mut out[out_data_ptr..end], ac, spare) {
                         Ok(n) => sizes[AC_COMPRESSED_SIZE] = n,
                         Err(e) if e.code == ErrorCode::ArgumentOutOfRange => {
-                            let n = packed.len();
-                            out.get_mut(..n).ok_or_else(bad)?.copy_from_slice(packed);
+                            // Huffman coding could not fit the AC data in the output
+                            // buffer, so fall back to storing the raw packed buffer: exactly
+                            // packed_bytes (the current chunk's data length), not the
+                            // buffer's capacity, a high-water mark reused across chunks.
+                            let n = encode.packed_bytes as usize;
+                            let raw = packed.get(..n).ok_or_else(bad)?;
+                            out.get_mut(..n).ok_or_else(bad)?.copy_from_slice(raw);
                             encode.compressed_bytes = n;
                             return Ok(());
                         }

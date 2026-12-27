@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `opaque.c` (src/lib/OpenEXRCore/opaque.c:1-316 @ v3.5.3) and of
-//! `exr_attr_opaquedata_t` (src/lib/OpenEXRCore/openexr_attr.h:361-396 @ v3.5.3): attributes of
+//! Port of `opaque.c` (src/lib/OpenEXRCore/opaque.c:1-316 @ v3.5.5) and of
+//! `exr_attr_opaquedata_t` (src/lib/OpenEXRCore/openexr_attr.h:361-396 @ v3.5.5): attributes of
 //! types Core does not know, kept packed (the file's bytes) or unpacked (whatever a registered
 //! handler made of them).
 //!
@@ -25,18 +25,18 @@ use crate::errors::{ErrorCode, ExrResult};
 /// An unpacked opaque value: upstream's `void* unpacked_data`.
 pub type Unpacked = Arc<dyn Any + Send + Sync>;
 
-/// `unpack_func_ptr` (src/lib/OpenEXRCore/openexr_attr.h:371-379 @ v3.5.3):
+/// `unpack_func_ptr` (src/lib/OpenEXRCore/openexr_attr.h:371-379 @ v3.5.5):
 /// `(data, attrsize, &outsize, &outbuffer) -> result`.
 pub type OpaqueUnpackFn =
     Arc<dyn Fn(Option<&[u8]>, i32, &mut i32, &mut Option<Unpacked>) -> ExrResult + Send + Sync>;
-/// `pack_func_ptr` (src/lib/OpenEXRCore/openexr_attr.h:380-388 @ v3.5.3):
+/// `pack_func_ptr` (src/lib/OpenEXRCore/openexr_attr.h:380-388 @ v3.5.5):
 /// `(data, datasize, &outsize, outbuffer) -> result`, with no buffer when asked for the size.
 pub type OpaquePackFn =
     Arc<dyn Fn(Option<&Unpacked>, i32, &mut i32, Option<&mut [u8]>) -> ExrResult + Send + Sync>;
-/// `destroy_unpacked_func_ptr` (src/lib/OpenEXRCore/openexr_attr.h:389-391 @ v3.5.3).
+/// `destroy_unpacked_func_ptr` (src/lib/OpenEXRCore/openexr_attr.h:389-391 @ v3.5.5).
 pub type OpaqueDestroyFn = Arc<dyn Fn(&Unpacked, i32) + Send + Sync>;
 
-/// Port of `exr_attr_opaquedata_t` (src/lib/OpenEXRCore/openexr_attr.h:361-396 @ v3.5.3).
+/// Port of `exr_attr_opaquedata_t` (src/lib/OpenEXRCore/openexr_attr.h:361-396 @ v3.5.5).
 #[derive(Clone, Default)]
 pub struct AttrOpaqueData {
     pub(crate) size: i32,
@@ -98,7 +98,7 @@ fn destroy_unpacked(u: &AttrOpaqueData) {
 }
 
 impl ContextCore {
-    /// Port of `exr_attr_opaquedata_init` (src/lib/OpenEXRCore/opaque.c:15-48 @ v3.5.3).
+    /// Port of `exr_attr_opaquedata_init` (src/lib/OpenEXRCore/opaque.c:15-48 @ v3.5.5).
     pub(crate) fn attr_opaquedata_init(
         &self,
         u: &mut AttrOpaqueData,
@@ -120,7 +120,7 @@ impl ContextCore {
         Ok(())
     }
 
-    /// Port of `exr_attr_opaquedata_create` (src/lib/OpenEXRCore/opaque.c:52-63 @ v3.5.3). Data
+    /// Port of `exr_attr_opaquedata_create` (src/lib/OpenEXRCore/opaque.c:52-63 @ v3.5.5). Data
     /// shorter than `b` is refused (docs/improvements.md, U-2).
     pub(crate) fn attr_opaquedata_create(
         &self,
@@ -139,13 +139,13 @@ impl ContextCore {
         Ok(())
     }
 
-    /// Port of `exr_attr_opaquedata_destroy` (src/lib/OpenEXRCore/opaque.c:67-84 @ v3.5.3).
+    /// Port of `exr_attr_opaquedata_destroy` (src/lib/OpenEXRCore/opaque.c:67-84 @ v3.5.5).
     pub(crate) fn attr_opaquedata_destroy(&self, ud: &mut AttrOpaqueData) {
         destroy_unpacked(ud);
         *ud = AttrOpaqueData::default();
     }
 
-    /// Port of `exr_attr_opaquedata_copy` (src/lib/OpenEXRCore/opaque.c:88-104 @ v3.5.3): the
+    /// Port of `exr_attr_opaquedata_copy` (src/lib/OpenEXRCore/opaque.c:88-104 @ v3.5.5): the
     /// packed bytes if there are any, else the unpacked value, shared.
     pub(crate) fn attr_opaquedata_copy(
         &self,
@@ -159,7 +159,7 @@ impl ContextCore {
         self.attr_opaquedata_set_unpacked(ud, srcud.unpacked_data.clone(), srcud.unpacked_size)
     }
 
-    /// Port of `exr_attr_opaquedata_unpack` (src/lib/OpenEXRCore/opaque.c:108-150 @ v3.5.3):
+    /// Port of `exr_attr_opaquedata_unpack` (src/lib/OpenEXRCore/opaque.c:108-150 @ v3.5.5):
     /// returns `(size, unpacked)`, unpacking through the handler the first time. A failure
     /// of the handler is returned as its code, unreported, as upstream does.
     pub(crate) fn attr_opaquedata_unpack(
@@ -186,7 +186,7 @@ impl ContextCore {
         Ok((tmpusz, tmpuptr))
     }
 
-    /// Port of `exr_attr_opaquedata_pack` (src/lib/OpenEXRCore/opaque.c:154-229 @ v3.5.3):
+    /// Port of `exr_attr_opaquedata_pack` (src/lib/OpenEXRCore/opaque.c:154-229 @ v3.5.5):
     /// returns `(size, packed)`, packing through the handler (asking it for the size first)
     /// when only the unpacked value is held.
     pub(crate) fn attr_opaquedata_pack<'a>(
@@ -240,7 +240,7 @@ impl ContextCore {
     }
 
     /// Port of `exr_attr_opaquedata_set_unpacked` (src/lib/OpenEXRCore/opaque.c:233-266
-    /// @ v3.5.3).
+    /// @ v3.5.5).
     pub(crate) fn attr_opaquedata_set_unpacked(
         &self,
         u: &mut AttrOpaqueData,
@@ -265,7 +265,7 @@ impl ContextCore {
         Ok(())
     }
 
-    /// Port of `exr_attr_opaquedata_set_packed` (src/lib/OpenEXRCore/opaque.c:270-316 @ v3.5.3).
+    /// Port of `exr_attr_opaquedata_set_packed` (src/lib/OpenEXRCore/opaque.c:270-316 @ v3.5.5).
     /// Data shorter than `sz` is refused (U-2).
     pub(crate) fn attr_opaquedata_set_packed(
         &self,

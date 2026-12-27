@@ -2,10 +2,10 @@
 // Copyright (c) 2019, Aous Naman
 
 //! Port of `ojph_codestream_local.cpp`
-//! (external/OpenJPH/src/core/codestream/ojph_codestream_local.cpp:1-1286 @ OpenJPH 0.32.0),
+//! (external/OpenJPH/src/core/codestream/ojph_codestream_local.cpp:1-1286 @ OpenJPH 0.33.0),
 //! `ojph_codestream_local.h` (external/OpenJPH/src/core/codestream/ojph_codestream_local.h:1-174
-//! @ OpenJPH 0.32.0) and `ojph_codestream.cpp`
-//! (external/OpenJPH/src/core/codestream/ojph_codestream.cpp:1-217 @ OpenJPH 0.32.0), the
+//! @ OpenJPH 0.33.0) and `ojph_codestream.cpp`
+//! (external/OpenJPH/src/core/codestream/ojph_codestream.cpp:1-217 @ OpenJPH 0.33.0), the
 //! decoding side: a codestream's headers read, its tiles parsed, and its lines pulled.
 //!
 //! Upstream keeps the file it reads (`infile`); the port passes it to `read_headers` and to
@@ -26,7 +26,7 @@ use crate::tile::{self, Tile};
 const FILE: &str = "ojph_codestream_local.cpp";
 
 /// `OJPH_TILEPART_*` (external/OpenJPH/src/core/codestream/ojph_params_local.h:97-104
-/// @ OpenJPH 0.32.0).
+/// @ OpenJPH 0.33.0).
 pub(crate) const OJPH_TILEPART_NO_DIVISIONS: u32 = 0x0;
 pub(crate) const OJPH_TILEPART_RESOLUTIONS: u32 = 0x1;
 pub(crate) const OJPH_TILEPART_COMPONENTS: u32 = 0x2;
@@ -36,7 +36,7 @@ pub(crate) const OJPH_TILEPART_MASK: u32 = 0x3;
 const OJPH_PN_UNDEFINED: i32 = 0;
 
 /// The markers (external/OpenJPH/src/core/codestream/ojph_params_local.h:119-147
-/// @ OpenJPH 0.32.0).
+/// @ OpenJPH 0.33.0).
 mod marker {
     pub(super) const SOC: u16 = 0xFF4F;
     pub(super) const CAP: u16 = 0xFF50;
@@ -73,7 +73,7 @@ enum MsgLevel {
 }
 
 /// Port of `find_marker` (external/OpenJPH/src/core/codestream/ojph_codestream_local.cpp:707-730
-/// @ OpenJPH 0.32.0): the index in `char_list` of the next marker of the list (compared by its
+/// @ OpenJPH 0.33.0): the index in `char_list` of the next marker of the list (compared by its
 /// low byte), or -1.
 fn find_marker(f: &mut dyn Infile, char_list: &[u16]) -> i32 {
     while !f.eof() {
@@ -96,7 +96,7 @@ fn find_marker(f: &mut dyn Infile, char_list: &[u16]) -> i32 {
 }
 
 /// Port of `skip_marker` (external/OpenJPH/src/core/codestream/ojph_codestream_local.cpp:733-766
-/// @ OpenJPH 0.32.0): a marker segment skipped, with its message.
+/// @ OpenJPH 0.33.0): a marker segment skipped, with its message.
 fn skip_marker(
     file: &mut dyn Infile,
     msg: Option<&str>,
@@ -123,7 +123,7 @@ fn skip_marker(
 }
 
 /// Port of `local::codestream`
-/// (external/OpenJPH/src/core/codestream/ojph_codestream_local.h:64-169 @ OpenJPH 0.32.0) and of `ojph::codestream`, its wrapper.
+/// (external/OpenJPH/src/core/codestream/ojph_codestream_local.h:64-169 @ OpenJPH 0.33.0) and of `ojph::codestream`, its wrapper.
 #[derive(Debug, Clone)]
 pub struct Codestream {
     precinct_scratch_needed_bytes: u32,
@@ -169,7 +169,7 @@ impl Default for Codestream {
 
 impl Codestream {
     /// Port of `codestream::codestream`
-    /// (external/OpenJPH/src/core/codestream/ojph_codestream_local.cpp:56-66 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_codestream_local.cpp:56-66 @ OpenJPH 0.33.0).
     pub fn new() -> Self {
         let mut cs = Codestream {
             precinct_scratch_needed_bytes: 0,
@@ -208,7 +208,7 @@ impl Codestream {
     }
 
     /// Port of `codestream::restart`
-    /// (external/OpenJPH/src/core/codestream/ojph_codestream_local.cpp:78-110 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_codestream_local.cpp:78-110 @ OpenJPH 0.33.0).
     pub fn restart(&mut self) {
         self.tiles = Vec::new();
         self.lines = Vec::new();
@@ -323,7 +323,7 @@ impl Codestream {
     }
 
     /// Port of `codestream::pre_alloc`
-    /// (external/OpenJPH/src/core/codestream/ojph_codestream_local.cpp:113-218 @ OpenJPH 0.32.0), its checks and the scratch's size.
+    /// (external/OpenJPH/src/core/codestream/ojph_codestream_local.cpp:113-218 @ OpenJPH 0.33.0), its checks and the scratch's size.
     fn pre_alloc(&mut self) -> OjphResult<()> {
         let sz = &self.siz;
         self.num_tiles.w = sz.get_image_extent().x.wrapping_sub(sz.get_tile_offset().x);
@@ -406,7 +406,7 @@ impl Codestream {
     }
 
     /// Port of `codestream::finalize_alloc`
-    /// (external/OpenJPH/src/core/codestream/ojph_codestream_local.cpp:221-289 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_codestream_local.cpp:221-289 @ OpenJPH 0.33.0).
     fn finalize_alloc(&mut self) -> OjphResult<()> {
         self.precinct_scratch = vec![0; self.precinct_scratch_needed_bytes as usize];
 
@@ -478,7 +478,7 @@ impl Codestream {
     }
 
     /// Port of `codestream::read_headers`
-    /// (external/OpenJPH/src/core/codestream/ojph_codestream_local.cpp:769-891 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_codestream_local.cpp:769-891 @ OpenJPH 0.33.0).
     pub fn read_headers(&mut self, file: &mut dyn Infile) -> OjphResult<()> {
         use marker::*;
         let marker_list: [u16; 20] = [
@@ -668,7 +668,7 @@ impl Codestream {
     }
 
     /// Port of `codestream::restrict_input_resolution`
-    /// (external/OpenJPH/src/core/codestream/ojph_codestream_local.cpp:894-911 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_codestream_local.cpp:894-911 @ OpenJPH 0.33.0).
     pub fn restrict_input_resolution(
         &mut self,
         skipped_res_for_read: u32,
@@ -703,7 +703,7 @@ impl Codestream {
     }
 
     /// Port of `codestream::enable_resilience`
-    /// (external/OpenJPH/src/core/codestream/ojph_codestream_local.cpp:914-920 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_codestream_local.cpp:914-920 @ OpenJPH 0.33.0).
     pub fn enable_resilience(&mut self) -> OjphResult<()> {
         if self.has_infile {
             return Err(error(
@@ -769,7 +769,7 @@ impl Codestream {
     }
 
     /// Port of `codestream::read`
-    /// (external/OpenJPH/src/core/codestream/ojph_codestream_local.cpp:923-1126 @ OpenJPH 0.32.0), `ojph::codestream::create` for reading.
+    /// (external/OpenJPH/src/core/codestream/ojph_codestream_local.cpp:923-1126 @ OpenJPH 0.33.0), `ojph::codestream::create` for reading.
     pub fn create(&mut self, file: &mut dyn Infile) -> OjphResult<()> {
         use marker::*;
         self.pre_alloc()?;
@@ -906,7 +906,7 @@ impl Codestream {
     }
 
     /// Port of `codestream::set_planar`
-    /// (external/OpenJPH/src/core/codestream/ojph_codestream_local.cpp:1129-1132 @ OpenJPH 0.32.0), with `ojph::codestream::set_planar (bool)`.
+    /// (external/OpenJPH/src/core/codestream/ojph_codestream_local.cpp:1129-1132 @ OpenJPH 0.33.0), with `ojph::codestream::set_planar (bool)`.
     pub fn set_planar(&mut self, planar: bool) {
         self.planar = i32::from(planar);
     }
@@ -917,7 +917,7 @@ impl Codestream {
     }
 
     /// Port of `codestream::pull`
-    /// (external/OpenJPH/src/core/codestream/ojph_codestream_local.cpp:1238-1283 @ OpenJPH 0.32.0): the next line's samples, of component `comp_num`; `None`
+    /// (external/OpenJPH/src/core/codestream/ojph_codestream_local.cpp:1238-1283 @ OpenJPH 0.33.0): the next line's samples, of component `comp_num`; `None`
     /// past the last.
     pub fn pull(&mut self, comp_num: &mut u32) -> OjphResult<Option<&[i32]>> {
         let mut success = false;
@@ -985,7 +985,7 @@ impl CommentExchange {
     }
 
     /// Port of `comment_exchange::set_string`
-    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:480-489 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_params.cpp:497-506 @ OpenJPH 0.33.0).
     /// Upstream checks the length the object had before, not the string's.
     pub fn set_string(&mut self, s: &str) -> OjphResult<()> {
         let t = s.len();
@@ -1114,7 +1114,7 @@ impl Codestream {
     }
 
     /// Port of `codestream::set_tilepart_divisions`
-    /// (external/OpenJPH/src/core/codestream/ojph_codestream.cpp:115-124 @ OpenJPH 0.32.0), the
+    /// (external/OpenJPH/src/core/codestream/ojph_codestream.cpp:115-124 @ OpenJPH 0.33.0), the
     /// public one, which makes the divisions' flags.
     pub fn set_tilepart_divisions(&mut self, at_resolutions: bool, at_components: bool) {
         let mut value = 0;
@@ -1128,13 +1128,13 @@ impl Codestream {
     }
 
     /// Port of `codestream::request_tlm_marker`
-    /// (external/OpenJPH/src/core/codestream/ojph_codestream_local.cpp:1153-1156 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_codestream_local.cpp:1153-1156 @ OpenJPH 0.33.0).
     pub fn request_tlm_marker(&mut self, needed: bool) {
         self.need_tlm = needed;
     }
 
     /// Port of `codestream::write_headers`
-    /// (external/OpenJPH/src/core/codestream/ojph_codestream_local.cpp:556-704 @ OpenJPH 0.32.0):
+    /// (external/OpenJPH/src/core/codestream/ojph_codestream_local.cpp:556-704 @ OpenJPH 0.33.0):
     /// the segments checked and completed, the codestream's structure made, and the main header
     /// written. `set_profile` is not ported (Core sets no profile), so the IMF and broadcast
     /// checks are not reached.
@@ -1270,7 +1270,7 @@ impl Codestream {
     }
 
     /// Port of `codestream::exchange`
-    /// (external/OpenJPH/src/core/codestream/ojph_codestream_local.cpp:1187-1235 @ OpenJPH 0.32.0): with `push`, the line last handed out (upstream's `line`)
+    /// (external/OpenJPH/src/core/codestream/ojph_codestream_local.cpp:1187-1235 @ OpenJPH 0.33.0): with `push`, the line last handed out (upstream's `line`)
     /// pushed into the tiles; then the next line to fill, of component `next_component`, or
     /// `None` when every line is in.
     pub fn exchange(
@@ -1329,7 +1329,7 @@ impl Codestream {
     }
 
     /// Port of `codestream::flush`
-    /// (external/OpenJPH/src/core/codestream/ojph_codestream_local.cpp:1159-1175 @ OpenJPH 0.32.0): the packet headers made, the TLM segment and the tiles
+    /// (external/OpenJPH/src/core/codestream/ojph_codestream_local.cpp:1159-1175 @ OpenJPH 0.33.0): the packet headers made, the TLM segment and the tiles
     /// written, then the EOC marker.
     pub fn flush(&mut self, file: &mut dyn Outfile) -> OjphResult<()> {
         let mut scratch = std::mem::take(&mut self.precinct_scratch);

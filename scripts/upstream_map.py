@@ -27,7 +27,7 @@ CORE_TEST_IMAGES = {
     "v1.7.test.planar.exr", "v1.7.test.tiled.exr",
 }
 
-ZSTD_COMPILED = {  # src/lib/OpenEXRCore/CMakeLists.txt:156-180 @ v3.5.3
+ZSTD_COMPILED = {  # src/lib/OpenEXRCore/CMakeLists.txt:163-187 @ v3.5.5
     "common/debug.c", "common/entropy_common.c", "common/error_private.c",
     "common/fse_decompress.c", "common/pool.c", "common/threading.c", "common/xxhash.c",
     "common/zstd_common.c", "compress/fse_compress.c", "compress/hist.c",
@@ -38,7 +38,7 @@ ZSTD_COMPILED = {  # src/lib/OpenEXRCore/CMakeLists.txt:156-180 @ v3.5.3
     "compress/zstdmt_compress.c", "decompress/huf_decompress.c", "decompress/zstd_ddict.c",
     "decompress/zstd_decompress.c", "decompress/zstd_decompress_block.c",
 }
-# libdeflate sources compression.c includes (src/lib/OpenEXRCore/compression.c:43-53 @ v3.5.3).
+# libdeflate sources compression.c includes (src/lib/OpenEXRCore/compression.c:43-53 @ v3.5.5).
 DEFLATE_UNUSED = {"lib/crc32.c", "lib/gzip_compress.c", "lib/gzip_decompress.c",
                   "lib/gzip_constants.h", "lib/crc32_multipliers.h", "lib/crc32_tables.h"}
 

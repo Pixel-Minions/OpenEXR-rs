@@ -11,7 +11,7 @@ difference that exists only because of how the wheels were built, adds an entry 
 same chunk. Numbers are never changed or reused: take the next free one in the series (`I-`
 for behaviour copied, `U-` for undefined behaviour the port refuses instead), whatever the
 section. An entry says:
-- **Upstream:** what OpenEXR does, with its source (`file:line @ v3.5.3`) or the oracle probe
+- **Upstream:** what OpenEXR does, with its source (`file:line @ v3.5.5`) or the oracle probe
   that showed it;
 - **Who notices:** the inputs or calls affected, in plain words;
 - **A fix:** what the port would do instead, and what that changes;
@@ -24,7 +24,7 @@ section. An entry says:
 
 - **Upstream:** `the_error_code_names` lists 34 names for the 36 codes of `exr_error_code_t`:
   `EXR_ERR_COMPRESSION_FAILED` (33) and `EXR_ERR_DECOMPRESSION_FAILED` (34) are missing
-  (`src/lib/OpenEXRCore/base.c:29-63`, `openexr_errors.h:30-69` @ v3.5.3). Index 33 is
+  (`src/lib/OpenEXRCore/base.c:29-63`, `openexr_errors.h:30-69` @ v3.5.5). Index 33 is
   `"EXR_ERR_UNKNOWN"`, and every index from 34 on falls back to the last entry, so
   `exr_get_error_code_as_string` returns `"EXR_ERR_UNKNOWN"` for both codes.
   `exr_get_default_error_message` is not affected: its table has all 36 messages.
@@ -40,7 +40,7 @@ section. An entry says:
 
 - **Upstream:** `float_to_uint` returns `UINT32_MAX` for values above `(float) UINT32_MAX`,
   which is 2^32, so exactly 2^32 reaches `(uint32_t) fv`, undefined in C
-  (`src/lib/OpenEXRCore/internal_coding.h:260-266` @ v3.5.3). MSVC 19.44 (`/O2`) and GCC 11.5
+  (`src/lib/OpenEXRCore/internal_coding.h:260-266` @ v3.5.5). MSVC 19.44 (`/O2`) and GCC 11.5
   (`-O2`, `-O3`, a loop as well as a single call) both convert through a 64-bit integer and keep
   the low 32 bits: 0 (a standalone probe of the same function, 2026-11-07).
 - **Who notices:** a float channel read into a uint channel, at the one float value 2^32
@@ -57,7 +57,7 @@ section. An entry says:
 - **Upstream:** `exr_attr_list_compute_size` counts a `bytes` attribute as
   `sizeof (exr_attr_bytes_t)` (32 on x86-64) plus its data, where a file holds a 4-byte hint
   length, the hint and the data; it counts no terminating NUL for a channel list and no width
-  and height for a preview (`src/lib/OpenEXRCore/attributes.c:317-425` @ v3.5.3). Nothing in
+  and height for a preview (`src/lib/OpenEXRCore/attributes.c:317-425` @ v3.5.5). Nothing in
   the library calls it (the header writer measures as it writes).
 - **Who notices:** callers of the function itself (it is internal; upstream's tests call it).
 - **A fix:** count what `write_header.c` writes.
@@ -69,7 +69,7 @@ section. An entry says:
 
 - **Upstream:** `internal_exr_compute_chunk_offset_size` converts the data window height to
   `int` and computes `(h + linePerChunk - 1) / linePerChunk` in `int`
-  (`src/lib/OpenEXRCore/parse_header.c:2576-2578` @ v3.5.3). Validation allows heights up to
+  (`src/lib/OpenEXRCore/parse_header.c:2618-2620` @ v3.5.5). Validation allows heights up to
   about 2^31 - 3, so with 256 lines per chunk (DWAB, HTJ2K256, LJ2K) the sum can pass
   `INT_MAX`, which is undefined in C; x86-64 wraps, giving a negative count, and the part is
   refused as "Invalid chunk count".
@@ -81,7 +81,7 @@ section. An entry says:
 ### I-5. A negative enum value passes the enum setters on Windows
 
 - **Upstream:** `exr_set_lineorder` refuses `lo >= EXR_LINEORDER_LAST_TYPE`
-  (`src/lib/OpenEXRCore/part_attr.c:813-821` @ v3.5.3), and `exr_attr_set_compression`,
+  (`src/lib/OpenEXRCore/part_attr.c:813-821` @ v3.5.5), and `exr_attr_set_compression`,
   `exr_attr_set_envmap` and `exr_attr_set_lineorder` refuse `>= EXR_COMPRESSION_LAST_TYPE`,
   `EXR_ENVMAP_LAST_TYPE` and `EXR_LINEORDER_LAST_TYPE` (lines 1508-1516, 1560-1568 and
   1764-1772). An enum's underlying type is implementation-defined: `int` under MSVC,
@@ -96,7 +96,7 @@ section. An entry says:
 ### I-6. The debug dump computes a box's size in int
 
 - **Upstream:** `print_attr` prints a `box2i` as `max.x - min.x + 1` by `max.y - min.y + 1` in
-  `int` (`src/lib/OpenEXRCore/debug.c:27-36` @ v3.5.3), which overflows (undefined) for boxes
+  `int` (`src/lib/OpenEXRCore/debug.c:27-36` @ v3.5.5), which overflows (undefined) for boxes
   wider than `INT_MAX`; a data window set through `exr_set_data_window` is not checked first.
   The wheels' code wraps.
 - **Who notices:** callers printing a context whose window spans more than 2^31 pixels.
@@ -108,7 +108,7 @@ section. An entry says:
 
 - **Upstream:** `copy_attr` copies each attribute's value by type, but its `switch` has no case
   for `EXR_ATTR_DEEP_IMAGE_STATE`, which falls to the default: `EXR_ERR_INVALID_ATTR`, the new
-  attribute removed again (`src/lib/OpenEXRCore/part_attr.c:497` @ v3.5.3). The copy stops
+  attribute removed again (`src/lib/OpenEXRCore/part_attr.c:497` @ v3.5.5). The copy stops
   there, leaving the attributes copied before it.
 - **Who notices:** callers copying the header of a deep part that has the standard
   `deepImageState` attribute.
@@ -119,7 +119,7 @@ section. An entry says:
 ### I-11. exr_set_version refuses without a message
 
 - **Upstream:** a version other than 1 returns `EXR_ERR_ARGUMENT_OUT_OF_RANGE` without calling
-  the error handler (`src/lib/OpenEXRCore/part_attr.c:1114` @ v3.5.3), where every other
+  the error handler (`src/lib/OpenEXRCore/part_attr.c:1114` @ v3.5.5), where every other
   refusal of the setters reports why.
 - **Who notices:** callers setting a deep part's version through `exr_set_version` or
   `exr_attr_set_int (f, p, "version", v)`.
@@ -131,7 +131,7 @@ section. An entry says:
 
 - **Upstream:** for each source attribute, a lookup in the destination that fails with
   anything but `EXR_ERR_NO_ATTR_BY_NAME` is taken as success, and the attribute is skipped
-  (`src/lib/OpenEXRCore/part_attr.c:573` @ v3.5.3).
+  (`src/lib/OpenEXRCore/part_attr.c:573` @ v3.5.5).
 - **Who notices:** no caller today: the source's names are valid, so the lookup can only find
   the name or not.
 - **A fix:** return the lookup's error.
@@ -142,7 +142,7 @@ section. An entry says:
 ### I-14. Core writes a bytes attribute without its type hint
 
 - **Upstream:** `save_bytes` writes a `bytes` attribute as its size and data
-  (`src/lib/OpenEXRCore/write_header.c:139-167` @ v3.5.3), where the format, and both
+  (`src/lib/OpenEXRCore/write_header.c:139-167` @ v3.5.5), where the format, and both
   readers, hold the type hint's length, the hint and the data (`parse_header.c`'s
   `extract_attr_bytes`, `ImfBytesAttribute.cpp:101-113`): a file Core writes with a `bytes`
   attribute does not read back. It also refuses an empty attribute, whose data is NULL.
@@ -159,7 +159,7 @@ section. An entry says:
 - **Upstream:** `exr_write_header` validates each part on its own but not the attributes the
   parts must share (displayWindow, pixelAspectRatio, timecode, chromaticities), which every
   reader checks; upstream's own TODO says so (`src/lib/OpenEXRCore/context.c:711-721`
-  @ v3.5.3).
+  @ v3.5.5).
 - **Who notices:** writers of multipart files whose parts disagree on one of them.
 - **A fix:** refuse them as the reader does, before writing anything.
 - **Status:** **fixed**, deviation D-11 (owner, 2026-11-07) (`crates/openexr-core/src/write_header.rs`, with the
@@ -168,7 +168,7 @@ section. An entry says:
 ### I-16. Core cannot write a deepImageState attribute
 
 - **Upstream:** `save_attr` has no case for `EXR_ATTR_DEEP_IMAGE_STATE`, which falls to the
-  default, `EXR_ERR_INVALID_ATTR` (`src/lib/OpenEXRCore/write_header.c:571-626` @ v3.5.3), so a
+  default, `EXR_ERR_INVALID_ATTR` (`src/lib/OpenEXRCore/write_header.c:571-626` @ v3.5.5), so a
   header holding the standard `deepImageState` attribute cannot be written.
 - **Who notices:** writers of deep parts with that attribute.
 - **A fix:** write its byte, as `DeepImageStateAttribute::writeValueTo` does
@@ -180,7 +180,7 @@ section. An entry says:
 
 - **Upstream:** `exr_write_scanline_chunk_info` computes the chunk's unpacked size from `y`,
   the line it was asked about, rather than the chunk's first line, and tests the end of the
-  data window with `miny + lpc` in `int` (`src/lib/OpenEXRCore/chunk.c:1870-1958` @ v3.5.3);
+  data window with `miny + lpc` in `int` (`src/lib/OpenEXRCore/chunk.c:1873-1961` @ v3.5.5);
   the read side (`exr_read_scanline_chunk_info`) uses the first line and 64 bits.
 - **Who notices:** writers asking about a line in the middle of a chunk of a part with
   y-subsampled channels (a wrong size); windows ending near `INT_MAX` (an overflow).
@@ -190,7 +190,7 @@ section. An entry says:
 ### I-18. Core writes a decreasing-Y scanline file's chunks top down
 
 - **Upstream:** the chunk writes accept only the next chunk index up, whatever the line
-  order (`src/lib/OpenEXRCore/chunk.c:1779-1783`, `2415-2424` @ v3.5.3; the reversal is
+  order (`src/lib/OpenEXRCore/chunk.c:1782-1786`, `2414-2423` @ v3.5.5; the reversal is
   commented out), so a `DECREASING_Y` file stores its chunks from the top, against its line
   order, where the C++ library stores them from the bottom (`ImfOutputFile.cpp`).
 - **Who notices:** readers that rely on the line order to read a file in storage order, and
@@ -198,7 +198,7 @@ section. An entry says:
 - **A fix:** ask for the chunks in the C++ library's order: for scanline parts, from the last
   one down; for tiled parts, the levels in chunk order, each from its top row of tiles down,
   each row left to right (`TiledOutputFile::Data::nextTileCoord`,
-  `src/lib/OpenEXR/ImfTiledOutputFile.cpp:281-386`, `995-997` @ v3.5.3).
+  `src/lib/OpenEXR/ImfTiledOutputFile.cpp:281-386`, `995-997` @ v3.5.5).
 - **Status:** **fixed**, deviation D-14 (owner, 2026-11-07) (`crates/openexr-core/src/
   chunk_write.rs`); checked by `chunk_write::tests::files_rewrite_as_the_cpp_library_wrote_them`
   on lineOrder_decreasing.exr, by the heavy tier on the wheel's decreasing scanline and
@@ -209,7 +209,7 @@ section. An entry says:
 - **Upstream:** `exr_encoding_run` zeroes `packed_bytes` before packing; with no
   `convert_and_pack_fn` it checks the caller's packed buffer but never sets `packed_bytes`
   again, so the compress stage is skipped and the chunk is written with 0 bytes of data
-  (`src/lib/OpenEXRCore/encoding.c:293-315`, `331-361` @ v3.5.3).
+  (`src/lib/OpenEXRCore/encoding.c:293-315`, `331-361` @ v3.5.5).
 - **Who notices:** callers who pack the chunk themselves and leave the pack stage unset; the
   file they write has an empty chunk in its place.
 - **A fix:** after the check passes, take the channels' packed size as the chunk's, so the
@@ -223,7 +223,7 @@ section. An entry says:
 - **Upstream:** `exr_write_tile_chunk_info` clips the last tiles of a row or column against
   the data window, which is the size of level 0, so a tile at the edge of a smaller mipmap or
   ripmap level keeps the whole tile size (`src/lib/OpenEXRCore/chunk.c:2005-2027` @ v3.5.3);
-  `exr_read_tile_chunk_info` clips against the level's own size (`chunk.c:1175-1193`).
+  `exr_read_tile_chunk_info` clips against the level's own size (`chunk.c:1178-1196`).
 - **Who notices:** writers of mipmapped or ripmapped tiled parts through Core: the chunk info
   of such tiles is too large, the encode pipeline packs a whole tile, and the file written
   does not read back (the reader refuses the chunk's sizes).
@@ -236,7 +236,7 @@ section. An entry says:
 ### I-22. DWA's quantizer counts bits differently on Windows
 
 - **Upstream:** `countSetBits` is `__builtin_popcount` where `__has_builtin` reports it, and
-  otherwise a multiply trick (`src/lib/OpenEXRCore/internal_dwa_encoder.h:266-288` @ v3.5.3).
+  otherwise a multiply trick (`src/lib/OpenEXRCore/internal_dwa_encoder.h:266-288` @ v3.5.5).
   MSVC has no `__has_builtin` (checked with MSVC 19.44, the Windows wheel's compiler), so the
   Windows wheel takes the trick, which loses bit 15 of its argument. The quantizer's rounded
   candidate `(abssrc + npow2) & mask` can reach 0x8000 or more (a negative half) for a
@@ -280,7 +280,7 @@ section. An entry says:
   `get_qcc`, which answers the QCD itself when there is none, never NULL, so the step goes to
   the QCD (`external/OpenJPH/src/core/codestream/ojph_params.cpp:2029-2036` @ OpenJPH 0.32.0).
   OpenEXRCore's LJ2K encoder sets the Y step on the QCD, then the Cb and the Cr steps on
-  components 1 and 2 (`src/lib/OpenEXRCore/internal_ht.cpp:819-841` @ v3.5.3), so every
+  components 1 and 2 (`src/lib/OpenEXRCore/internal_ht.cpp:811-833` @ v3.5.5), so every
   component is quantized with the Cr step, and the Y and Cb steps are never used.
 - **Who notices:** writers of LJ2K files: the luminance is quantized more coarsely than
   intended (the Cr step is the Y step divided by `sqrt (2.4756 / 3)`, about 1.1).
@@ -293,7 +293,7 @@ section. An entry says:
 - **Upstream:** the significance propagation pass of `ojph_decode_codeblock64` sets a new
   sample to `ui64 val = 3u << (p - 2)`, whose shift is of a 32-bit `unsigned`; with `p` up to
   62 the count is often 32 or more, which C leaves undefined and x86-64's `shl` takes modulo
-  32 (`external/OpenJPH/src/core/coding/ojph_block_decoder64.cpp:1549` @ OpenJPH 0.32.0).
+  32 (`external/OpenJPH/src/core/coding/ojph_block_decoder64.cpp:1549` @ OpenJPH 0.33.0).
 - **Who notices:** readers of HTJ2K codeblocks of more than 30 bit planes that carry a SigProp
   pass; OpenJPH's encoder, and so OpenEXR, writes the cleanup pass only.
 - **A fix:** `3ULL << (p - 2)`. It changes no file OpenEXR writes; it waits for the owner.
@@ -303,7 +303,7 @@ section. An entry says:
 ### I-26. OpenJPH shifts by 31 - K_max in 32 bits
 
 - **Upstream:** an irreversible subband's step is divided by `(float)(1u << (31 - K_max))`
-  (`external/OpenJPH/src/core/codestream/ojph_subband.cpp:117-221` @ OpenJPH 0.32.0); a
+  (`external/OpenJPH/src/core/codestream/ojph_subband.cpp:117-221` @ OpenJPH 0.33.0); a
   `K_max` over 31 shifts by 32 or more, which C leaves undefined and x86-64's `shl` takes
   modulo 32.
 - **Who notices:** readers of crafted irreversible HTJ2K codestreams; OpenEXR's `K_max` is at
@@ -314,7 +314,7 @@ section. An entry says:
 
 - **Upstream:** the planar loop of `ht_apply_impl` skips codestream component `c` when
   `encode->channels[c].height` is 0, a file channel's index used for a codestream component's
-  (`src/lib/OpenEXRCore/internal_ht.cpp:945-947` @ v3.5.3); with R, G and B reordered first,
+  (`src/lib/OpenEXRCore/internal_ht.cpp:948-950` @ v3.5.5); with R, G and B reordered first,
   the two differ, and a component could be skipped, or not, by another channel's height.
 - **Who notices:** writers of subsampled HTJ2K parts with RGB channels and a channel of no rows
   in a chunk; the decoder checks the file channel.
@@ -324,7 +324,7 @@ section. An entry says:
 
 - **Upstream:** `comment_exchange::set_string` refuses a string longer than 65531 bytes by
   testing `len`, the object's previous length, instead of the new string's
-  (`external/OpenJPH/src/core/codestream/ojph_params.cpp:480-489` @ OpenJPH 0.32.0), so a
+  (`external/OpenJPH/src/core/codestream/ojph_params.cpp:497-506` @ OpenJPH 0.33.0), so a
   longer string is taken and its length truncated to 16 bits.
 - **Who notices:** no one through OpenEXR, whose comment is short.
 - **Status:** matched (`crates/openexr-openjph/src/codestream.rs`); listed for the owner's
@@ -336,7 +336,7 @@ section. An entry says:
   compress (`skip_sample_count_table_compression` unset), it points the packed buffer at the
   freshly allocated `packed_sample_count_table`, compresses that uninitialized buffer into the
   compressed buffer (which the data's compression then overwrites), and leaves
-  `packed_sample_count_bytes` as it was (`src/lib/OpenEXRCore/compression.c:558-622` @ v3.5.3);
+  `packed_sample_count_bytes` as it was (`src/lib/OpenEXRCore/compression.c:558-622` @ v3.5.5);
   the chunk is written with no table. "This is never called in regular c++ usage": the C++
   library compresses the table itself and skips this.
 - **Who notices:** writers of compressed deep files through Core alone, whose files do not read
@@ -357,9 +357,9 @@ section. An entry says:
   (2) when it does not, since `ReplaceFileW` replaces only an existing file. `exr_finish` then
   returns `EXR_ERR_FILE_ACCESS` ("Unable to rename temporary file to final destination") and
   leaves the temporary file behind (`src/lib/OpenEXRCore/internal_win32_file_impl.h:117-153`
-  @ v3.5.3; both cases checked on Windows 11 by calling `ReplaceFileW` with upstream's handle
+  @ v3.5.5; both cases checked on Windows 11 by calling `ReplaceFileW` with upstream's handle
   and share mode). On Linux `rename` succeeds, but a failure is reported with
-  `strerror (rv)`, `rv` being 0 ("Success": `internal_posix_file_impl.h:68-94`).
+  `strerror (rv)`, `rv` being 0 ("Success": `internal_posix_file_impl.h:79-105`).
 - **Who notices:** writers of Core's files on Windows who ask for a temporary file; the C++
   library writes through its own streams and does not.
 - **A fix:** close the file, then rename it over the file name, and report the rename's own
@@ -374,7 +374,7 @@ section. An entry says:
 
 - **Upstream:** `exr_read_tile_chunk_info` refuses a deep tile's unpacked size with
   "invalid unpacked size %" PRId64 but passes `ddata[1]`, the packed size, for it
-  (`src/lib/OpenEXRCore/chunk.c:1412-1425` @ v3.5.3).
+  (`src/lib/OpenEXRCore/chunk.c:1415-1428` @ v3.5.5).
 - **Who notices:** readers of corrupt deep tiled files, in the error text.
 - **A fix:** print `ddata[2]`.
 - **Status:** **fixed**, deviation D-3 (owner, 2026-11-07) (`crates/openexr-core/src/chunk_info.rs`),
@@ -384,7 +384,7 @@ section. An entry says:
 
 - **Upstream:** `print_attr` has no case for `EXR_ATTR_BYTES` or `EXR_ATTR_DEEP_IMAGE_STATE`,
   so valid attributes of both types print as `<ERROR Unknown type 'bytes'>`
-  (`src/lib/OpenEXRCore/debug.c:258-260` @ v3.5.3).
+  (`src/lib/OpenEXRCore/debug.c:258-260` @ v3.5.5).
 - **Who notices:** readers of `exr_print_context_info (f, 1)` for parts with such attributes.
 - **A fix:** print a bytes attribute as `%zu bytes`, with ` hint '%s'` when it has a type
   hint, and a deep image state as `%d (%s)` with the names of `Imf::DeepImageState` (messy,
@@ -395,9 +395,9 @@ section. An entry says:
 ### I-10. Three error messages are garbled
 
 - **Upstream:** `exr_read_scanline_chunk_info` reports "Preparing read scanline ..." and,
-  twice, "Preparing to scanline ..." (`src/lib/OpenEXRCore/chunk.c:977`, `1034`, `1069`), and
+  twice, "Preparing to scanline ..." (`src/lib/OpenEXRCore/chunk.c:977`, `1037`, `1072`), and
   `exr_attr_set_string` reports "Part type attribute must be implicitly only when adding a
-  part" (`part_attr.c:2056`) @ v3.5.3.
+  part" (`part_attr.c:2056`) @ v3.5.5.
 - **Who notices:** readers of the error text.
 - **A fix:** "Preparing to read scanline ..." and "Part type attribute must be set
   implicitly, only when adding a part".
@@ -411,7 +411,7 @@ section. An entry says:
 - **Upstream:** `exr_decoding_choose_default_routines` reports an unsupported output size or
   type "for channel %c (%s)", passing the channel's index `c` as an `int`: `%c` prints the byte
   of that value, a control character for the first channels
-  (`src/lib/OpenEXRCore/decoding.c:403`, `414` @ v3.5.3).
+  (`src/lib/OpenEXRCore/decoding.c:403`, `414` @ v3.5.5).
 - **Who notices:** readers of the error text for a channel set up with a bad
   `user_bytes_per_element` or `user_data_type`.
 - **A fix:** print the index with `%d`.
@@ -422,7 +422,7 @@ section. An entry says:
 
 - **Upstream:** `exr_encoding_run` reports an unsupported input size or type "for channel %c
   (%s)", passing the channel's index `c` as an `int`, as I-13 does on the decode side
-  (`src/lib/OpenEXRCore/encoding.c:268-287` @ v3.5.3).
+  (`src/lib/OpenEXRCore/encoding.c:268-287` @ v3.5.5).
 - **Who notices:** readers of the error text for a channel set up with a bad
   `user_bytes_per_element` or `user_data_type`.
 - **A fix:** print the index with `%d`.
@@ -447,10 +447,10 @@ section. An entry says:
 ### I-32. Each build leaves out a SIMD kernel the other takes
 
 - **Upstream:** ZIP's SSE4.1 `reconstruct` is built only with `__SSE4_1__` or MSVC
-  (src/lib/OpenEXRCore/internal_zip.c:23-26, 49-94 @ v3.5.3), so GCC's x86-64 build, the
+  (src/lib/OpenEXRCore/internal_zip.c:23-26, 49-94 @ v3.5.5), so GCC's x86-64 build, the
   Linux wheel's, runs the scalar loop; the ZSTD codec's AVX2 unshuffle and delta decode are
   built only by GCC (src/lib/OpenEXRCore/internal_zstd_shuffle.c:75-300,
-  internal_zstd_delta.c:63-276 @ v3.5.3), so MSVC's build, the Windows wheel's, runs them
+  internal_zstd_delta.c:63-276 @ v3.5.5), so MSVC's build, the Windows wheel's, runs them
   scalar on every CPU.
 - **Who notices:** no one in the results: the kernels compute the scalar loops' bytes
   (integer prefix sums, byte shuffles and deltas). Only the time differs.
@@ -462,7 +462,7 @@ section. An entry says:
 
 - **Upstream:** the reversible lifting shifts by ATK-Eatk, a byte read from the codestream's
   ATK segment (`param_atk::read`, `external/OpenJPH/src/core/codestream/ojph_params.cpp`
-  @ OpenJPH 0.32.0), and nothing bounds it. At or past a sample's width, SSE2's and AVX2's
+  @ OpenJPH 0.33.0), and nothing bounds it. At or past a sample's width, SSE2's and AVX2's
   kernels (`ojph_transform_sse2.cpp`, `ojph_transform_avx2.cpp`) shift the special cases
   (`a == 1`, `a == -1`) with intrinsics: `_mm_srai_epi32` and `_mm256_srai_epi32` fill with the
   sign past 31, and the 64-bit `sse2_mm_srai_epi64` and `avx2_mm256_srai_epi64` give 0 past 63.
@@ -487,13 +487,13 @@ section. An entry says:
 - **Upstream:** when a chunk is uncompressed and every channel goes to the caller in the
   file's type, `exr_decoding_choose_default_routines` reads it straight into the caller's
   buffers (`read_uncompressed_direct`, src/lib/OpenEXRCore/decoding.c:92-150, chosen at
-  485-495 @ v3.5.3), every line of the chunk: `user_line_begin_skip` and
+  485-495 @ v3.5.5), every line of the chunk: `user_line_begin_skip` and
   `user_line_end_ignore`, which every unpacker honours, are not looked at.
 - **Who notices:** a Core caller who sets the skips on a chunk of more than one line with no
   compression: an uncompressed tile (scanline chunks of `NO_COMPRESSION` hold one line). The
   C++ library never does: it sets the skips only on scanline chunks and reads part of a tiled
   part through a buffered row of tiles (`InputFile::Data::bufferedReadPixels`,
-  src/lib/OpenEXR/ImfInputFile.cpp:537-618 @ v3.5.3). The lines outside the skips are written
+  src/lib/OpenEXR/ImfInputFile.cpp:537-618 @ v3.5.5). The lines outside the skips are written
   too.
 - **A fix:** start at `user_line_begin_skip` and stop `user_line_end_ignore` lines early, as
   the unpackers do.
@@ -504,8 +504,8 @@ section. An entry says:
 ### I-35. Core cannot write a deep tile without samples
 
 - **Upstream:** `exr_write_tile_chunk` and `exr_write_deep_tile_chunk` refuse a chunk without
-  packed data (`if (!packed_data || packed_size == 0)`, src/lib/OpenEXRCore/chunk.c:2161-2167
-  @ v3.5.3), where the scanline writer refuses only a size without data (lines 1710-1716). A
+  packed data (`if (!packed_data || packed_size == 0)`, src/lib/OpenEXRCore/chunk.c:2160-2166
+  @ v3.5.5), where the scanline writer refuses only a size without data (lines 1710-1716). A
   deep tile whose pixels all hold no samples has no packed data.
 - **Who notices:** writers of deep tiled files through Core: such a tile cannot be written, so
   neither can the file, though the C++ library writes it (with its own writer) and Core reads
@@ -520,7 +520,7 @@ section. An entry says:
 
 - **Upstream:** `uncompress_b44_impl` decodes each channel's 4-by-4 blocks into a scratch
   buffer of whole channels, then copies each line of each channel from it to the chunk's
-  lines (src/lib/OpenEXRCore/internal_b44.c:522-657 @ v3.5.3).
+  lines (src/lib/OpenEXRCore/internal_b44.c:522-657 @ v3.5.5).
 - **Who notices:** no one in the results; it costs a second pass over every chunk, and the
   scratch buffer's memory traffic, which grows with the threads decoding at once.
 - **A fix:** for a chunk whose channels are all unsampled (each of the chunk's lines), walk
@@ -537,7 +537,7 @@ section. An entry says:
 
 - **Upstream:** `DwaCompressor_uncompress` inflates all of a chunk's unknown, AC, DC and RLE
   data, decodes every channel into its planar buffers and copies them to the chunk's lines
-  (src/lib/OpenEXRCore/internal_dwa_compressor.h @ v3.5.3), then the unpack stage copies the
+  (src/lib/OpenEXRCore/internal_dwa_compressor.h @ v3.5.5), then the unpack stage copies the
   channels the caller gave a buffer for. The whole chunk is read from the file first.
 - **Who notices:** whoever reads a few channels of many: reading RGBA from a 64-channel frame
   costs as much as reading all of it, and a chunk's intermediate buffers (megabytes) are
@@ -574,7 +574,7 @@ section. An entry says:
 - **Upstream:** `exr_attr_string_create_with_length` with NULL data and a positive length
   allocates `len + 1` bytes but zeroes only `len` of them (`memset (outs, 0, len)`), so the
   byte at `str[len]` is whatever the allocator returned
-  (`src/lib/OpenEXRCore/string.c:132-139` @ v3.5.3). `exr_attr_string_set_with_length` zeroes
+  (`src/lib/OpenEXRCore/string.c:132-139` @ v3.5.5). `exr_attr_string_set_with_length` zeroes
   all `len + 1` (line 221).
 - **Who notices:** code that reads such a string as a C string (`%s`, `strcmp`) past its
   `length` bytes; Core itself creates them only to fill them right away.
@@ -587,12 +587,12 @@ section. An entry says:
 - **Upstream:** the attribute constructors take a pointer and a count and copy (or keep) that
   many elements: `exr_attr_float_vector_create`/`_init_static`
   (`src/lib/OpenEXRCore/float_vector.c:61-127`), `exr_attr_bytes_create` (hint and data,
-  `bytes.c:70-101`) and `exr_attr_preview_create` (`preview.c:54-76`) @ v3.5.3, and the
+  `bytes.c:70-101`) and `exr_attr_preview_create` (`preview.c:54-76`) @ v3.5.5, and the
   setters that copy into an attribute of the same size: `exr_attr_set_bytes`,
   `exr_attr_set_float_vector`, `exr_attr_set_preview` and `exr_attr_set_string_vector`
   (`part_attr.c:1294-1405`, `1612-1702`, `1882-1976`, `2156-2279`). An array with fewer
   elements is read past its end. Likewise `exr_read_chunk` and `exr_read_deep_chunk`
-  (`chunk.c:1516-1672`) write past the end of a buffer smaller than the chunk.
+  (`chunk.c:1519-1675`) write past the end of a buffer smaller than the chunk.
 - **Who notices:** callers passing a count larger than their array; C cannot tell.
 - **The port:** the array is a slice, so its length is known; a slice shorter than the count
   is refused with `EXR_ERR_INVALID_ARGUMENT` and its default message.
@@ -602,7 +602,7 @@ section. An entry says:
 
 - **Upstream:** `attr_init` zeroes an `EXR_ATTR_M44D` value as an `exr_attr_m44f_t`, 64 of its
   128 bytes; the last eight doubles are what `alloc_fn` returned
-  (`src/lib/OpenEXRCore/attributes.c:126-130` @ v3.5.3).
+  (`src/lib/OpenEXRCore/attributes.c:126-130` @ v3.5.5).
 - **Who notices:** a caller that reads an m44d attribute it added before setting it; parsed
   attributes are filled from the file.
 - **The port:** zeroes all sixteen doubles.
@@ -612,7 +612,7 @@ section. An entry says:
 
 - **Upstream:** `exr_attr_set_channels` finds the attribute by name and, without checking its
   type, destroys `attr->chlist` and stores a channel list there
-  (`src/lib/OpenEXRCore/part_attr.c:1446-1466` @ v3.5.3). On an attribute of another type
+  (`src/lib/OpenEXRCore/part_attr.c:1446-1466` @ v3.5.5). On an attribute of another type
   that union member is another value read as a pointer: memory Core does not own is freed and
   written.
 - **Who notices:** callers setting a channel list under a name already used by another type.
@@ -624,7 +624,7 @@ section. An entry says:
 
 - **Upstream:** `exr_attr_set_user` adds a missing attribute with
   `exr_attr_list_add_by_type` and then uses `attr->opaque` whatever the add returned
-  (`src/lib/OpenEXRCore/part_attr.c:2531-2557` @ v3.5.3). After a failed add `attr` is NULL;
+  (`src/lib/OpenEXRCore/part_attr.c:2531-2557` @ v3.5.5). After a failed add `attr` is NULL;
   with a built-in type name (`"int"`, `"box2i"`, ...) the attribute is not opaque and the
   union member read as `opaque` is another value.
 - **Who notices:** callers passing an invalid name or type, or a built-in type name.
@@ -637,7 +637,7 @@ section. An entry says:
 - **Upstream:** `copy_attr`, under `exr_copy_unset_attributes`, adds a source attribute named
   `compression`, `dataWindow`, `displayWindow` or `lineOrder` with the source's type, and
   reads its value as that name's type to update the part (`srca->uc`, `*(srca->box2i)`)
-  whatever the type is (`src/lib/OpenEXRCore/part_attr.c:257-325` @ v3.5.3); a copied
+  whatever the type is (`src/lib/OpenEXRCore/part_attr.c:257-325` @ v3.5.5); a copied
   `tiles` is read as a tile descriptor by `internal_exr_compute_tile_information` after the
   loop (line 577). A write
   context can hold such an attribute: `exr_attr_set_int (f, 0, "compression", 1)` adds an int
@@ -651,7 +651,7 @@ section. An entry says:
 ### U-7. A tile index past 2^31 within its level
 
 - **Upstream:** `validate_and_compute_tile_chunk_off` adds `tiley * numx + tilex` to the chunk
-  offset in `int` (`src/lib/OpenEXRCore/chunk.c:109` and `170` @ v3.5.3), which overflows for
+  offset in `int` (`src/lib/OpenEXRCore/chunk.c:109` and `170` @ v3.5.5), which overflows for
   a level of more than 2^31 tiles; it then checks only `chunkoff >= chunk_count`. A header
   whose chunk count wrapped (I-4) can pass a negative offset, and the chunk table is read
   before its start.
@@ -663,7 +663,7 @@ section. An entry says:
 ### U-8. States header validation already excludes
 
 - **Upstream:** `read_and_validate_chunk_leader` divides by the part's lines per chunk
-  (`src/lib/OpenEXRCore/chunk.c:381` @ v3.5.3), a hardware trap for 0, and
+  (`src/lib/OpenEXRCore/chunk.c:381` @ v3.5.5), a hardware trap for 0, and
   `validate_and_compute_tile_chunk_off` indexes the tile level arrays by levels it has only
   compared with the level counts (lines 37-160). Header parsing and the tile information
   never leave 0 lines per chunk, nor arrays shorter than the counts.
@@ -702,7 +702,7 @@ section. An entry says:
 - **Upstream:** `internal_rle_compress` (behind `exr_rle_compress_buffer` and the RLE
   compressor) checks the output size only after writing each run, so the run that crosses
   the end of the buffer, up to 128 bytes, is written past it
-  (`src/lib/OpenEXRCore/internal_rle.c:17-63` @ v3.5.3); the size it returns is then larger
+  (`src/lib/OpenEXRCore/internal_rle.c:17-63` @ v3.5.5); the size it returns is then larger
   than the buffer.
 - **Who notices:** callers of `exr_rle_compress_buffer` with a buffer smaller than the coded
   data; the RLE compressor's buffer is sized for its input (Phase 6 will say how much).
@@ -713,7 +713,7 @@ section. An entry says:
 ### U-11. exr_chunk_default_initialize divides by a zero tile size
 
 - **Upstream:** `exr_chunk_default_initialize` divides by the tile width and height
-  (`src/lib/OpenEXRCore/chunk.c:796-797` @ v3.5.3), which a write or temporary context can
+  (`src/lib/OpenEXRCore/chunk.c:796-797` @ v3.5.5), which a write or temporary context can
   hold as 0 (`exr_set_tile_descriptor` stores any size); the division traps.
 - **Who notices:** callers of the chunk initializer (the C++ library's compressors among
   them) on a part with a zero tile size.
@@ -726,7 +726,7 @@ section. An entry says:
   strides, without bounds, and writes the packed buffer by the channels' sizes; the RLE stage
   and the write stage read the packed and compressed buffers by `packed_bytes` and
   `compressed_bytes` (`src/lib/OpenEXRCore/pack.c:20-188`, `internal_rle.c:93-124`,
-  `encoding.c:31-94` @ v3.5.3). A layout that reaches outside the caller's memory reads
+  `encoding.c:31-94` @ v3.5.5). A layout that reaches outside the caller's memory reads
   outside it, and a channel without a pointer is read through NULL.
 - **Who notices:** callers whose strides or buffers do not fit the chunk, or who change the
   pipeline's sizes or buffers between stages.
@@ -742,8 +742,8 @@ section. An entry says:
 ### U-13. DWA reads past its AC buffer, and trusts its row layout
 
 - **Upstream:** `DwaCompressor_uncompress` checks the AC count against the AC buffer only when
-  the chunk has compressed AC data (`src/lib/OpenEXRCore/internal_dwa_compressor.h:959-967`
-  @ v3.5.3); a chunk that claims AC values without any makes the lossy decoders read the
+  the chunk has compressed AC data (`src/lib/OpenEXRCore/internal_dwa_compressor.h:978-986`
+  @ v3.5.5); a chunk that claims AC values without any makes the lossy decoders read the
   buffer as far as the count says, past its end (`internal_dwa_decoder.h:138`). The decoders
   and the RLE and UNKNOWN copies write each channel's rows where the row layout puts them,
   without checking them against the unpacked buffer (`internal_dwa_decoder.h:590-776`,
@@ -759,7 +759,7 @@ section. An entry says:
 
 - **Upstream:** `DwaCompressor_compress` stores the result of `DwaCompressor_initializeBuffers`
   and overwrites it with the next call's before checking it
-  (`src/lib/OpenEXRCore/internal_dwa_compressor.h:260-273` @ v3.5.3), so a chunk whose AC, DC,
+  (`src/lib/OpenEXRCore/internal_dwa_compressor.h:260-274` @ v3.5.5), so a chunk whose AC, DC,
   RLE or planar buffers could not be allocated is compressed through NULL pointers.
 - **Who notices:** writers of DWAA/DWAB chunks too large for the memory at hand.
 - **The port:** returns the allocation's `EXR_ERR_OUT_OF_MEMORY`. Every read and write the
@@ -797,7 +797,7 @@ section. An entry says:
 
 - **Upstream:** the HT block decoders decode rows in pairs and write the second row of the last
   pair even when the codeblock's height is odd
-  (`external/OpenJPH/src/core/coding/ojph_block_decoder32.cpp:1155-1309` @ OpenJPH 0.32.0, and
+  (`external/OpenJPH/src/core/coding/ojph_block_decoder32.cpp:1155-1309` @ OpenJPH 0.33.0, and
   `ojph_block_decoder64.cpp:1203-1312`); the codeblock's buffer is `stride * nominal height`
   (`ojph_codeblock.cpp:72-112`), so a codeblock of the nominal height with an odd one (1, with
   precincts of 2 rows at a level) writes a row into the next allocation of the codestream.
@@ -826,7 +826,7 @@ section. An entry says:
   513 bytes (`e_val`, `cx_val`), two samples a byte plus one; for a codeblock 1024 samples wide
   the first row writes the 514th byte and the next rows read it, and the 514th byte of `cx_val`
   is read without being written
-  (`external/OpenJPH/src/core/coding/ojph_block_encoder.cpp:542-1023` @ OpenJPH 0.32.0).
+  (`external/OpenJPH/src/core/coding/ojph_block_encoder.cpp:542-1023` @ OpenJPH 0.33.0).
 - **Who notices:** writers of codestreams with 1024-wide codeblocks; OpenEXR's are 128 wide.
 - **The port:** gives the arrays room for it, zeroed, which is what the bytes would hold if
   nothing else wrote them.
@@ -836,7 +836,7 @@ section. An entry says:
 
 - **Upstream:** `codeblock_fun::init` sets `tx_to_cb64` to NULL for an irreversible
   codeblock (`external/OpenJPH/src/core/codestream/ojph_codeblock_fun.cpp:147-341`
-  @ OpenJPH 0.32.0), and `codeblock::push` calls it for one whose precision exceeds 32 bits.
+  @ OpenJPH 0.33.0), and `codeblock::push` calls it for one whose precision exceeds 32 bits.
 - **Who notices:** writers of irreversible codestreams of more than 30 bit planes; OpenEXR's
   lossy components are coded in 32 bits.
 - **The port:** refuses the codeblock (an OpenJPH error), which Core reports as
@@ -847,11 +847,11 @@ section. An entry says:
 
 - **Upstream:** in a write context (`EXR_CONTEXT_WRITE`), `exr_get_chunk_table` and
   `exr_validate_chunk_table` take the context's lock (`EXR_LOCK_WRITE_AND_DEFINE_PART`) and
-  return without releasing it (`src/lib/OpenEXRCore/part.c:447-502` @ v3.5.3), so the next call
+  return without releasing it (`src/lib/OpenEXRCore/part.c:447-502` @ v3.5.5), so the next call
   that locks deadlocks on Linux (a default pthread mutex) and recurses on Windows (a critical
   section); `exr_get_file_name` releases the lock without having taken it (`context.c:410-424`),
   undefined for both; and `exr_write_tile_chunk_info` keeps it when refusing a level above 255
-  (`chunk.c:2037-2043`), which the level checks before it make unreachable.
+  (`chunk.c:2036-2042`), which the level checks before it make unreachable.
 - **Who notices:** callers of those functions on a context being written, from any thread.
 - **The port:** has no locks: a context is borrowed (`&mut` to write), so these calls neither
   deadlock nor release anything.
@@ -862,7 +862,7 @@ section. An entry says:
 
 - **Upstream:** the AVX-512 block encoder's `mel_emit_bit` and `vlc_encode`
   (`external/OpenJPH/src/core/coding/ojph_block_encoder_avx512.cpp`), and the AVX2 encoder's
-  `mel_emit_bits`, `vlc_drain` and `ms_drain` (`ojph_block_encoder_avx2.cpp`) @ OpenJPH 0.32.0,
+  `mel_emit_bits`, `vlc_drain` and `ms_drain` (`ojph_block_encoder_avx2.cpp`) @ OpenJPH 0.33.0,
   store into their buffers with no bound check; the buffers are sized "more than enough" (MEL
   192, VLC 2880, MagSgn 17477 bytes for 4096 samples), so no codeblock reaches the end.
 - **Who notices:** no one with a valid codeblock; no OpenEXR codeblock comes near the sizes.

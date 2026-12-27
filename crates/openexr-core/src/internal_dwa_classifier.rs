@@ -2,7 +2,7 @@
 // Copyright Contributors to the OpenEXR Project.
 
 //! Port of `internal_dwa_classifier.h` (src/lib/OpenEXRCore/internal_dwa_classifier.h:1-192
-//! @ v3.5.3): the rules that give each channel, by the suffix of its name and its type, a
+//! @ v3.5.5): the rules that give each channel, by the suffix of its name and its type, a
 //! compression scheme and a place in a color set.
 
 use std::borrow::Cow;
@@ -45,7 +45,7 @@ const fn rule(
 
 use CompressorScheme::{LossyDct as LOSSY, Rle as RLE};
 
-/// `sDefaultChannelRules` (src/lib/OpenEXRCore/internal_dwa_classifier.h:27-42 @ v3.5.3).
+/// `sDefaultChannelRules` (src/lib/OpenEXRCore/internal_dwa_classifier.h:27-42 @ v3.5.5).
 pub(crate) static DEFAULT_CHANNEL_RULES: [Classifier; 15] = [
     rule(b"R", LOSSY, PIXEL_HALF, 0, false),
     rule(b"R", LOSSY, PIXEL_FLOAT, 0, false),
@@ -64,7 +64,7 @@ pub(crate) static DEFAULT_CHANNEL_RULES: [Classifier; 15] = [
     rule(b"A", RLE, PIXEL_FLOAT, -1, false),
 ];
 
-/// `sLegacyChannelRules` (src/lib/OpenEXRCore/internal_dwa_classifier.h:44-69 @ v3.5.3).
+/// `sLegacyChannelRules` (src/lib/OpenEXRCore/internal_dwa_classifier.h:44-69 @ v3.5.5).
 pub(crate) static LEGACY_CHANNEL_RULES: [Classifier; 25] = [
     rule(b"r", LOSSY, PIXEL_HALF, 0, true),
     rule(b"r", LOSSY, PIXEL_FLOAT, 0, true),
@@ -97,7 +97,7 @@ fn corrupt() -> Error {
     Error::bare(ErrorCode::CorruptChunk)
 }
 
-/// Port of `Classifier_read` (src/lib/OpenEXRCore/internal_dwa_classifier.h:80-142 @ v3.5.3):
+/// Port of `Classifier_read` (src/lib/OpenEXRCore/internal_dwa_classifier.h:80-142 @ v3.5.5):
 /// one rule from the front of `input` (upstream's `*ptr` and `*size`), which is advanced past
 /// it. The suffix is at most 128 bytes and its terminating NUL, then a byte of color index,
 /// scheme and case flag, and a byte of pixel type.
@@ -159,7 +159,7 @@ pub(crate) fn classifier_read(input: &mut &[u8]) -> Result<Classifier, Error> {
 }
 
 /// Port of `Classifier_match` (src/lib/OpenEXRCore/internal_dwa_classifier.h:144-156
-/// @ v3.5.3). The case-insensitive comparison (`_stricmp` or `strcasecmp`) folds ASCII
+/// @ v3.5.5). The case-insensitive comparison (`_stricmp` or `strcasecmp`) folds ASCII
 /// letters, as the C library does in the "C" locale.
 pub(crate) fn classifier_match(me: &Classifier, suffix: &[u8], type_: u16) -> bool {
     if me.type_ != type_ {
@@ -171,13 +171,13 @@ pub(crate) fn classifier_match(me: &Classifier, suffix: &[u8], type_: u16) -> bo
     suffix == &me.suffix[..]
 }
 
-/// Port of `Classifier_size` (src/lib/OpenEXRCore/internal_dwa_classifier.h:158-162 @ v3.5.3).
+/// Port of `Classifier_size` (src/lib/OpenEXRCore/internal_dwa_classifier.h:158-162 @ v3.5.5).
 pub(crate) fn classifier_size(me: &Classifier) -> u64 {
     me.suffix.len() as u64 + 1 + 2
 }
 
 /// Port of `Classifier_write` (src/lib/OpenEXRCore/internal_dwa_classifier.h:164-183
-/// @ v3.5.3): the rule at the front of `out`; returns the bytes written.
+/// @ v3.5.5): the rule at the front of `out`; returns the bytes written.
 pub(crate) fn classifier_write(me: &Classifier, out: &mut [u8]) -> usize {
     let size_bytes = me.suffix.len() + 1;
     out[..me.suffix.len()].copy_from_slice(&me.suffix);
@@ -194,7 +194,7 @@ pub(crate) fn classifier_write(me: &Classifier, out: &mut [u8]) -> usize {
 }
 
 /// Port of `Classifier_find_suffix` (src/lib/OpenEXRCore/internal_dwa_classifier.h:185-192
-/// @ v3.5.3): the name after its last `.`, or the whole name.
+/// @ v3.5.5): the name after its last `.`, or the whole name.
 pub(crate) fn classifier_find_suffix(channel_name: &[u8]) -> &[u8] {
     match channel_name.iter().rposition(|&c| c == b'.') {
         Some(dot) => &channel_name[dot + 1..],

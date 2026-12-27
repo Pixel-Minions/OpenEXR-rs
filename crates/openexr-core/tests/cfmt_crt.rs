@@ -4,7 +4,7 @@
 //! `openexr_core::cfmt` against the platform C runtime (UCRT on Windows, glibc on Linux),
 //! called through `openexr_testkit::crt`. Every expected string comes from the C runtime.
 //!
-//! The formats are those Core's messages use (an inventory of `src/lib/OpenEXRCore` @ v3.5.3:
+//! The formats are those Core's messages use (an inventory of `src/lib/OpenEXRCore` @ v3.5.5:
 //! `%d %s %g %u %x %c %p %zu`, `PRIu64`/`PRId64`, `%08X`, `%02X`, `%ld`), plus their flags. The
 //! fast tier probes a few thousand values per format; `tests/heavy_cfmt_crt.rs` sweeps millions.
 
@@ -234,7 +234,7 @@ fn floats_match_the_c_runtime() {
 #[test]
 fn formats_with_several_arguments() {
     // The shape of Core's messages: text around several conversions
-    // (parse_header.c:775 @ v3.5.3).
+    // (parse_header.c:783 @ v3.5.5).
     let f = "Attribute '%s': Invalid size %d (exp '%s' size >= %ld)";
     let got = cfmt::sprintf(
         Crt::NATIVE,

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: BSD-2-Clause
 // Copyright (c) 2019, Aous Naman
 
-//! Port of `ojph_file.h` (external/OpenJPH/src/core/openjph/ojph_file.h:1-349 @ OpenJPH 0.32.0)
+//! Port of `ojph_file.h` (external/OpenJPH/src/core/openjph/ojph_file.h:1-349 @ OpenJPH 0.33.0)
 //! and `ojph_file.cpp` (external/OpenJPH/src/core/others/ojph_file.cpp:1-402
-//! @ OpenJPH 0.32.0): the files a codestream is read from and written to. OpenEXRCore reads
+//! @ OpenJPH 0.33.0): the files a codestream is read from and written to. OpenEXRCore reads
 //! from a `mem_infile` and writes to a buffer of its own; the files on disk are n/a.
 
 /// `infile_base::seek` and `outfile_base::seek`'s origins (`SEEK_SET`, `SEEK_CUR`,
@@ -16,7 +16,7 @@ pub enum Seek {
 }
 
 /// Port of `infile_base` (external/OpenJPH/src/core/openjph/ojph_file.h:266-284
-/// @ OpenJPH 0.32.0).
+/// @ OpenJPH 0.33.0).
 pub trait Infile {
     /// The bytes read into `buf`, up to its size.
     fn read(&mut self, buf: &mut [u8]) -> usize;
@@ -27,8 +27,8 @@ pub trait Infile {
 }
 
 /// Port of `mem_infile` (external/OpenJPH/src/core/openjph/ojph_file.h:308-344
-/// @ OpenJPH 0.32.0), with its functions (external/OpenJPH/src/core/others/ojph_file.cpp:337-393
-/// @ OpenJPH 0.32.0): a codestream in memory.
+/// @ OpenJPH 0.33.0), with its functions (external/OpenJPH/src/core/others/ojph_file.cpp:337-393
+/// @ OpenJPH 0.33.0): a codestream in memory.
 #[derive(Debug, Clone, Default)]
 pub struct MemInfile<'a> {
     data: &'a [u8],
@@ -91,7 +91,7 @@ impl Infile for MemInfile<'_> {
 }
 
 /// Port of `outfile_base` (external/OpenJPH/src/core/openjph/ojph_file.h:74-94
-/// @ OpenJPH 0.32.0).
+/// @ OpenJPH 0.33.0).
 pub trait Outfile {
     /// The bytes written of `buf`.
     fn write(&mut self, buf: &[u8]) -> usize;

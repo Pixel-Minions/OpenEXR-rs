@@ -2,7 +2,7 @@
 // Copyright Contributors to the OpenEXR Project.
 
 //! Port of `internal_dwa_decoder.h` (src/lib/OpenEXRCore/internal_dwa_decoder.h:1-782
-//! @ v3.5.3): the LOSSY_DCT decoder, of one channel or of a set of three color converted
+//! @ v3.5.5): the LOSSY_DCT decoder, of one channel or of a set of three color converted
 //! together.
 //!
 //! The AC and DC streams are XDR (little-endian) 16-bit values, held here as the values the
@@ -39,7 +39,7 @@ pub(crate) fn zeroed_rows(last_non_zero: i32) -> i32 {
     }
 }
 
-/// Port of `LossyDctDecoder` (src/lib/OpenEXRCore/internal_dwa_decoder.h:13-53 @ v3.5.3),
+/// Port of `LossyDctDecoder` (src/lib/OpenEXRCore/internal_dwa_decoder.h:13-53 @ v3.5.5),
 /// with `LossyDctDecoder_base_construct` (lines 266-295): the AC stream from where this
 /// decoder starts to its end, and the DC stream from where it starts.
 #[derive(Debug)]
@@ -56,7 +56,7 @@ pub(crate) struct LossyDctDecoder<'a> {
 
 impl<'a> LossyDctDecoder<'a> {
     /// `LossyDctDecoder_construct` and `LossyDctDecoderCsc_construct`
-    /// (src/lib/OpenEXRCore/internal_dwa_decoder.h:173-264 @ v3.5.3), whose channels are
+    /// (src/lib/OpenEXRCore/internal_dwa_decoder.h:173-264 @ v3.5.5), whose channels are
     /// given to [`Self::execute`].
     pub(crate) fn new(
         packed_ac: &'a [u16],
@@ -79,7 +79,7 @@ impl<'a> LossyDctDecoder<'a> {
     }
 
     /// Port of `LossyDctDecoder_unRleAc` (src/lib/OpenEXRCore/internal_dwa_decoder.h:109-169
-    /// @ v3.5.3): the AC run-length stream from `*curr_ac_comp` into the zeroed block; returns
+    /// @ v3.5.5): the AC run-length stream from `*curr_ac_comp` into the zeroed block; returns
     /// the zig-zag index of the last non-zero value (0 for a block of DC only).
     fn un_rle_ac(
         &mut self,
@@ -119,7 +119,7 @@ impl<'a> LossyDctDecoder<'a> {
     }
 
     /// Port of `LossyDctDecoder_execute` (src/lib/OpenEXRCore/internal_dwa_decoder.h:299-780
-    /// @ v3.5.3): the channels' blocks, decoded into their rows of `out`. `chan_data` holds one
+    /// @ v3.5.5): the channels' blocks, decoded into their rows of `out`. `chan_data` holds one
     /// channel, or the three of a color set (R, G, B).
     pub(crate) fn execute(
         &mut self,

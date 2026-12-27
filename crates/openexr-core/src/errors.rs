@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `openexr_errors.h` (src/lib/OpenEXRCore/openexr_errors.h:1-92 @ v3.5.3).
+//! Port of `openexr_errors.h` (src/lib/OpenEXRCore/openexr_errors.h:1-92 @ v3.5.5).
 //!
 //! Every function of Core returns an [`ExrResult`]; its value is one of [`ErrorCode`]'s.
 //! The message functions themselves live in `base.c`, so their ports are in [`crate::base`].
 
-/// Port of `exr_result_t` (src/lib/OpenEXRCore/openexr_errors.h:71-72 @ v3.5.3): the fixed-size
+/// Port of `exr_result_t` (src/lib/OpenEXRCore/openexr_errors.h:71-72 @ v3.5.5): the fixed-size
 /// return type of every function, separate from the code so that any integer can be passed.
 pub type ExrResult = i32;
 
-/// Port of `exr_error_code_t` (src/lib/OpenEXRCore/openexr_errors.h:30-69 @ v3.5.3), with the
+/// Port of `exr_error_code_t` (src/lib/OpenEXRCore/openexr_errors.h:30-69 @ v3.5.5), with the
 /// same values.
 #[repr(i32)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

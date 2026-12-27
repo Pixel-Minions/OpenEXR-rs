@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `preview.c` (src/lib/OpenEXRCore/preview.c:1-93 @ v3.5.3) and of
-//! `exr_attr_preview_t` (src/lib/OpenEXRCore/openexr_attr.h:332-340 @ v3.5.3).
+//! Port of `preview.c` (src/lib/OpenEXRCore/preview.c:1-93 @ v3.5.5) and of
+//! `exr_attr_preview_t` (src/lib/OpenEXRCore/openexr_attr.h:332-340 @ v3.5.5).
 
 // Ported ahead of its callers (attributes, header parsing: Phases 2-3).
 #![allow(dead_code)]
@@ -11,7 +11,7 @@ use crate::cfmt::Arg;
 use crate::context::{ContextCore, Error};
 use crate::errors::ErrorCode;
 
-/// Port of `exr_attr_preview_t` (src/lib/OpenEXRCore/openexr_attr.h:332-340 @ v3.5.3).
+/// Port of `exr_attr_preview_t` (src/lib/OpenEXRCore/openexr_attr.h:332-340 @ v3.5.5).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AttrPreview {
     pub(crate) width: u32,
@@ -55,7 +55,7 @@ impl AttrPreview {
 }
 
 impl ContextCore {
-    /// Port of `exr_attr_preview_init` (src/lib/OpenEXRCore/preview.c:14-50 @ v3.5.3).
+    /// Port of `exr_attr_preview_init` (src/lib/OpenEXRCore/preview.c:14-50 @ v3.5.5).
     pub(crate) fn attr_preview_init(
         &self,
         p: &mut AttrPreview,
@@ -80,7 +80,7 @@ impl ContextCore {
         Ok(())
     }
 
-    /// Port of `exr_attr_preview_create` (src/lib/OpenEXRCore/preview.c:54-76 @ v3.5.3). Pixels
+    /// Port of `exr_attr_preview_create` (src/lib/OpenEXRCore/preview.c:54-76 @ v3.5.5). Pixels
     /// shorter than `w * h * 4` bytes are refused (docs/improvements.md, U-2).
     pub(crate) fn attr_preview_create(
         &self,
@@ -113,7 +113,7 @@ impl ContextCore {
         Ok(())
     }
 
-    /// Port of `exr_attr_preview_destroy` (src/lib/OpenEXRCore/preview.c:80-93 @ v3.5.3).
+    /// Port of `exr_attr_preview_destroy` (src/lib/OpenEXRCore/preview.c:80-93 @ v3.5.5).
     pub(crate) fn attr_preview_destroy(&self, p: &mut AttrPreview) {
         *p = AttrPreview::default();
     }

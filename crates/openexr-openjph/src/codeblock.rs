@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: BSD-2-Clause
 // Copyright (c) 2019, Aous Naman
 
-//! Port of `ojph_codeblock.cpp` (external/OpenJPH/src/core/codestream/ojph_codeblock.cpp:1-268
-//! @ OpenJPH 0.32.0) and `ojph_codeblock.h`
-//! (external/OpenJPH/src/core/codestream/ojph_codeblock.h:1-129 @ OpenJPH 0.32.0), the decoding
+//! Port of `ojph_codeblock.cpp` (external/OpenJPH/src/core/codestream/ojph_codeblock.cpp:1-273
+//! @ OpenJPH 0.33.0) and `ojph_codeblock.h`
+//! (external/OpenJPH/src/core/codestream/ojph_codeblock.h:1-129 @ OpenJPH 0.33.0), the decoding
 //! side: a codeblock's samples, decoded from its coded data and pulled out line by line.
 
 use crate::base::Size;
@@ -22,7 +22,7 @@ const BUF32: u32 = 4;
 const BUF64: u32 = 8;
 
 /// Port of `coded_cb_header` (external/OpenJPH/src/core/codestream/ojph_codeblock.h:113-125
-/// @ OpenJPH 0.32.0): a codeblock's passes and coded data. `next_coded` holds the data with
+/// @ OpenJPH 0.33.0): a codeblock's passes and coded data. `next_coded` holds the data with
 /// `PREFIX_BUF_SIZE` bytes before it and `SUFFIX_BUF_SIZE` after.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct CodedCbHeader {
@@ -34,7 +34,7 @@ pub(crate) struct CodedCbHeader {
 }
 
 /// Port of `codeblock` (external/OpenJPH/src/core/codestream/ojph_codeblock.h:58-110
-/// @ OpenJPH 0.32.0). `coded_cb` is the index of its header in the subband's.
+/// @ OpenJPH 0.33.0). `coded_cb` is the index of its header in the subband's.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Codeblock {
     precision: u32,
@@ -108,8 +108,8 @@ impl Codeblock {
         }
     }
 
-    /// Port of `codeblock::push` (external/OpenJPH/src/core/codestream/ojph_codeblock.cpp:115-139
-    /// @ OpenJPH 0.32.0): a line, converted to sign and magnitude, the maximum kept. With
+    /// Port of `codeblock::push` (external/OpenJPH/src/core/codestream/ojph_codeblock.cpp:120-144
+    /// @ OpenJPH 0.33.0): a line, converted to sign and magnitude, the maximum kept. With
     /// 64-bit buffers an irreversible codeblock has no conversion (upstream's `tx_to_cb64` is
     /// NULL, and calling it crashes); the port refuses it (docs/improvements.md, U-20).
     pub(crate) fn push(&mut self, line: &LineBuf) -> OjphResult<()> {
@@ -154,7 +154,7 @@ impl Codeblock {
     }
 
     /// Port of `codeblock::encode`
-    /// (external/OpenJPH/src/core/codestream/ojph_codeblock.cpp:142-175 @ OpenJPH 0.32.0): the codeblock coded when a sample is significant.
+    /// (external/OpenJPH/src/core/codestream/ojph_codeblock.cpp:147-180 @ OpenJPH 0.33.0): the codeblock coded when a sample is significant.
     pub(crate) fn encode(&mut self, coded_cb: &mut CodedCbHeader) -> OjphResult<()> {
         if self.precision == BUF32 {
             let mv = self.max_val64[0] as u32;
@@ -193,7 +193,7 @@ impl Codeblock {
     }
 
     /// Port of `codeblock::recreate`
-    /// (external/OpenJPH/src/core/codestream/ojph_codeblock.cpp:178-187 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_codeblock.cpp:183-192 @ OpenJPH 0.33.0).
     pub(crate) fn recreate(&mut self, cb_size: Size, coded_cb: usize) {
         debug_assert!(cb_size.h * self.stride <= self.buf_size && cb_size.w <= self.stride);
         self.cb_size = cb_size;
@@ -204,7 +204,7 @@ impl Codeblock {
     }
 
     /// `encode_cb32` as `codeblock_fun::init` chooses it
-    /// (external/OpenJPH/src/core/codestream/ojph_codeblock_fun.cpp:225-260 @ OpenJPH 0.32.0):
+    /// (external/OpenJPH/src/core/codestream/ojph_codeblock_fun.cpp:225-260 @ OpenJPH 0.33.0):
     /// the AVX-512 encoder at `X86_CPU_EXT_LEVEL_AVX512`, the AVX2 one from
     /// `X86_CPU_EXT_LEVEL_AVX2`, else the generic one.
     #[allow(clippy::too_many_arguments)]
@@ -261,7 +261,7 @@ impl Codeblock {
     }
 
     /// `decode_cb32` as `codeblock_fun::init` chooses it
-    /// (external/OpenJPH/src/core/codestream/ojph_codeblock_fun.cpp:215-227 @ OpenJPH 0.32.0):
+    /// (external/OpenJPH/src/core/codestream/ojph_codeblock_fun.cpp:215-227 @ OpenJPH 0.33.0):
     /// the AVX2 decoder at `X86_CPU_EXT_LEVEL_AVX2` and above, the SSSE3 one from
     /// `X86_CPU_EXT_LEVEL_SSSE3`, else the generic one.
     #[allow(clippy::too_many_arguments)]
@@ -326,7 +326,7 @@ impl Codeblock {
     }
 
     /// Port of `codeblock::decode`
-    /// (external/OpenJPH/src/core/codestream/ojph_codeblock.cpp:190-226 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_codeblock.cpp:195-231 @ OpenJPH 0.33.0).
     pub(crate) fn decode(&mut self, coded_cb: &CodedCbHeader) -> OjphResult<()> {
         if let Some(buf) = coded_cb
             .next_coded
@@ -382,7 +382,7 @@ impl Codeblock {
     }
 
     /// Port of `codeblock::pull_line`
-    /// (external/OpenJPH/src/core/codestream/ojph_codeblock.cpp:230-266 @ OpenJPH 0.32.0). With 64-bit buffers, upstream points at the 64-bit sample
+    /// (external/OpenJPH/src/core/codestream/ojph_codeblock.cpp:235-271 @ OpenJPH 0.33.0). With 64-bit buffers, upstream points at the 64-bit sample
     /// `line_offset` of the line, a float line when irreversible, so its floats land at
     /// `2 line_offset` and its clearing covers `2 cb_size.w` floats; the port does the same,
     /// and refuses where that passes the line's storage (docs/improvements.md, U-18).

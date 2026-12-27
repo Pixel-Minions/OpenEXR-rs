@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `float_vector.c` (src/lib/OpenEXRCore/float_vector.c:1-143 @ v3.5.3) and of
-//! `exr_attr_float_vector_t` (src/lib/OpenEXRCore/openexr_attr.h:288-295 @ v3.5.3).
+//! Port of `float_vector.c` (src/lib/OpenEXRCore/float_vector.c:1-143 @ v3.5.5) and of
+//! `exr_attr_float_vector_t` (src/lib/OpenEXRCore/openexr_attr.h:288-295 @ v3.5.5).
 //!
 //! A static vector (`alloc_size` 0) points at the caller's array in C; here it holds a copy.
 
@@ -12,7 +12,7 @@
 use crate::context::{ContextCore, Error};
 use crate::errors::ErrorCode;
 
-/// Port of `exr_attr_float_vector_t` (src/lib/OpenEXRCore/openexr_attr.h:288-295 @ v3.5.3).
+/// Port of `exr_attr_float_vector_t` (src/lib/OpenEXRCore/openexr_attr.h:288-295 @ v3.5.5).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct AttrFloatVector {
     pub(crate) length: i32,
@@ -44,7 +44,7 @@ impl AttrFloatVector {
 }
 
 impl ContextCore {
-    /// Port of `exr_attr_float_vector_init` (src/lib/OpenEXRCore/float_vector.c:14-57 @ v3.5.3):
+    /// Port of `exr_attr_float_vector_init` (src/lib/OpenEXRCore/float_vector.c:14-57 @ v3.5.5):
     /// allocates, but does not fill (the port's memory is zeroed).
     pub(crate) fn attr_float_vector_init(
         &self,
@@ -75,7 +75,7 @@ impl ContextCore {
     }
 
     /// Port of `exr_attr_float_vector_init_static` (src/lib/OpenEXRCore/float_vector.c:61-94
-    /// @ v3.5.3). Upstream reads `nent` values from `arr`; an `arr` shorter than that is refused
+    /// @ v3.5.5). Upstream reads `nent` values from `arr`; an `arr` shorter than that is refused
     /// (docs/improvements.md, U-2).
     pub(crate) fn attr_float_vector_init_static(
         &self,
@@ -108,7 +108,7 @@ impl ContextCore {
     }
 
     /// Port of `exr_attr_float_vector_create` (src/lib/OpenEXRCore/float_vector.c:98-127
-    /// @ v3.5.3). An `arr` shorter than `nent` is refused (U-2).
+    /// @ v3.5.5). An `arr` shorter than `nent` is refused (U-2).
     pub(crate) fn attr_float_vector_create(
         &self,
         fv: &mut AttrFloatVector,
@@ -137,7 +137,7 @@ impl ContextCore {
     }
 
     /// Port of `exr_attr_float_vector_destroy` (src/lib/OpenEXRCore/float_vector.c:131-143
-    /// @ v3.5.3).
+    /// @ v3.5.5).
     pub(crate) fn attr_float_vector_destroy(&self, fv: &mut AttrFloatVector) {
         *fv = AttrFloatVector::default();
     }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 // Copyright (c) 2019, Aous Naman
 
-//! An exact port of OpenJPH 0.32.0 (`external/OpenJPH` @ v3.5.3 of OpenEXR), the HTJ2K
+//! An exact port of OpenJPH 0.32.0 (`external/OpenJPH` @ v3.5.5 of OpenEXR), the HTJ2K
 //! codec OpenEXRCore uses for HTJ2K32, HTJ2K256 and LJ2K. In progress: its generic (portable)
 //! code first, from the leaves; the SIMD kernels it chooses at run time follow.
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `internal_piz.c` (src/lib/OpenEXRCore/internal_piz.c:1-786 @ v3.5.3): the PIZ codec.
+//! Port of `internal_piz.c` (src/lib/OpenEXRCore/internal_piz.c:1-786 @ v3.5.5): the PIZ codec.
 //! The chunk's 16-bit words are mapped through a table of the values used (the bitmap is
 //! stored in the chunk), transformed by a 2D Haar wavelet per channel, and Huffman coded
 //! (`internal_huf.rs`).
@@ -21,12 +21,12 @@ use crate::internal_huf::{
     internal_huf_compress, internal_huf_decompress,
 };
 
-/// Port of `USHORT_RANGE` (src/lib/OpenEXRCore/internal_piz.c:18 @ v3.5.3).
+/// Port of `USHORT_RANGE` (src/lib/OpenEXRCore/internal_piz.c:18 @ v3.5.5).
 const USHORT_RANGE: usize = 1 << 16;
-/// Port of `BITMAP_SIZE` (src/lib/OpenEXRCore/internal_piz.c:19 @ v3.5.3).
+/// Port of `BITMAP_SIZE` (src/lib/OpenEXRCore/internal_piz.c:19 @ v3.5.5).
 const BITMAP_SIZE: usize = USHORT_RANGE >> 3;
 
-/// Port of `bitmapFromData` (src/lib/OpenEXRCore/internal_piz.c:21-52 @ v3.5.3): which values
+/// Port of `bitmapFromData` (src/lib/OpenEXRCore/internal_piz.c:21-52 @ v3.5.5): which values
 /// the data uses (zero is assumed), and the first and last non-zero bytes of the bitmap.
 fn bitmap_from_data(
     data: &[u16],
@@ -61,7 +61,7 @@ fn bitmap_from_data(
     *max_non_zero = mxnz;
 }
 
-/// Port of `forwardLutFromBitmap` (src/lib/OpenEXRCore/internal_piz.c:54-68 @ v3.5.3): each
+/// Port of `forwardLutFromBitmap` (src/lib/OpenEXRCore/internal_piz.c:54-68 @ v3.5.5): each
 /// used value's rank; returns the largest.
 fn forward_lut_from_bitmap(bitmap: &[u8], lut: &mut [u16]) -> u16 {
     let mut k: u16 = 0;
@@ -76,7 +76,7 @@ fn forward_lut_from_bitmap(bitmap: &[u8], lut: &mut [u16]) -> u16 {
     k.wrapping_sub(1)
 }
 
-/// Port of `reverseLutFromBitmap` (src/lib/OpenEXRCore/internal_piz.c:80-97 @ v3.5.3): the
+/// Port of `reverseLutFromBitmap` (src/lib/OpenEXRCore/internal_piz.c:80-97 @ v3.5.5): the
 /// used values in order; returns the largest rank.
 fn reverse_lut_from_bitmap(bitmap: &[u8], lut: &mut [u16]) -> u16 {
     let mut k: u32 = 0;
@@ -94,14 +94,14 @@ fn reverse_lut_from_bitmap(bitmap: &[u8], lut: &mut [u16]) -> u16 {
     n as u16
 }
 
-/// Port of `applyLut` (src/lib/OpenEXRCore/internal_piz.c:99-116 @ v3.5.3).
+/// Port of `applyLut` (src/lib/OpenEXRCore/internal_piz.c:99-116 @ v3.5.5).
 fn apply_lut(lut: &[u16], data: &mut [u16]) {
     for d in data {
         *d = lut[usize::from(*d)];
     }
 }
 
-/// Port of `wenc14` (src/lib/OpenEXRCore/internal_piz.c:126-137 @ v3.5.3): the wavelet basis
+/// Port of `wenc14` (src/lib/OpenEXRCore/internal_piz.c:126-137 @ v3.5.5): the wavelet basis
 /// without modulo arithmetic, for 14-bit data.
 #[inline]
 fn wenc14(a: u16, b: u16) -> (u16, u16) {
@@ -112,7 +112,7 @@ fn wenc14(a: u16, b: u16) -> (u16, u16) {
     (ms as u16, ds as u16)
 }
 
-/// Port of `wdec14_4` (src/lib/OpenEXRCore/internal_piz.c:139-175 @ v3.5.3): the 2D decoding of
+/// Port of `wdec14_4` (src/lib/OpenEXRCore/internal_piz.c:139-175 @ v3.5.5): the 2D decoding of
 /// one block, the four values at `px`, `p01`, `p10` and `p11` of `buf`.
 #[inline]
 fn wdec14_4(buf: &mut [u16], px: usize, p01: usize, p10: usize, p11: usize) {
@@ -138,7 +138,7 @@ fn wdec14_4(buf: &mut [u16], px: usize, p01: usize, p10: usize, p11: usize) {
     buf[p11] = di as u16;
 }
 
-/// Port of `wdec14` (src/lib/OpenEXRCore/internal_piz.c:177-192 @ v3.5.3).
+/// Port of `wdec14` (src/lib/OpenEXRCore/internal_piz.c:177-192 @ v3.5.5).
 #[inline]
 fn wdec14(l: u16, h: u16) -> (u16, u16) {
     let hi = i32::from(h as i16);
@@ -150,13 +150,13 @@ fn wdec14(l: u16, h: u16) -> (u16, u16) {
 }
 
 // The wavelet basis with modulo arithmetic (src/lib/OpenEXRCore/internal_piz.c:200-203
-// @ v3.5.3), for full 16-bit data.
+// @ v3.5.5), for full 16-bit data.
 const NBITS: i32 = 16;
 const A_OFFSET: i32 = 1 << (NBITS - 1);
 const M_OFFSET: i32 = 1 << (NBITS - 1);
 const MOD_MASK: i32 = (1 << NBITS) - 1;
 
-/// Port of `wenc16` (src/lib/OpenEXRCore/internal_piz.c:205-218 @ v3.5.3).
+/// Port of `wenc16` (src/lib/OpenEXRCore/internal_piz.c:205-218 @ v3.5.5).
 #[inline]
 fn wenc16(a: u16, b: u16) -> (u16, u16) {
     let ao = (i32::from(a) + A_OFFSET) & MOD_MASK;
@@ -169,7 +169,7 @@ fn wenc16(a: u16, b: u16) -> (u16, u16) {
     (m as u16, d as u16)
 }
 
-/// Port of `wdec16` (src/lib/OpenEXRCore/internal_piz.c:220-229 @ v3.5.3).
+/// Port of `wdec16` (src/lib/OpenEXRCore/internal_piz.c:220-229 @ v3.5.5).
 #[inline]
 fn wdec16(l: u16, h: u16) -> (u16, u16) {
     let m = i32::from(l);
@@ -191,7 +191,7 @@ fn enc_pair(buf: &mut [u16], w14: bool, x: usize, y: usize) {
     buf[y] = h;
 }
 
-/// Port of `wav_2D_encode` (src/lib/OpenEXRCore/internal_piz.c:233-337 @ v3.5.3): the wavelet
+/// Port of `wav_2D_encode` (src/lib/OpenEXRCore/internal_piz.c:233-337 @ v3.5.5): the wavelet
 /// transform in place of the `nx` x `ny` values of `buf` from `base`, `ox` apart in x and `oy`
 /// in y; `mx` is the largest value (14-bit data takes the basis without modulo arithmetic).
 fn wav_2d_encode(buf: &mut [u16], base: usize, nx: i32, ox: i32, ny: i32, oy: i32, mx: u16) {
@@ -265,7 +265,7 @@ fn wav_2d_encode(buf: &mut [u16], base: usize, nx: i32, ox: i32, ny: i32, oy: i3
     }
 }
 
-/// Port of `wav_2D_decode` (src/lib/OpenEXRCore/internal_piz.c:341-461 @ v3.5.3): the inverse
+/// Port of `wav_2D_decode` (src/lib/OpenEXRCore/internal_piz.c:341-461 @ v3.5.5): the inverse
 /// of [`wav_2d_encode`], in place.
 fn wav_2d_decode(buf: &mut [u16], base: usize, nx: i32, ox: i32, ny: i32, oy: i32, mx: u16) {
     let w14 = mx < (1 << 14);
@@ -358,7 +358,7 @@ fn words(b: &[u8]) -> impl Iterator<Item = u16> + '_ {
     b.as_chunks::<2>().0.iter().map(|w| u16::from_le_bytes(*w))
 }
 
-/// Port of `internal_exr_apply_piz` (src/lib/OpenEXRCore/internal_piz.c:463-621 @ v3.5.3): the
+/// Port of `internal_exr_apply_piz` (src/lib/OpenEXRCore/internal_piz.c:463-621 @ v3.5.5): the
 /// PIZ compressor of the encode pipeline; data PIZ would not shrink, or that does not fit, is
 /// stored as it is.
 pub(crate) fn internal_exr_apply_piz(
@@ -515,7 +515,7 @@ pub(crate) fn internal_exr_apply_piz(
     Ok(())
 }
 
-/// Port of `internal_exr_undo_piz` (src/lib/OpenEXRCore/internal_piz.c:625-786 @ v3.5.3): the
+/// Port of `internal_exr_undo_piz` (src/lib/OpenEXRCore/internal_piz.c:625-786 @ v3.5.5): the
 /// PIZ decompressor of the decode pipeline, `src` into all of `out`.
 pub(crate) fn internal_exr_undo_piz(
     decode: &mut DecodePipeline<'_>,

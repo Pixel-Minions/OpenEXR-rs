@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Ports of `src/test/OpenEXRCoreTest/compressionTables.cpp` @ v3.5.3: B44's and DWA's tables
+//! Ports of `src/test/OpenEXRCoreTest/compressionTables.cpp` @ v3.5.5: B44's and DWA's tables
 //! against upstream's own data, and DWA's quantizer against its lookup-table form.
 //!
 //! The data are upstream's headers `dwaLookups.h` and `dwaQuantTables.h`, read verbatim from
@@ -49,7 +49,7 @@ fn quant_tables() -> &'static (Vec<u32>, Vec<u16>) {
     })
 }
 
-/// Port of `testToLinear` (src/test/OpenEXRCoreTest/compressionTables.cpp:245-254 @ v3.5.3).
+/// Port of `testToLinear` (src/test/OpenEXRCoreTest/compressionTables.cpp:245-254 @ v3.5.5).
 fn test_to_linear() {
     let tables = exrcore_ensure_dwa_tables();
     let expected = c_array(DWA_LOOKUPS, "dwaCompressorToLinear");
@@ -60,7 +60,7 @@ fn test_to_linear() {
 }
 
 /// Port of `testToNonlinear` (src/test/OpenEXRCoreTest/compressionTables.cpp:256-265
-/// @ v3.5.3).
+/// @ v3.5.5).
 fn test_to_nonlinear() {
     let tables = exrcore_ensure_dwa_tables();
     let expected = c_array(DWA_LOOKUPS, "dwaCompressorToNonlinear");
@@ -74,7 +74,7 @@ fn test_to_nonlinear() {
     }
 }
 
-/// Port of `LutHeaderWorker` (src/test/OpenEXRCoreTest/compressionTables.cpp:72-240 @ v3.5.3).
+/// Port of `LutHeaderWorker` (src/test/OpenEXRCoreTest/compressionTables.cpp:72-240 @ v3.5.5).
 ///
 /// Its scan over every half value with a given number of bits set visits them in increasing
 /// order, as upstream's scan over all 65536 values does, from a list made once.
@@ -157,7 +157,7 @@ impl LutHeaderWorker {
     }
 }
 
-/// Port of `testLutHeader` (src/test/OpenEXRCoreTest/compressionTables.cpp:318-395 @ v3.5.3),
+/// Port of `testLutHeader` (src/test/OpenEXRCoreTest/compressionTables.cpp:318-395 @ v3.5.5),
 /// one worker per CPU, as upstream's.
 #[cfg(feature = "heavy")]
 fn test_lut_header() {
@@ -214,7 +214,7 @@ fn test_lut_header() {
     }
 }
 
-/// Port of `testDWATable` (src/test/OpenEXRCoreTest/compressionTables.cpp:399-405) @ v3.5.3.
+/// Port of `testDWATable` (src/test/OpenEXRCoreTest/compressionTables.cpp:399-405) @ v3.5.5.
 /// `testLutHeader`, an exhaustive search, is in the heavy tier.
 #[test]
 fn test_dwa_table() {
@@ -225,7 +225,7 @@ fn test_dwa_table() {
 }
 
 /// `countSetBits` of the quantizer (src/test/OpenEXRCoreTest/compressionTables.cpp:437-454
-/// @ v3.5.3): `__builtin_popcount`, or under MSVC the multiply trick, which drops bit 15.
+/// @ v3.5.5): `__builtin_popcount`, or under MSVC the multiply trick, which drops bit 15.
 fn count_set_bits(src: u16) -> i32 {
     if cfg!(target_env = "msvc") {
         let x = u64::from(src);
@@ -240,14 +240,14 @@ fn count_set_bits(src: u16) -> i32 {
 }
 
 /// `countLeadingZeros` of the quantizer (src/test/OpenEXRCoreTest/compressionTables.cpp:456-473
-/// @ v3.5.3): `__builtin_clz` of the value as 32 bits (`31 - _BitScanReverse` under MSVC); never
+/// @ v3.5.5): `__builtin_clz` of the value as 32 bits (`31 - _BitScanReverse` under MSVC); never
 /// called with 0.
 fn count_leading_zeros(src: u16) -> i32 {
     u32::from(src).leading_zeros() as i32
 }
 
 /// The state of `TEST_QUANT_ALTERNATE_LARGE` and `_SMALL`
-/// (src/test/OpenEXRCoreTest/compressionTables.cpp:475-521 @ v3.5.3).
+/// (src/test/OpenEXRCoreTest/compressionTables.cpp:475-521 @ v3.5.5).
 struct Alternates {
     smallest: u16,
     smallbits: i32,
@@ -323,7 +323,7 @@ fn add_mask(abssrc: u16, v: i32, mask: u16) -> u16 {
 }
 
 /// Port of `handleQuantizeDenormTol` (src/test/OpenEXRCoreTest/compressionTables.cpp:523-563
-/// @ v3.5.3), without its debug output.
+/// @ v3.5.5), without its debug output.
 fn handle_quantize_denorm_tol(abssrc: u16, tol_sig: u16, err_tol: f32, src_float: f32) -> u16 {
     let (npow2, _, mask, mask2) = npow2_masks(tol_sig);
     let mut a = Alternates::new(abssrc, err_tol, src_float);
@@ -335,7 +335,7 @@ fn handle_quantize_denorm_tol(abssrc: u16, tol_sig: u16, err_tol: f32, src_float
 }
 
 /// Port of `handleQuantizeGeneric` (src/test/OpenEXRCoreTest/compressionTables.cpp:565-641
-/// @ v3.5.3), without its debug output.
+/// @ v3.5.5), without its debug output.
 fn handle_quantize_generic(abssrc: u16, tol_sig: u16, err_tol: f32, src_float: f32) -> u16 {
     let (npow2, lowermask, mask, mask2) = npow2_masks(tol_sig);
     let src_masked_val = abssrc & lowermask;
@@ -361,7 +361,7 @@ fn handle_quantize_generic(abssrc: u16, tol_sig: u16, err_tol: f32, src_float: f
 }
 
 /// Port of `handleQuantizeEqualExp` (src/test/OpenEXRCoreTest/compressionTables.cpp:646-703
-/// @ v3.5.3), without its debug output.
+/// @ v3.5.5), without its debug output.
 fn handle_quantize_equal_exp(abssrc: u16, tol_sig: u16, err_tol: f32, src_float: f32) -> u16 {
     let npow2: u16 = 0x0800;
     let lowermask: u16 = npow2 - 1;
@@ -389,7 +389,7 @@ fn handle_quantize_equal_exp(abssrc: u16, tol_sig: u16, err_tol: f32, src_float:
 }
 
 /// Port of `handleQuantizeCloseExp` (src/test/OpenEXRCoreTest/compressionTables.cpp:705-804
-/// @ v3.5.3), without its debug output.
+/// @ v3.5.5), without its debug output.
 fn handle_quantize_close_exp(abssrc: u16, tol_sig: u16, err_tol: f32, src_float: f32) -> u16 {
     let npow2: u16 = 0x0400;
     let lowermask: u16 = npow2 - 1;
@@ -435,7 +435,7 @@ fn handle_quantize_close_exp(abssrc: u16, tol_sig: u16, err_tol: f32, src_float:
 }
 
 /// The two-candidate search shared by `handleQuantizeLargerSig` and `handleQuantizeSmallerSig`
-/// (src/test/OpenEXRCoreTest/compressionTables.cpp:806-930 @ v3.5.3), whose code after the
+/// (src/test/OpenEXRCoreTest/compressionTables.cpp:806-930 @ v3.5.5), whose code after the
 /// candidates is the same.
 fn handle_two_candidates(abssrc: u16, alt0: u16, alt1: u16, err_tol: f32, src_float: f32) -> u16 {
     let bits0 = count_set_bits(alt0);
@@ -481,7 +481,7 @@ fn handle_two_candidates(abssrc: u16, alt0: u16, alt1: u16, err_tol: f32, src_fl
 }
 
 /// Port of `handleQuantizeLargerSig` (src/test/OpenEXRCoreTest/compressionTables.cpp:806-869
-/// @ v3.5.3), without its debug output.
+/// @ v3.5.5), without its debug output.
 fn handle_quantize_larger_sig(
     abssrc: u16,
     npow2: u16,
@@ -498,7 +498,7 @@ fn handle_quantize_larger_sig(
 }
 
 /// Port of `handleQuantizeSmallerSig` (src/test/OpenEXRCoreTest/compressionTables.cpp:871-930
-/// @ v3.5.3), without its debug output.
+/// @ v3.5.5), without its debug output.
 fn handle_quantize_smaller_sig(
     abssrc: u16,
     npow2: u16,
@@ -513,7 +513,7 @@ fn handle_quantize_smaller_sig(
 }
 
 /// Port of `handleQuantizeEqualSig` (src/test/OpenEXRCoreTest/compressionTables.cpp:932-1004
-/// @ v3.5.3), without its debug output.
+/// @ v3.5.5), without its debug output.
 fn handle_quantize_equal_sig(
     abssrc: u16,
     npow2: u16,
@@ -565,7 +565,7 @@ fn handle_quantize_equal_sig(
 }
 
 /// Port of `handleQuantizeDefault` (src/test/OpenEXRCoreTest/compressionTables.cpp:1006-1049
-/// @ v3.5.3), without its debug output.
+/// @ v3.5.5), without its debug output.
 fn handle_quantize_default(abssrc: u16, tol_sig: u16, err_tol: f32, src_float: f32) -> u16 {
     let (npow2, lowermask, mask, _) = npow2_masks(tol_sig);
     let src_masked_val = abssrc & lowermask;
@@ -578,7 +578,7 @@ fn handle_quantize_default(abssrc: u16, tol_sig: u16, err_tol: f32, src_float: f
     handle_quantize_equal_sig(abssrc, npow2, mask, err_tol, src_float)
 }
 
-/// Port of `algoQuantize` (src/test/OpenEXRCoreTest/compressionTables.cpp:1051-1249 @ v3.5.3),
+/// Port of `algoQuantize` (src/test/OpenEXRCoreTest/compressionTables.cpp:1051-1249 @ v3.5.5),
 /// without its debug output.
 fn algo_quantize(src: u16, herr_tol: u16, err_tol: f32, src_float: f32) -> u16 {
     let sign = src & 0x8000;
@@ -641,7 +641,7 @@ fn algo_quantize(src: u16, herr_tol: u16, err_tol: f32, src_float: f32) -> u16 {
 }
 
 /// Port of `tableQuantize` (src/test/OpenEXRCoreTest/compressionTables.cpp:1251-1364
-/// @ v3.5.3), without its debug output.
+/// @ v3.5.5), without its debug output.
 fn table_quantize(mut src: u16, err_tol: f32, src_float: f32) -> u16 {
     let (closest_data_offset, closest_data) = quant_tables();
     let mut num_set_bits = count_set_bits(src);
@@ -708,7 +708,7 @@ fn table_quantize(mut src: u16, err_tol: f32, src_float: f32) -> u16 {
     src
 }
 
-/// Port of `testQuantizer` (src/test/OpenEXRCoreTest/compressionTables.cpp:1366-1399 @ v3.5.3).
+/// Port of `testQuantizer` (src/test/OpenEXRCoreTest/compressionTables.cpp:1366-1399 @ v3.5.5).
 /// Like upstream's, it reports the values where the two quantizers disagree and does not fail.
 fn test_quantizer(tol: f32) {
     let half_tol = imath_float_to_half(tol);
@@ -735,7 +735,7 @@ fn test_quantizer(tol: f32) {
     }
 }
 
-/// Port of `testDWAQuantize` (src/test/OpenEXRCoreTest/compressionTables.cpp:1401-1465) @ v3.5.3.
+/// Port of `testDWAQuantize` (src/test/OpenEXRCoreTest/compressionTables.cpp:1401-1465) @ v3.5.5.
 #[test]
 fn test_dwa_quantize() {
     let jpeg_quant_table_y: [i32; 64] = [
@@ -787,7 +787,7 @@ fn test_dwa_quantize() {
     }
 }
 
-/// Port of `testB44Table` (src/test/OpenEXRCoreTest/compressionTables.cpp:1469-1502) @ v3.5.3.
+/// Port of `testB44Table` (src/test/OpenEXRCoreTest/compressionTables.cpp:1469-1502) @ v3.5.5.
 ///
 /// Imath's `half` arithmetic goes through `float`: `exp (h / 8)` and `8 * log (h)` are `expf`
 /// and `logf` of the half's float value, and `half = float` is `imath_float_to_half`.

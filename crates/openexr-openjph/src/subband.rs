@@ -2,8 +2,8 @@
 // Copyright (c) 2019, Aous Naman
 
 //! Port of `ojph_subband.cpp` (external/OpenJPH/src/core/codestream/ojph_subband.cpp:1-382
-//! @ OpenJPH 0.32.0) and `ojph_subband.h`
-//! (external/OpenJPH/src/core/codestream/ojph_subband.h:1-123 @ OpenJPH 0.32.0), the decoding
+//! @ OpenJPH 0.33.0) and `ojph_subband.h`
+//! (external/OpenJPH/src/core/codestream/ojph_subband.h:1-123 @ OpenJPH 0.33.0), the decoding
 //! side: a subband's codeblocks, decoded a row of codeblocks at a time, and its line.
 
 use crate::base::{Rect, Size};
@@ -23,7 +23,7 @@ pub(crate) struct ResInfo {
 }
 
 /// Port of `subband` (external/OpenJPH/src/core/codestream/ojph_subband.h:58-118
-/// @ OpenJPH 0.32.0).
+/// @ OpenJPH 0.33.0).
 #[derive(Debug, Clone)]
 pub(crate) struct Subband {
     pub(crate) empty: bool,
@@ -80,7 +80,7 @@ impl Default for Subband {
 
 impl Subband {
     /// Port of `subband::finalize_alloc`
-    /// (external/OpenJPH/src/core/codestream/ojph_subband.cpp:117-221 @ OpenJPH 0.32.0).
+    /// (external/OpenJPH/src/core/codestream/ojph_subband.cpp:117-221 @ OpenJPH 0.33.0).
     pub(crate) fn finalize_alloc(
         cs: &Codestream,
         band_rect: Rect,
@@ -208,7 +208,7 @@ impl Subband {
     }
 
     /// Port of `subband::get_cb_indices`
-    /// (external/OpenJPH/src/core/codestream/ojph_subband.cpp:224-276 @ OpenJPH 0.32.0): the codeblocks of each precinct.
+    /// (external/OpenJPH/src/core/codestream/ojph_subband.cpp:224-276 @ OpenJPH 0.33.0): the codeblocks of each precinct.
     pub(crate) fn get_cb_indices(&self, num_precincts: Size, precincts: &mut [Precinct]) {
         if self.empty {
             return;
@@ -277,7 +277,7 @@ impl Subband {
     }
 
     /// Port of `subband::exchange_buf`
-    /// (external/OpenJPH/src/core/codestream/ojph_subband.cpp:279-289 @ OpenJPH 0.32.0): the subband's line and `l` swap their samples.
+    /// (external/OpenJPH/src/core/codestream/ojph_subband.cpp:279-289 @ OpenJPH 0.33.0): the subband's line and `l` swap their samples.
     pub(crate) fn exchange_buf(&mut self, l: &mut LineBuf) {
         if self.empty {
             return;
@@ -291,7 +291,7 @@ impl Subband {
     }
 
     /// Port of `subband::push_line`
-    /// (external/OpenJPH/src/core/codestream/ojph_subband.cpp:292-333 @ OpenJPH 0.32.0): the line into the codeblocks, a row of codeblocks coded when
+    /// (external/OpenJPH/src/core/codestream/ojph_subband.cpp:292-333 @ OpenJPH 0.33.0): the line into the codeblocks, a row of codeblocks coded when
     /// it is complete.
     pub(crate) fn push_line(&mut self) -> OjphResult<()> {
         if self.empty {
@@ -344,7 +344,7 @@ impl Subband {
     }
 
     /// Port of `subband::pull_line`
-    /// (external/OpenJPH/src/core/codestream/ojph_subband.cpp:336-380 @ OpenJPH 0.32.0): the next line, a row of codeblocks decoded when the last
+    /// (external/OpenJPH/src/core/codestream/ojph_subband.cpp:336-380 @ OpenJPH 0.33.0): the next line, a row of codeblocks decoded when the last
     /// one is used up; `None` for an empty subband (upstream's NULL line).
     pub(crate) fn pull_line(&mut self) -> OjphResult<Option<&mut LineBuf>> {
         if self.empty {

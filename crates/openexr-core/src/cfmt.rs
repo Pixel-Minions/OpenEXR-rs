@@ -5,7 +5,7 @@
 //! §3, "How we get bit-exact results").
 //!
 //! Core builds its error and debug text with `vsnprintf` (`dispatch_print_error`,
-//! `internal_structs.c:104-142` @ v3.5.3) and `printf` (`debug.c`). This module provides the
+//! `internal_structs.c:104-142` @ v3.5.5) and `printf` (`debug.c`). This module provides the
 //! conversions Core's format strings use, nothing more: `%d %i %u %x %X %o %c %s %p`, `%e %f
 //! %g` and their upper-case forms, with flags, width, precision and length modifiers; the
 //! argument's own Rust type decides its width, as the C promotions do. `%n` and `*` widths

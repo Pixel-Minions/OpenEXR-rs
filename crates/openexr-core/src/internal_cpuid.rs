@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `internal_cpuid.h` (src/lib/OpenEXRCore/internal_cpuid.h:1-143 @ v3.5.3): the CPU
+//! Port of `internal_cpuid.h` (src/lib/OpenEXRCore/internal_cpuid.h:1-143 @ v3.5.5): the CPU
 //! features that choose Core's SIMD paths (DWA, ZIP).
 //!
 //! The port follows the wheels' builds, not the Rust compiler's flags: neither wheel compiles
@@ -19,7 +19,7 @@ pub(crate) struct X86Simd {
     pub(crate) sse2: i32,
 }
 
-/// Port of `check_for_x86_simd` (src/lib/OpenEXRCore/internal_cpuid.h:26-126 @ v3.5.3).
+/// Port of `check_for_x86_simd` (src/lib/OpenEXRCore/internal_cpuid.h:26-126 @ v3.5.5).
 ///
 /// - CPUID leaves 0 and 1 are read as upstream reads them (`__cpuid`/`__cpuidex` under MSVC,
 ///   `__get_cpuid` elsewhere; leaf 1 has no sub-leaves, so the two agree).
@@ -81,7 +81,7 @@ pub(crate) fn check_for_x86_simd() -> X86Simd {
     }
 }
 
-/// Port of `has_native_half` (src/lib/OpenEXRCore/internal_cpuid.h:128-140 @ v3.5.3).
+/// Port of `has_native_half` (src/lib/OpenEXRCore/internal_cpuid.h:128-140 @ v3.5.5).
 pub(crate) fn has_native_half() -> i32 {
     if cfg!(target_arch = "x86_64") {
         let s = check_for_x86_simd();

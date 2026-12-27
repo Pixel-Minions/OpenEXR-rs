@@ -15,7 +15,7 @@ use crate::attribute::{
 /// Reading a file, Core checks the required attributes (`channels`, `compression`,
 /// `dataWindow`, `displayWindow`, `lineOrder`, `pixelAspectRatio`, `screenWindowCenter`,
 /// `screenWindowWidth`, and `tiles` for a tiled part) and, unless the header check is strict,
-/// adds the defaults of the missing ones (src/lib/OpenEXRCore/validation.c:22-293 @ v3.5.3); their accessors therefore always
+/// adds the defaults of the missing ones (src/lib/OpenEXRCore/validation.c:22-293 @ v3.5.5); their accessors therefore always
 /// have a value.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Header {
@@ -32,7 +32,7 @@ impl Header {
     }
 
     /// A header for a scanline part whose pixels are `data_window`, with the C++ library's
-    /// defaults (`initialize`, src/lib/OpenEXR/ImfHeader.cpp:206-226 @ v3.5.3): the display
+    /// defaults (`initialize`, src/lib/OpenEXR/ImfHeader.cpp:206-226 @ v3.5.5): the display
     /// window the data window, pixel aspect ratio 1, screen window centre (0, 0) and width 1,
     /// increasing Y, ZIP compression, no channels.
     pub fn new(data_window: Box2i) -> Header {
@@ -155,7 +155,7 @@ impl Header {
     fn box2i(&self, name: &str) -> Box2i {
         match self.get(name) {
             Some(Attribute::Box2i(b)) => *b,
-            // Core's default (src/lib/OpenEXRCore/validation.c:56-70 @ v3.5.3)
+            // Core's default (src/lib/OpenEXRCore/validation.c:56-70 @ v3.5.5)
             _ => Box2i {
                 min: V2 { x: 0, y: 0 },
                 max: V2 { x: 63, y: 63 },
@@ -166,7 +166,7 @@ impl Header {
     fn float(&self, name: &str) -> f32 {
         match self.get(name) {
             Some(Attribute::Float(v)) => *v,
-            // Core's default (src/lib/OpenEXRCore/validation.c:148-161, 207-220 @ v3.5.3)
+            // Core's default (src/lib/OpenEXRCore/validation.c:148-161, 207-220 @ v3.5.5)
             _ => 1.0,
         }
     }
@@ -199,7 +199,7 @@ impl Header {
     pub fn compression(&self) -> Compression {
         match self.get("compression") {
             Some(Attribute::Compression(c)) => *c,
-            // Core's default (src/lib/OpenEXRCore/validation.c:24-40 @ v3.5.3)
+            // Core's default (src/lib/OpenEXRCore/validation.c:24-40 @ v3.5.5)
             _ => Compression::Zip,
         }
     }

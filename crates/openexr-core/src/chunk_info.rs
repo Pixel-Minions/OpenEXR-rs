@@ -16,7 +16,7 @@ use crate::errors::ErrorCode;
 use crate::internal_util::{compute_sampled_height, compute_sampled_width};
 use crate::openexr_attr::{Compression, PixelType, Storage};
 
-/// Port of `exr_chunk_info_t` (src/lib/OpenEXRCore/openexr_chunkio.h:31-54 @ v3.5.3): where a
+/// Port of `exr_chunk_info_t` (src/lib/OpenEXRCore/openexr_chunkio.h:31-54 @ v3.5.5): where a
 /// chunk is and what it holds.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ChunkInfo {
@@ -50,7 +50,7 @@ pub(crate) fn part_channels(part: &Part) -> &[AttrChlistEntry] {
     }
 }
 
-/// Port of `compute_chunk_unpack_size` (src/lib/OpenEXRCore/chunk.c:676-700 @ v3.5.3).
+/// Port of `compute_chunk_unpack_size` (src/lib/OpenEXRCore/chunk.c:676-700 @ v3.5.5).
 pub(crate) fn compute_chunk_unpack_size(
     x: i32,
     y: i32,
@@ -79,7 +79,7 @@ pub(crate) fn compute_chunk_unpack_size(
 
 impl Context {
     /// `EXR_READONLY_AND_DEFINE_PART` (src/lib/OpenEXRCore/internal_structs.h:329-340
-    /// @ v3.5.3): part `part_index` of a context open for reading.
+    /// @ v3.5.5): part `part_index` of a context open for reading.
     pub(crate) fn part_read_only(&self, part_index: i32) -> Result<&Part, Error> {
         if self.mode != ContextMode::Read {
             return Err(self.standard_error(ErrorCode::NotOpenRead));
@@ -297,7 +297,7 @@ impl Context {
     }
 
     /// The two checks `exr_read_scanline_chunk_info` and `exr_read_tile_chunk_info` end with
-    /// (src/lib/OpenEXRCore/chunk.c:1118-1134 @ v3.5.3).
+    /// (src/lib/OpenEXRCore/chunk.c:1121-1137 @ v3.5.5).
     fn check_chunk_sizes(&self, part: &Part, cinfo: &ChunkInfo) -> Result<(), Error> {
         if cinfo.packed_size == 0 && cinfo.unpacked_size > 0 {
             return Err(self.report_error(ErrorCode::InvalidArgument, b"Invalid packed size of 0"));
@@ -312,7 +312,7 @@ impl Context {
         Ok(())
     }
 
-    /// Port of `exr_read_tile_chunk_info` (src/lib/OpenEXRCore/chunk.c:1139-1514 @ v3.5.3):
+    /// Port of `exr_read_tile_chunk_info` (src/lib/OpenEXRCore/chunk.c:1142-1517 @ v3.5.5):
     /// the chunk holding tile (`tilex`, `tiley`) of level (`levelx`, `levely`).
     pub fn read_tile_chunk_info(
         &self,

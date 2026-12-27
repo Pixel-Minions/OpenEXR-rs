@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `chunk.c` (src/lib/OpenEXRCore/chunk.c:1-2428 @ v3.5.3), so far its read side:
+//! Port of `chunk.c` (src/lib/OpenEXRCore/chunk.c:1-2427 @ v3.5.5), so far its read side:
 //! the chunk table (reading it, validating it, and rebuilding it from the chunk leaders when a
 //! file's table is incomplete) and the raw chunk reads. The chunk info reads are in
 //! `chunk_info.rs`; the chunk writes come with Phase 6.
@@ -14,7 +14,7 @@ use crate::errors::ErrorCode;
 use crate::internal_xdr::one_to_native64;
 use crate::openexr_attr::{Compression, LineOrder, Storage, TileLevelMode};
 
-/// Port of `struct priv_chunk_leader` (src/lib/OpenEXRCore/chunk.c:192-208 @ v3.5.3).
+/// Port of `struct priv_chunk_leader` (src/lib/OpenEXRCore/chunk.c:192-208 @ v3.5.5).
 /// `scanline_y` shares its storage with `tile_x` upstream.
 #[derive(Debug, Default, Clone, Copy)]
 struct ChunkLeader {
@@ -42,7 +42,7 @@ impl Context {
     }
 
     /// Port of `validate_and_compute_tile_chunk_off` (src/lib/OpenEXRCore/chunk.c:26-188
-    /// @ v3.5.3): the chunk index of a tile.
+    /// @ v3.5.5): the chunk index of a tile.
     pub(crate) fn validate_and_compute_tile_chunk_off(
         &self,
         part: &Part,
@@ -197,7 +197,7 @@ impl Context {
         Ok(chunkoff as i32)
     }
 
-    /// Port of `extract_chunk_leader` (src/lib/OpenEXRCore/chunk.c:212-342 @ v3.5.3): reads
+    /// Port of `extract_chunk_leader` (src/lib/OpenEXRCore/chunk.c:212-342 @ v3.5.5): reads
     /// the leader of the chunk at `offset`; returns it and the offset past the chunk.
     fn extract_chunk_leader(
         &self,
@@ -299,7 +299,7 @@ impl Context {
         Ok((nextoffset, leader))
     }
 
-    /// Port of `read_and_validate_chunk_leader` (src/lib/OpenEXRCore/chunk.c:360-416 @ v3.5.3):
+    /// Port of `read_and_validate_chunk_leader` (src/lib/OpenEXRCore/chunk.c:360-416 @ v3.5.5):
     /// reads the leader at `offset` and checks its chunk index against `*indexio`, which it
     /// sets to the index the leader names. `*next_offset` moves past the chunk once its leader
     /// was read, even when the index check fails.
@@ -359,7 +359,7 @@ impl Context {
         }
     }
 
-    /// Port of `reconstruct_chunk_table` (src/lib/OpenEXRCore/chunk.c:418-510 @ v3.5.3): walks
+    /// Port of `reconstruct_chunk_table` (src/lib/OpenEXRCore/chunk.c:418-510 @ v3.5.5): walks
     /// the chunks from the end of the previous part (or of the chunk tables), filling in
     /// `chunktable` from the leaders found. "This should behave the same as the old
     /// ImfMultiPartInputFile."
@@ -436,7 +436,7 @@ impl Context {
         firstfailrv
     }
 
-    /// Port of `extract_chunk_table` (src/lib/OpenEXRCore/chunk.c:526-637 @ v3.5.3): the
+    /// Port of `extract_chunk_table` (src/lib/OpenEXRCore/chunk.c:526-637 @ v3.5.5): the
     /// part's chunk table, read on first use (and rebuilt when incomplete, unless the context
     /// disables that), and the smallest offset a chunk can have.
     pub(crate) fn extract_chunk_table(&self, part_index: usize) -> Result<(&[u64], u64), Error> {
@@ -530,7 +530,7 @@ impl Context {
         }
     }
 
-    /// Port of `exr_get_chunk_table_offset` (src/lib/OpenEXRCore/chunk.c:512-524 @ v3.5.3): the
+    /// Port of `exr_get_chunk_table_offset` (src/lib/OpenEXRCore/chunk.c:512-524 @ v3.5.5): the
     /// file offset of the part's chunk table.
     pub fn get_chunk_table_offset(&self, part_index: i32) -> Result<u64, Error> {
         Ok(self.part_ref(part_index)?.chunk_table_offset)
@@ -539,7 +539,7 @@ impl Context {
 
 impl Context {
     /// The checks `exr_read_chunk` and `exr_read_deep_chunk` share
-    /// (src/lib/OpenEXRCore/chunk.c:1533-1549 @ v3.5.3).
+    /// (src/lib/OpenEXRCore/chunk.c:1536-1552 @ v3.5.5).
     fn check_chunk_block_info(&self, part: &Part, cinfo: &ChunkInfo) -> Result<(), Error> {
         if cinfo.idx < 0 || cinfo.idx >= part.chunk_count {
             return Err(self.print_error(
@@ -563,7 +563,7 @@ impl Context {
         Ok(())
     }
 
-    /// Port of `exr_read_chunk` (src/lib/OpenEXRCore/chunk.c:1516-1585 @ v3.5.3): reads the
+    /// Port of `exr_read_chunk` (src/lib/OpenEXRCore/chunk.c:1519-1588 @ v3.5.5): reads the
     /// chunk's packed bytes into the start of `packed_data`. Uncompressed chunks may be short
     /// in the file; the rest is zeroed. A buffer shorter than `packed_size` is refused
     /// (docs/improvements.md, U-2).
@@ -651,7 +651,7 @@ impl Context {
         )
     }
 
-    /// Port of `exr_read_deep_chunk` (src/lib/OpenEXRCore/chunk.c:1589-1672 @ v3.5.3): reads
+    /// Port of `exr_read_deep_chunk` (src/lib/OpenEXRCore/chunk.c:1592-1675 @ v3.5.5): reads
     /// the sample count table into `sample_data` and the packed data into `packed_data`, each
     /// when given, both exactly as stored in the file. A buffer shorter than what it is to
     /// receive is refused (docs/improvements.md, U-2).

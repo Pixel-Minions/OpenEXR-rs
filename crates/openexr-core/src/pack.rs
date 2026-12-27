@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Port of `pack.c` (src/lib/OpenEXRCore/pack.c:1-197 @ v3.5.3): the encode pipeline's pack
+//! Port of `pack.c` (src/lib/OpenEXRCore/pack.c:1-197 @ v3.5.5): the encode pipeline's pack
 //! stage, the caller's pixels converted to the channels' types and laid out in storage order
 //! (line by line, the channels of a line one after another, little-endian).
 //!
@@ -18,7 +18,7 @@ use crate::internal_coding::{
 };
 use crate::openexr_attr::PixelType;
 
-/// Port of `default_pack_deep` (src/lib/OpenEXRCore/pack.c:13-18 @ v3.5.3): deep data has no
+/// Port of `default_pack_deep` (src/lib/OpenEXRCore/pack.c:13-18 @ v3.5.5): deep data has no
 /// pack routine.
 fn default_pack_deep(
     _encode: &mut EncodePipeline,
@@ -30,7 +30,7 @@ fn default_pack_deep(
 
 /// The row index of the caller's buffer that line `y` of the chunk reads, or `None` for a
 /// line the channel has no samples on: `y / y_samples` for a sampled channel, whatever the
-/// chunk's first line (src/lib/OpenEXRCore/pack.c:44-52 @ v3.5.3).
+/// chunk's first line (src/lib/OpenEXRCore/pack.c:44-52 @ v3.5.5).
 fn input_row(encc: &CodingChannelInfo, y: i32, cury: i32) -> Option<i64> {
     if encc.y_samples > 1 {
         if cury % encc.y_samples != 0 {
@@ -300,7 +300,7 @@ fn pack_line(
     Ok(())
 }
 
-/// Port of `default_pack` (src/lib/OpenEXRCore/pack.c:20-188 @ v3.5.3): every line of the
+/// Port of `default_pack` (src/lib/OpenEXRCore/pack.c:20-188 @ v3.5.5): every line of the
 /// chunk, each channel with samples on it in turn, into the packed buffer.
 fn default_pack(
     encode: &mut EncodePipeline,
@@ -365,7 +365,7 @@ fn pack_into(encode: &EncodePipeline, dst: &mut [u8], inputs: &[&[u8]]) -> Resul
     Ok(packed_bytes)
 }
 
-/// Port of `internal_exr_match_encode` (src/lib/OpenEXRCore/pack.c:190-197 @ v3.5.3): the
+/// Port of `internal_exr_match_encode` (src/lib/OpenEXRCore/pack.c:190-197 @ v3.5.5): the
 /// pack routine, the same for every image layout.
 pub(crate) fn internal_exr_match_encode(_encode: &EncodePipeline, isdeep: bool) -> EncodeFn {
     if isdeep {
