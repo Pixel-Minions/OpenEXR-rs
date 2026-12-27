@@ -136,8 +136,8 @@ pub(crate) fn zeroed<T: Pooled>(n: usize) -> Result<Vec<T>, TryReserveError> {
     Ok(v)
 }
 
-/// `n` elements whose contents are unspecified: a kept buffer large enough (the smallest), as it
-/// was left, or new zeros. For a buffer each user writes before it reads, as upstream's
+/// `n` elements whose contents are unspecified: a kept buffer large enough (the one nearest in
+/// length), as it was left, or new zeros. For a buffer each user writes before it reads, as upstream's
 /// `malloc`ed output buffers are: the compressed buffer of a chunk, whose bound
 /// (`exr_compress_max_buffer_size`, with the Huffman coder's spare bytes) is far larger than
 /// what a codec writes. Heavy-tier builds fill it with a pattern instead, so that any read of
@@ -149,8 +149,9 @@ pub(crate) fn reused<T: Pooled>(n: usize) -> Result<Vec<T>, TryReserveError> {
             .iter()
             .enumerate()
             .filter(|(_, v)| v.capacity() >= n)
-            // (one that was longer needs nothing written)
-            .min_by_key(|(_, v)| (v.len() < n, v.capacity()))
+            // the nearest in length: a shorter one is written up to `n`, and a longer one is
+            // cut to it, which the next user of its old length pays for
+            .min_by_key(|(_, v)| (v.len().abs_diff(n), v.capacity()))
             .map(|(i, _)| i);
         best.map(|i| p.swap_remove(i))
     })
@@ -159,7 +160,10 @@ pub(crate) fn reused<T: Pooled>(n: usize) -> Result<Vec<T>, TryReserveError> {
         Some(v) => v,
         None => {
             let mut v = Vec::new();
-            v.try_reserve_exact(n)?;
+            // (room for a chunk that packs a little worse than this one)
+            if v.try_reserve_exact(n.saturating_add(n / 8)).is_err() {
+                v.try_reserve_exact(n)?;
+            }
             v
         }
     };

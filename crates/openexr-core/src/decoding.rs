@@ -189,6 +189,22 @@ fn recycle(b: Option<Vec<u8>>) {
     }
 }
 
+/// The pipeline's buffers given back to the thread's pool.
+fn recycle_buffers(decode: &mut DecodePipeline<'_>) {
+    recycle(decode.packed_buffer.take());
+    recycle_aliased(std::mem::replace(
+        &mut decode.unpacked_buffer,
+        Aliased::None,
+    ));
+    recycle(decode.packed_sample_count_table.take());
+    recycle_aliased(std::mem::replace(
+        &mut decode.sample_count_table,
+        Aliased::None,
+    ));
+    recycle(decode.scratch_buffer_1.take());
+    recycle(decode.scratch_buffer_2.take());
+}
+
 /// An owned aliased buffer given back to the thread's pool.
 fn recycle_aliased(b: Aliased) {
     if let Aliased::Own(v) = b {
@@ -698,6 +714,34 @@ impl Context {
         rv
     }
 
+    /// Moves the pipeline to chunk `cinfo` as [`Self::decoding_update`] does, but as if it had
+    /// decoded nothing before (no upstream counterpart). A pipeline carries things from chunk
+    /// to chunk: the HTJ2K codec reads the chunk header once, and a codec given the larger
+    /// buffers of an earlier chunk may find a damaged one damaged in another way, or not at
+    /// all. After this the chunk decodes, or fails, as in a pipeline of its own; only the
+    /// routines chosen for the first chunk stay.
+    pub fn decoding_restart(
+        &self,
+        part_index: i32,
+        cinfo: &ChunkInfo,
+        decode: &mut DecodePipeline<'_>,
+    ) -> Result<(), Error> {
+        // (uncompressed chunks have no codec, and their bytes are read to their own size)
+        let part = self.part_ref(part_index)?;
+        if part.comp_type == Compression::NONE && part.storage_mode == Storage::SCANLINE {
+            return self.decoding_update(part_index, cinfo, decode);
+        }
+        recycle_buffers(decode);
+        decode.bytes_decompressed = 0;
+        // (an inflater remembers nothing)
+        if let Some(c) = &decode.compression_context
+            && !c.is::<openexr_deflate::Decompressor>()
+        {
+            decode.compression_context = None;
+        }
+        self.decoding_update(part_index, cinfo, decode)
+    }
+
     /// Port of `exr_decoding_run` (src/lib/OpenEXRCore/decoding.c:563-711 @ v3.5.5): reads,
     /// decompresses and unpacks the chunk into `outs`, the buffers the channels name.
     pub fn decoding_run(
@@ -845,13 +889,8 @@ impl Context {
     /// the pipeline's buffers and resets it.
     pub fn decoding_destroy(&self, decode: &mut DecodePipeline<'_>) -> Result<(), Error> {
         // the buffers go back to the thread's pool, where upstream frees them
-        let old = std::mem::take(decode);
-        recycle(old.packed_buffer);
-        recycle_aliased(old.unpacked_buffer);
-        recycle(old.packed_sample_count_table);
-        recycle_aliased(old.sample_count_table);
-        recycle(old.scratch_buffer_1);
-        recycle(old.scratch_buffer_2);
+        recycle_buffers(decode);
+        *decode = DecodePipeline::default();
         Ok(())
     }
 }

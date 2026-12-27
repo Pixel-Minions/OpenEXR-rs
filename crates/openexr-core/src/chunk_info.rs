@@ -15,6 +15,7 @@ use crate::context::{Context, ContextMode, Error, Part, ReadMode, dispatch_read}
 use crate::errors::ErrorCode;
 use crate::internal_util::{compute_sampled_height, compute_sampled_width};
 use crate::openexr_attr::{Compression, PixelType, Storage};
+use crate::read_trouble;
 
 /// Port of `exr_chunk_info_t` (src/lib/OpenEXRCore/openexr_chunkio.h:31-54 @ v3.5.5): where a
 /// chunk is and what it holds.
@@ -151,6 +152,9 @@ impl Context {
         }
 
         if dataoff < chunkmin || (fsize > 0 && dataoff > fsize as u64) {
+            if dataoff >= chunkmin {
+                read_trouble::note_past_end();
+            }
             return Err(self.print_error(
                 ErrorCode::BadChunkLeader,
                 "Corrupt chunk offset table: scanline %d, chunk index %d recorded at file offset %llu",
@@ -250,6 +254,7 @@ impl Context {
                     > fsize as u64
                     || cinfo.data_offset.wrapping_add(cinfo.packed_size) > fsize as u64)
             {
+                read_trouble::note_past_end();
                 return Err(self.print_error(
                     ErrorCode::BadChunkLeader,
                     "Preparing to read scanline %d (chunk %d), found corrupt leader: sample table and data result in access past end of the file: sample table size %lld + data size %lld larger than file %lld",
@@ -281,6 +286,7 @@ impl Context {
             cinfo.sample_count_table_size = 0;
 
             if fsize > 0 && cinfo.data_offset.wrapping_add(cinfo.packed_size) > fsize as u64 {
+                read_trouble::note_past_end();
                 return Err(self.print_error(
                     ErrorCode::BadChunkLeader,
                     "Preparing to read scanline %d (chunk %d), found corrupt leader: packed size %llu, file offset %llu, size %lld",
@@ -406,6 +412,9 @@ impl Context {
         }
 
         if dataoff < chunkmin || (fsize > 0 && dataoff > fsize as u64) {
+            if dataoff >= chunkmin {
+                read_trouble::note_past_end();
+            }
             return Err(self.print_error(
                 ErrorCode::BadChunkLeader,
                 "Corrupt chunk offset table: tile (%d, %d), level (%d, %d), chunk index %d recorded at file offset %llu",
@@ -572,6 +581,7 @@ impl Context {
                     > fsize as u64
                     || cinfo.data_offset.wrapping_add(cinfo.packed_size) > fsize as u64)
             {
+                read_trouble::note_past_end();
                 return Err(self.print_error(
                     ErrorCode::BadChunkLeader,
                     "Corrupt deep tile (%d, %d), level (%d, %d) (chunk %d): access past end of the file: sample table size %lld + data size %lld larger than file %lld",
@@ -589,6 +599,7 @@ impl Context {
             } else if fsize > 0 {
                 let finpos = dataoff.wrapping_add(tdata[4] as u64);
                 if finpos > fsize as u64 {
+                    read_trouble::note_past_end();
                     return Err(self.print_error(
                         ErrorCode::BadChunkLeader,
                         "Corrupt tile (%d, %d), level (%d, %d) (chunk %d): access past end of file: packed size (%d) at offset %llu vs size of file %lld",

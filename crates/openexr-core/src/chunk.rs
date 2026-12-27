@@ -13,6 +13,7 @@ use crate::context::{ChunkTable, Context, Error, Part, ReadMode, dispatch_read};
 use crate::errors::ErrorCode;
 use crate::internal_xdr::one_to_native64;
 use crate::openexr_attr::{Compression, LineOrder, Storage, TileLevelMode};
+use crate::read_trouble::{self, ReadTrouble};
 
 /// Port of `struct priv_chunk_leader` (src/lib/OpenEXRCore/chunk.c:192-208 @ v3.5.5).
 /// `scanline_y` shares its storage with `tile_x` upstream.
@@ -382,6 +383,10 @@ impl Context {
         if partnum > 0 {
             let prevpart = &self.parts[partnum - 1];
             let (curctable, _) = self.extract_chunk_table(partnum - 1)?;
+            if let Some(ReadTrouble::Storage(m)) = prevpart.chunk_table_trouble.get() {
+                // the previous part's table, which this one's rests on, is not to be trusted
+                read_trouble::note_storage(m.clone());
+            }
             let mut chunk_start = offset_start;
             for &c in curctable.iter().take(prevpart.chunk_count.max(0) as usize) {
                 if c > chunk_start && c < max_offset {
@@ -454,9 +459,12 @@ impl Context {
 
             // some of the stream-based objects can't reliably check the file size so the C++
             // layer also had an arbitrary stop at 2^20 chunk entries which seems safe...
-            if part.chunk_count > 1024 * 1024
-                || (self.file_size > 0 && chunkbytes.wrapping_add(chunkoff) > self.file_size as u64)
-            {
+            let past_end =
+                self.file_size > 0 && chunkbytes.wrapping_add(chunkoff) > self.file_size as u64;
+            if part.chunk_count > 1024 * 1024 || past_end {
+                if part.chunk_count <= 1024 * 1024 {
+                    read_trouble::note_past_end();
+                }
                 return Err(self.print_error(
                     ErrorCode::InvalidArgument,
                     "chunk table size (%llu) too big for file size (%lld)",
@@ -464,6 +472,8 @@ impl Context {
                 ));
             }
 
+            // what this load meets is kept apart from what the thread met before it
+            let before = read_trouble::take();
             let mut raw = vec![0u8; chunkbytes as usize];
             let state = if self.read_all(&mut raw, &mut chunkoff).is_err() {
                 ChunkTable::Failed
@@ -520,13 +530,54 @@ impl Context {
                     ChunkTable::Table(ctable)
                 }
             };
+            // (a rebuild runs off the end of a file cut short; the table it leaves is good)
+            if let Some(t) = read_trouble::take()
+                && (t != ReadTrouble::PastEnd
+                    || (matches!(state, ChunkTable::Failed) && !self.strict_header))
+            {
+                let _ = part.chunk_table_trouble.set(t);
+            }
+            if let Some(ReadTrouble::Storage(m)) = before {
+                read_trouble::note_storage(m);
+            }
             // see if we win or not
             let _ = part.chunk_table.set(state);
         }
 
         match part.chunk_table.get() {
             Some(ChunkTable::Table(t)) => Ok((t, chunkminoffset)),
-            _ => Err(Error::bare(ErrorCode::BadChunkLeader)),
+            _ => {
+                if part.chunk_table_trouble.get() == Some(&ReadTrouble::PastEnd) {
+                    read_trouble::note_past_end();
+                }
+                Err(Error::bare(ErrorCode::BadChunkLeader))
+            }
+        }
+    }
+
+    /// The place of tile `(tilex, tiley)` of level `(levelx, levely)` in the part's chunk
+    /// table (no upstream counterpart: upstream gives it only with the chunk's leader, read
+    /// from the file).
+    pub fn tile_chunk_index(
+        &self,
+        part_index: i32,
+        tilex: i32,
+        tiley: i32,
+        levelx: i32,
+        levely: i32,
+    ) -> Result<i32, Error> {
+        let part = self.part_ref(part_index)?;
+        self.validate_and_compute_tile_chunk_off(part, tilex, tiley, levelx, levely)
+    }
+
+    /// The storage's message, when it failed while the part's chunk table was read or rebuilt:
+    /// the table kept since then says nothing of the file (no upstream counterpart: upstream
+    /// keeps such a table, or its failure, as if the file were damaged).
+    pub fn chunk_table_storage_error(&self, part_index: i32) -> Option<&[u8]> {
+        let part = self.part_ref(part_index).ok()?;
+        match part.chunk_table_trouble.get() {
+            Some(ReadTrouble::Storage(m)) => Some(m),
+            _ => None,
         }
     }
 

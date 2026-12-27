@@ -35,6 +35,7 @@ use crate::cfmt::{self, Arg, Crt};
 use crate::errors::{ErrorCode, ExrResult};
 use crate::internal_constants::EXR_SHORTNAME_MAXLEN;
 use crate::openexr_attr::{Box2i, Compression, LineOrder, Storage, V2i};
+use crate::read_trouble::ReadTrouble;
 
 /// An error from Core: the code, and the message the error handler received with it (`None`
 /// where upstream returns the code without reporting it). The code is the `exr_result_t`
@@ -100,7 +101,9 @@ impl StreamErrors<'_> {
 
     /// Reports `fmt` formatted with `args` and returns the error to propagate.
     pub fn print_error(&self, code: impl Into<ExrResult>, fmt: &str, args: &[Arg<'_>]) -> Error {
-        self.ctxt.print_error(code, fmt, args)
+        let e = self.ctxt.print_error(code, fmt, args);
+        crate::read_trouble::note_message(e.message.as_deref().unwrap_or_default());
+        e
     }
 }
 
@@ -232,6 +235,9 @@ pub(crate) fn dispatch_read(
     *nread = rval;
     if rval > 0 {
         *offsetp += rval as u64;
+    }
+    if rval != sz {
+        crate::read_trouble::note_read(sz, rval);
     }
     if rval == sz || (rmode == ReadMode::AllowShortRead && rval >= 0) {
         Ok(())
@@ -467,6 +473,9 @@ pub(crate) struct Part {
     pub(crate) chunk_table_offset: u64,
     /// `chunk_table`: unset until first read; set once, as upstream's compare-exchange sets it.
     pub(crate) chunk_table: OnceLock<ChunkTable>,
+    /// What kept `chunk_table` from being read or rebuilt: a storage that failed, or a file
+    /// that ends inside it (the port's own: [`Context::chunk_table_storage_error`]).
+    pub(crate) chunk_table_trouble: OnceLock<ReadTrouble>,
 }
 
 /// The states of `chunk_table` past NULL: a table, or `UINTPTR_MAX` for a table that could not
@@ -728,6 +737,7 @@ impl Context {
             chunk_count: -1,
             chunk_table_offset: 0,
             chunk_table: OnceLock::new(),
+            chunk_table_trouble: OnceLock::new(),
         });
         index
     }
