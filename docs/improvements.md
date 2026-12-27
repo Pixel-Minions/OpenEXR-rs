@@ -610,6 +610,28 @@ section. An entry says:
   (`Context::decoding_restart`), so their report and pixels are the same on any threads. Checked
   against Core reading each chunk in a pipeline of its own by `heavy_chunks`.
 
+### I-40. OpenJPH's kernels go sample by sample, or byte by byte, where whole vectors would do
+
+- **Upstream:** (external/OpenJPH/src/core @ OpenJPH 0.33.0) the AVX-512 block encoder writes
+  its MagSgn and VLC streams a byte at a time (`ms_encode`, `vlc_encode`,
+  `coding/ojph_block_encoder_avx512.cpp:336-371, 442-462`), where its AVX2 encoder already
+  writes whole words between stuffed bits (`ms_drain`); the AVX2 block decoder, taken on
+  AVX-512 CPUs too, reads the 32-bit MagSgn stream two quads at a time
+  (`decode_two_quad32_avx2`, `coding/ojph_block_decoder_avx2.cpp`); the 5/3 wavelet's two
+  lifting steps go over a line one after the other, each loading, a sample aside, what the one
+  before stored (`transform/ojph_transform_avx2.cpp`), as the 9/7's do in AVX-512; and the LUT
+  conversions gather an entry and the one after it separately
+  (`transform/ojph_colour_avx2.cpp`).
+- **Who notices:** no output differs; HTJ2K and LJ2K are slower than they need be.
+- **The port:** writes the encoder's streams in whole words where no bit is stuffed; reads
+  four quads at a time on CPUs with AVX-512 VBMI2 (F, BW, VL, CD and VBMI2: Ice Lake, Zen 4 and
+  later); lifts a 32-bit 5/3 line in one pass, and a 9/7 line with each vector's neighbours
+  taken from registers; gathers neighbouring entries together. Elsewhere, upstream's loops.
+- **How it is checked:** each kernel against the port of upstream's, bit for bit
+  (`block_encoder_avx512.rs`, `block_decoder_avx2.rs`, `transform_avx2.rs`), and the files and
+  pixels against Core's and the wheel's (`heavy_harness`, `heavy_decode`).
+- **Status:** fixed in the port as deviation D-25 (speed only).
+
 ## Undefined behaviour the port does not copy
 
 ### U-1. A string created from no data has an unset terminator

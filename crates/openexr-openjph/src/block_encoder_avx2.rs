@@ -402,7 +402,7 @@ impl Ms {
     /// @ OpenJPH 0.33.0).
     fn new() -> Self {
         Ms {
-            buf: crate::mem::Pooled::zeroed(MS_SIZE),
+            buf: crate::mem::Pooled::unspecified(MS_SIZE),
             pos: 0,
             used_bits: 0,
             tmp: 0,
@@ -1282,7 +1282,9 @@ unsafe fn ojph_encode_codeblock_avx2(
     let (mp, vp, sp) = (mel.pos as usize, vlc.pos as usize, ms.pos as usize);
     lengths[0] = (mp + vp + sp) as u32;
     let n = lengths[0] as usize;
-    let mut out = crate::mem::Pooled::zeroed(PREFIX_BUF_SIZE + n + SUFFIX_BUF_SIZE);
+    let mut out = crate::mem::Pooled::unspecified(PREFIX_BUF_SIZE + n + SUFFIX_BUF_SIZE);
+    out[..PREFIX_BUF_SIZE].fill(0);
+    out[PREFIX_BUF_SIZE + n..].fill(0);
     let c = &mut out[PREFIX_BUF_SIZE..PREFIX_BUF_SIZE + n];
     c[..sp].copy_from_slice(&ms.buf[..sp]);
     c[sp..sp + mp].copy_from_slice(&mel.buf[..mp]);

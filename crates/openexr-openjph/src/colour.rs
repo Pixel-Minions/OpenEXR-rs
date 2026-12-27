@@ -1049,7 +1049,9 @@ mod tests {
                     }
                     let mut line = LineBuf::new_f32(w, 0);
                     irv_convert_to_float_nlt(&src, 0, &mut line, w as u32, &rec);
-                    let mut alone = LineBuf::new_f32(w, 0);
+                    // (a line with no room past its sample, which the SIMD kernels leave)
+                    let mut alone = LineBuf::new_f32(1, 0);
+                    alone.pre_size = alone.room(0) as u32 - 1;
                     for i in 0..w {
                         irv_convert_to_float_nlt(&src, i as u32, &mut alone, 1, &rec);
                         assert_eq!(

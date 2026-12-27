@@ -15,7 +15,7 @@
 
 use std::arch::x86_64::*;
 
-use crate::mem::LineBuf;
+use crate::mem::{LineBuf, whole};
 use crate::params::NltRec;
 
 /// The largest table index a clamped sample reaches, `(ui32) ((d_max - d_min) * inv_delta)`
@@ -28,6 +28,29 @@ fn gather_bound(len: usize, d_min: f32, d_max: f32, inv_delta: f32) -> Option<()
         return None;
     }
     ((k as usize) + 1 < len).then_some(())
+}
+
+/// The entries `k` of `points`, and those after them: each two read at once, where upstream
+/// gathers one and then the other.
+///
+/// # Safety
+/// `points` holds the entries `k` and `k + 1` of each lane.
+#[target_feature(enable = "avx2")]
+#[inline]
+unsafe fn gather_pairs(points: *const f32, k: __m256i) -> (__m256, __m256) {
+    let points = points.cast::<i64>();
+    // SAFETY: the function's contract
+    let (a, b) = unsafe {
+        (
+            _mm256_i32gather_epi64::<4>(points, _mm256_castsi256_si128(k)),
+            _mm256_i32gather_epi64::<4>(points, _mm256_extracti128_si256::<1>(k)),
+        )
+    };
+    let (a, b) = (_mm256_castsi256_ps(a), _mm256_castsi256_ps(b));
+    let in_order = |v| _mm256_permute4x64_epi64::<0xD8>(_mm256_castps_si256(v));
+    let first = in_order(_mm256_shuffle_ps::<0x88>(a, b));
+    let second = in_order(_mm256_shuffle_ps::<0xDD>(a, b));
+    (_mm256_castsi256_ps(first), _mm256_castsi256_ps(second))
 }
 
 /// Port of the loops of `local_avx2_irv_convert_to_integer_nlt2or4` (lines 353-436): the
@@ -58,7 +81,6 @@ unsafe fn to_integer_nlt2or4(
     // dec_points is lut[1..]
     let points = lut[1..].as_ptr();
     let half_ps = _mm256_set1_ps(0.5);
-    let one = _mm256_set1_epi32(1);
 
     let signed = rec.is_signed();
     let half = _mm256_set1_ps((1u64 << (rec.get_bit_depth().max(1) - 1)) as f32);
@@ -76,8 +98,7 @@ unsafe fn to_integer_nlt2or4(
             t = _mm256_min_ps(t, d_max);
             let k = _mm256_cvttps_epi32(_mm256_mul_ps(_mm256_sub_ps(t, d_min), inv_delta));
             let d_k = _mm256_add_ps(d_min, _mm256_mul_ps(_mm256_cvtepi32_ps(k), delta));
-            let t_k = _mm256_i32gather_ps::<4>(points, k);
-            let t_kp1 = _mm256_i32gather_ps::<4>(points, _mm256_add_epi32(k, one));
+            let (t_k, t_kp1) = gather_pairs(points, k);
             let z = _mm256_add_ps(
                 t_k,
                 _mm256_mul_ps(
@@ -132,7 +153,6 @@ unsafe fn to_float_nlt2or4(
     // approx_enc_points is lut[2..]
     let points = lut[2..].as_ptr();
     let half_ps = _mm256_set1_ps(0.5);
-    let one = _mm256_set1_epi32(1);
 
     let signed = rec.is_signed();
     let bias = _mm256_set1_epi32(-(((1u64 << (rec.get_bit_depth().max(1) - 1)) + 1) as i32));
@@ -159,8 +179,7 @@ unsafe fn to_float_nlt2or4(
             t = _mm256_min_ps(t, d_max);
             let k = _mm256_cvttps_epi32(_mm256_mul_ps(_mm256_sub_ps(t, d_min), inv_delta));
             let d_k = _mm256_add_ps(d_min, _mm256_mul_ps(_mm256_cvtepi32_ps(k), delta));
-            let t_k = _mm256_i32gather_ps::<4>(points, k);
-            let t_kp1 = _mm256_i32gather_ps::<4>(points, _mm256_add_epi32(k, one));
+            let (t_k, t_kp1) = gather_pairs(points, k);
             let y = _mm256_add_ps(
                 t_k,
                 _mm256_mul_ps(
@@ -252,8 +271,7 @@ unsafe fn to_float_precise<const NLT4: bool, const ONE_STEP: bool>(
             );
             let (y0, y1);
             if ONE_STEP {
-                let l0 = _mm256_i32gather_ps::<4>(lut, lo);
-                let l1 = _mm256_i32gather_ps::<4>(lut, _mm256_add_epi32(lo, one));
+                let (l0, l1) = gather_pairs(lut, lo);
                 let l2 = _mm256_i32gather_ps::<4>(lut, _mm256_add_epi32(lo, two));
                 // a value past the entry that was found belongs to the entry after it
                 let adv = _mm256_cmp_ps::<_CMP_GT_OQ>(t, l1);
@@ -290,7 +308,8 @@ unsafe fn to_float_precise<const NLT4: bool, const ONE_STEP: bool>(
     n
 }
 
-/// [`to_integer_nlt2or4`] where the CPU has AVX2; the samples done (0 without AVX2).
+/// [`to_integer_nlt2or4`] where the CPU has AVX2; the samples done (0 without
+/// AVX2), into the line's padding where it has room.
 pub(crate) fn irv_to_integer_nlt2or4(
     nlt4: bool,
     sp: &[f32],
@@ -301,11 +320,13 @@ pub(crate) fn irv_to_integer_nlt2or4(
     if !std::arch::is_x86_feature_detected!("avx2") || sp.len() < width || dp.len() < width {
         return 0;
     }
+    let width = whole(width as u32, 8, &[sp.len(), dp.len()]) as usize;
     // SAFETY: the CPU has AVX2
     unsafe { to_integer_nlt2or4(nlt4, sp, dp, width, rec) }
 }
 
-/// [`to_float_nlt2or4`] where the CPU has AVX2; the samples done (0 without AVX2).
+/// [`to_float_nlt2or4`] where the CPU has AVX2; the samples done (0 without
+/// AVX2), into the line's padding where it has room.
 pub(crate) fn irv_to_float_nlt2or4(
     nlt4: bool,
     sp: &[i32],
@@ -316,11 +337,13 @@ pub(crate) fn irv_to_float_nlt2or4(
     if !std::arch::is_x86_feature_detected!("avx2") || sp.len() < width || dp.len() < width {
         return 0;
     }
+    let width = whole(width as u32, 8, &[sp.len(), dp.len()]) as usize;
     // SAFETY: the CPU has AVX2
     unsafe { to_float_nlt2or4(nlt4, sp, dp, width, rec) }
 }
 
-/// [`to_float_precise`] where the CPU has AVX2; the samples done (0 without AVX2).
+/// [`to_float_precise`] where the CPU has AVX2; the samples done (0 without
+/// AVX2), into the line's padding where it has room.
 pub(crate) fn irv_to_float_precise(
     nlt4: bool,
     one_step: bool,
@@ -332,6 +355,7 @@ pub(crate) fn irv_to_float_precise(
     if !std::arch::is_x86_feature_detected!("avx2") || sp.len() < width || dp.len() < width {
         return 0;
     }
+    let width = whole(width as u32, 8, &[sp.len(), dp.len()]) as usize;
     // SAFETY: the CPU has AVX2
     unsafe {
         match (nlt4, one_step) {
@@ -356,7 +380,7 @@ fn avx2() -> bool {
 // samples upstream's lanes compute (wrapping integer adds, the 64-bit `srai` emulation exact
 // for its shift of 2, `cvtepi32_ps`, and `cvtps2dq` with AVX2's clamps), compiled for AVX2.
 macro_rules! avx2_build {
-    ($wrapper:ident, $inner:ident, $k:path, ($($p:ident: $t:ty),*)) => {
+    ($wrapper:ident, $inner:ident, $k:path, ($($p:ident: $t:ty),*), $n:ident, [$($room:expr),*]) => {
         /// # Safety
         /// The CPU supports AVX2.
         #[target_feature(enable = "avx2")]
@@ -369,6 +393,7 @@ macro_rules! avx2_build {
             if !avx2() {
                 return false;
             }
+            let $n = whole($n, 8, &[$($room),*]);
             // SAFETY: the CPU has AVX2
             unsafe { $inner($($p),*) };
             true
@@ -380,40 +405,52 @@ avx2_build!(
     rev_convert,
     rev_convert_avx2,
     crate::colour::rev_convert_gen,
-    (src_line: &LineBuf, src_line_offset: u32, dst_line: &mut LineBuf, dst_line_offset: u32, shift: i64, width: u32)
+    (src_line: &LineBuf, src_line_offset: u32, dst_line: &mut LineBuf, dst_line_offset: u32, shift: i64, width: u32),
+    width,
+    [src_line.room(src_line_offset), dst_line.room(dst_line_offset)]
 );
 
 avx2_build!(
     rev_convert_nlt_type3,
     rev_convert_nlt_type3_avx2,
     crate::colour::rev_convert_nlt_type3_gen,
-    (src_line: &LineBuf, src_line_offset: u32, dst_line: &mut LineBuf, dst_line_offset: u32, shift: i64, width: u32)
+    (src_line: &LineBuf, src_line_offset: u32, dst_line: &mut LineBuf, dst_line_offset: u32, shift: i64, width: u32),
+    width,
+    [src_line.room(src_line_offset), dst_line.room(dst_line_offset)]
 );
 
 avx2_build!(
     irv_convert_to_integer,
     irv_convert_to_integer_avx2,
     crate::colour::irv_convert_to_integer_gen,
-    (nlt_type3: bool, src_line: &LineBuf, dst_line: &mut LineBuf, dst_line_offset: u32, bit_depth: u32, is_signed: bool, width: u32)
+    (nlt_type3: bool, src_line: &LineBuf, dst_line: &mut LineBuf, dst_line_offset: u32, bit_depth: u32, is_signed: bool, width: u32),
+    width,
+    [src_line.room(0), dst_line.room(dst_line_offset)]
 );
 
 avx2_build!(
     irv_convert_to_float,
     irv_convert_to_float_avx2,
     crate::colour::irv_convert_to_float_gen,
-    (nlt_type3: bool, src_line: &LineBuf, src_line_offset: u32, dst_line: &mut LineBuf, bit_depth: u32, is_signed: bool, width: u32)
+    (nlt_type3: bool, src_line: &LineBuf, src_line_offset: u32, dst_line: &mut LineBuf, bit_depth: u32, is_signed: bool, width: u32),
+    width,
+    [src_line.room(src_line_offset), dst_line.room(0)]
 );
 
 avx2_build!(
     rct_forward,
     rct_forward_avx2,
     crate::colour::rct_forward_gen,
-    (r: &LineBuf, g: &LineBuf, b: &LineBuf, y: &mut LineBuf, cb: &mut LineBuf, cr: &mut LineBuf, repeat: u32)
+    (r: &LineBuf, g: &LineBuf, b: &LineBuf, y: &mut LineBuf, cb: &mut LineBuf, cr: &mut LineBuf, repeat: u32),
+    repeat,
+    [r.room(0), g.room(0), b.room(0), y.room(0), cb.room(0), cr.room(0)]
 );
 
 avx2_build!(
     rct_backward,
     rct_backward_avx2,
     crate::colour::rct_backward_gen,
-    (y: &LineBuf, cb: &LineBuf, cr: &LineBuf, r: &mut LineBuf, g: &mut LineBuf, b: &mut LineBuf, repeat: u32)
+    (y: &LineBuf, cb: &LineBuf, cr: &LineBuf, r: &mut LineBuf, g: &mut LineBuf, b: &mut LineBuf, repeat: u32),
+    repeat,
+    [y.room(0), cb.room(0), cr.room(0), r.room(0), g.room(0), b.room(0)]
 );

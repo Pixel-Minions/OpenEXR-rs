@@ -17,41 +17,41 @@ use crate::subband::Subband;
 
 /// Port of `tag_tree` (external/OpenJPH/src/core/codestream/ojph_precinct.cpp:56-84
 /// @ OpenJPH 0.33.0): a tree whose levels are at offsets into the precinct scratch.
-struct TagTree {
-    levs: [usize; 16],
+struct TagTree<'a> {
+    buf: usize,
+    lev_idx: &'a [u32],
     width: u32,
 }
 
-impl TagTree {
+impl<'a> TagTree<'a> {
     /// `tag_tree::init`: the levels at `buf + lev_idx[i]`, each set to `init_val`, and the
-    /// extra level's one node to 0. Upstream's unused levels point at `INT_MAX`; the port's
-    /// are never used.
+    /// extra level's one node to 0. (Upstream keeps each level's pointer, those of the unused
+    /// levels `INT_MAX`; here `get`, which uses none of these, adds its level's offset.)
     fn init(
         scratch: &mut [u8],
         buf: usize,
-        lev_idx: &[u32],
+        lev_idx: &'a [u32],
         num_levels: u32,
         s: Size,
         init_val: u8,
     ) -> Self {
-        let mut levs = [usize::MAX; 16];
-        for i in 0..=num_levels as usize {
-            // one extra level
-            levs[i] = buf + lev_idx[i] as usize;
-        }
+        let at = |i: u32| buf + lev_idx[i as usize] as usize;
         for i in 0..num_levels {
             let size = 1usize << ((num_levels - 1 - i) << 1);
-            let l = levs[i as usize];
-            scratch[l..l + size].fill(init_val);
+            scratch[at(i)..at(i) + size].fill(init_val);
         }
-        scratch[levs[num_levels as usize]] = 0;
-        TagTree { levs, width: s.w }
+        scratch[at(num_levels)] = 0; // one extra level
+        TagTree {
+            buf,
+            lev_idx,
+            width: s.w,
+        }
     }
 
     /// `tag_tree::get`: the node's offset in the scratch.
     fn get(&self, x: u32, y: u32, lev: u32) -> usize {
         let w = (self.width + (1 << lev) - 1) >> lev;
-        self.levs[lev as usize] + (x + y * w) as usize
+        self.buf + self.lev_idx[lev as usize] as usize + (x + y * w) as usize
     }
 }
 

@@ -9,7 +9,7 @@
 //! ATK-Eatk at or past a sample's width, which each lifting loop takes as the wheels' builds
 //! do (`RevKernel`, I-33); the irreversible ones follow with the SIMD kernels.
 
-use crate::mem::{LFT_32BIT, LineBuf};
+use crate::mem::{LFT_32BIT, LineBuf, whole};
 use crate::params::{LiftingStep, ParamAtk};
 
 /// The reversible kernel upstream runs on a line: the generic one (`gen_rev_*`,
@@ -461,6 +461,11 @@ pub(crate) fn rev_horz_ana_gen(
 /// compiler vectorizes.)
 #[inline(always)]
 fn split<T: Copy>(src: &[T], l: &mut [T], h: &mut [T], width: u32, even: bool) {
+    let width = if even {
+        whole(width, 32, &[src.len(), 2 * l.len(), 2 * h.len()])
+    } else {
+        width
+    };
     let mut h = &mut h[..(width as usize + usize::from(!even)) >> 1];
     let l = &mut l[..(width as usize + usize::from(even)) >> 1];
     let mut src = &src[..width as usize];
@@ -480,6 +485,11 @@ fn split<T: Copy>(src: &[T], l: &mut [T], h: &mut [T], width: u32, even: bool) {
 /// [`split`] undone: the low and high lines interleaved into `dst`.
 #[inline(always)]
 fn combine<T: Copy>(dst: &mut [T], l: &[T], h: &[T], width: u32, even: bool) {
+    let width = if even {
+        whole(width, 32, &[dst.len(), 2 * l.len(), 2 * h.len()])
+    } else {
+        width
+    };
     let mut h = &h[..(width as usize + usize::from(!even)) >> 1];
     let l = &l[..(width as usize + usize::from(even)) >> 1];
     let mut dst = &mut dst[..width as usize];
@@ -636,7 +646,7 @@ pub(crate) fn rev_horz_syn_gen(
 /// becomes one `vfmadd213ps` or `vfnmadd213ps`, rounded once (the Linux wheel's object holds
 /// exactly those five). MSVC does not contract (`/fp:precise`): the Windows wheel lifts as the
 /// generic steps. Once per process.
-fn fused_irv_lifting() -> bool {
+pub(crate) fn fused_irv_lifting() -> bool {
     static FUSED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *FUSED.get_or_init(|| {
         cfg!(all(target_arch = "x86_64", not(target_env = "msvc")))
@@ -723,6 +733,7 @@ pub(crate) fn irv_vert_step_gen(
     if synthesis {
         a = -a;
     }
+    let repeat = whole(repeat, 16, &[sig.room(0), other.room(0), aug.room(0)]);
     let (src1, src2) = (sig.f32(), other.f32());
     let dst = aug.f32_mut();
     irv_lift_line(
@@ -734,6 +745,16 @@ pub(crate) fn irv_vert_step_gen(
         false,
         fused_irv_lifting(),
     );
+}
+
+/// `d`'s first `n` samples times `k`, in whole vectors where it has room (upstream's
+/// `avx512_multiply_const`).
+#[inline(always)]
+fn irv_multiply(k: f32, d: &mut [f32], n: u32) {
+    let n = whole(n, 16, &[d.len()]);
+    for d in &mut d[..n as usize] {
+        *d *= k;
+    }
 }
 
 /// Port of `gen_irv_vert_times_K`
@@ -749,9 +770,7 @@ pub(crate) fn irv_vert_times_k(k: f32, aug: &mut LineBuf, repeat: u32) {
 /// [`irv_vert_times_k`]'s kernel, inlined into the SIMD builds too.
 #[inline(always)]
 pub(crate) fn irv_vert_times_k_gen(k: f32, aug: &mut LineBuf, repeat: u32) {
-    for d in &mut aug.f32_mut()[..repeat as usize] {
-        *d *= k;
-    }
+    irv_multiply(k, aug.f32_mut(), repeat);
 }
 
 /// Port of `gen_irv_horz_ana` (external/OpenJPH/src/core/transform/ojph_transform.cpp:715-783
@@ -808,7 +827,7 @@ pub(crate) fn irv_horz_ana_gen(
             lbuf[l0 + l_width as usize] = lbuf[l0 + l_width as usize - 1];
             // lifting
             let sp0 = l0 + usize::from(even);
-            let n = h_width as usize;
+            let n = whole(h_width, 16, &[lbuf.len() - sp0, hbuf.len() - h0]) as usize;
             let s = &lbuf[sp0 - 1..sp0 + n];
             irv_lift_line(
                 a,
@@ -833,12 +852,8 @@ pub(crate) fn irv_horz_ana_gen(
             } else {
                 (&mut *h, hp0, &mut *l, lp0)
             };
-            for d in &mut lbuf[l0..l0 + l_width as usize] {
-                *d *= k_inv;
-            }
-            for d in &mut hbuf[h0..h0 + h_width as usize] {
-                *d *= k;
-            }
+            irv_multiply(k_inv, &mut lbuf[l0..], l_width);
+            irv_multiply(k, &mut hbuf[h0..], h_width);
         }
     } else if even {
         l[lp0] = src[0];
@@ -890,12 +905,8 @@ pub(crate) fn irv_horz_syn_gen(
         {
             let k = atk.get_k();
             let k_inv = 1.0f32 / k;
-            for d in &mut l[lp0..lp0 + aug_width as usize] {
-                *d *= k;
-            }
-            for d in &mut h[hp0..hp0 + oth_width as usize] {
-                *d *= k_inv;
-            }
+            irv_multiply(k, &mut l[lp0..], aug_width);
+            irv_multiply(k_inv, &mut h[hp0..], oth_width);
         }
 
         let num_steps = atk.get_num_steps();
@@ -911,7 +922,7 @@ pub(crate) fn irv_horz_syn_gen(
             obuf[o0 + oth_width as usize] = obuf[o0 + oth_width as usize - 1];
             // lifting
             let sp0 = o0 + usize::from(!ev);
-            let n = aug_width as usize;
+            let n = whole(aug_width, 16, &[obuf.len() - sp0, abuf.len() - a0]) as usize;
             let s = &obuf[sp0 - 1..sp0 + n];
             // p - a * sum, or fused -(a * sum) + p, rounded once
             irv_lift_line(

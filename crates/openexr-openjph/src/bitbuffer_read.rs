@@ -114,10 +114,11 @@ impl BitReadBuf {
         cur_coded_list: &mut Option<crate::mem::Pooled<u8>>,
     ) -> bool {
         let n = num_bytes as usize;
-        let mut buf = crate::mem::Pooled::zeroed(n + PREFIX_BUF_SIZE + SUFFIX_BUF_SIZE);
+        let mut buf = crate::mem::Pooled::unspecified(n + PREFIX_BUF_SIZE + SUFFIX_BUF_SIZE);
         let bytes = num_bytes.min(self.bytes_left) as usize;
         let bytes_read = file.read(&mut buf[PREFIX_BUF_SIZE..PREFIX_BUF_SIZE + bytes]) as u32;
-        // the bytes past bytes_read are zero already
+        buf[..PREFIX_BUF_SIZE].fill(0);
+        buf[PREFIX_BUF_SIZE + bytes_read as usize..].fill(0);
         *cur_coded_list = Some(buf);
         self.bytes_left -= bytes_read;
         bytes_read as usize == bytes

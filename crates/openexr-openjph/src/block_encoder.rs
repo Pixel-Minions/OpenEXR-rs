@@ -344,7 +344,7 @@ struct Ms {
 impl Ms {
     fn new(size: usize) -> Self {
         Ms {
-            buf: crate::mem::Pooled::zeroed(size),
+            buf: crate::mem::Pooled::unspecified(size),
             pos: 0,
             max_bits: 8,
             used_bits: 0,
@@ -415,7 +415,9 @@ fn assemble(mel: &Mel, vlc: &Vlc, ms: &Ms, lengths: &mut [u32; 2]) -> crate::mem
     let (mp, vp, sp) = (mel.pos as usize, vlc.pos as usize, ms.pos as usize);
     lengths[0] = (mp + vp + sp) as u32;
     let n = lengths[0] as usize;
-    let mut out = crate::mem::Pooled::zeroed(PREFIX_BUF_SIZE + n + SUFFIX_BUF_SIZE);
+    let mut out = crate::mem::Pooled::unspecified(PREFIX_BUF_SIZE + n + SUFFIX_BUF_SIZE);
+    out[..PREFIX_BUF_SIZE].fill(0);
+    out[PREFIX_BUF_SIZE + n..].fill(0);
     let c = &mut out[PREFIX_BUF_SIZE..PREFIX_BUF_SIZE + n];
     c[..sp].copy_from_slice(&ms.buf[..sp]);
     c[sp..sp + mp].copy_from_slice(&mel.buf[..mp]);

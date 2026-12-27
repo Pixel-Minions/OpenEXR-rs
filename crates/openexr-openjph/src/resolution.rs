@@ -534,9 +534,14 @@ pub(crate) fn pull_line(res: &mut [Resolution], r: usize) -> OjphResult<Option<&
         ($dst:expr, $from_child:expr) => {{
             let dst = $dst;
             if $from_child {
+                // (the high line first, as GCC evaluates upstream's arguments: when the synthesis
+                // extends it, the stores of its samples are long done)
+                let hsrc = match horz {
+                    true => this.bands[1].pull_line()?,
+                    false => None,
+                };
                 let lsrc = pull_line(&mut *lower, r - 1)?;
                 if horz {
-                    let hsrc = this.bands[1].pull_line()?;
                     if rev {
                         rev_horz_syn(
                             &this.atk,
@@ -561,9 +566,12 @@ pub(crate) fn pull_line(res: &mut [Resolution], r: usize) -> OjphResult<Option<&
                 }
             } else {
                 let (b2, b3) = this.bands.split_at_mut(3);
+                let hsrc = match horz {
+                    true => b3[0].pull_line()?,
+                    false => None,
+                };
                 let lsrc = b2[2].pull_line()?;
                 if horz {
-                    let hsrc = b3[0].pull_line()?;
                     if rev {
                         rev_horz_syn(
                             &this.atk,

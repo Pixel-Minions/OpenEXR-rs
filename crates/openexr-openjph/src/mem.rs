@@ -5,9 +5,8 @@
 //! and `ojph_mem.cpp` (external/OpenJPH/src/core/others/ojph_mem.cpp:1-143 @ OpenJPH 0.33.0):
 //! line buffers. Upstream carves every buffer of a codestream out of one allocation
 //! (`mem_fixed_allocator`), each aligned to 64 bytes, with `pre_size` elements before it for
-//! the wavelet's extension; the port gives each line its own vector of the same layout, a
-//! zeroed one where upstream's memory is uninitialized (every sample is written before it is
-//! read).
+//! the wavelet's extension; the port gives each line its own vector of the same layout, its
+//! contents unspecified as upstream's (every sample is written before it is read).
 
 use std::cell::RefCell;
 use std::ops::{Deref, DerefMut};
@@ -17,14 +16,14 @@ use crate::arch::{BYTE_ALIGNMENT, calc_aligned_size};
 /// The bytes of buffers a thread keeps for reuse, at most.
 const POOL_BYTES: usize = 256 << 20;
 
-/// A thread's buffers of one element type, by capacity (a power of two), kept for reuse: upstream carves a
+/// A thread's buffers of one element type, by class (a power of two), kept for reuse: upstream carves a
 /// codestream's buffers out of allocators it keeps from one codestream to the next
 /// (`mem_fixed_allocator`, `mem_elastic_allocator`); here each buffer, given back when it is
 /// dropped, serves the next chunk the thread decodes or encodes, instead of the allocator
 /// being asked again for each line of each chunk (which threads decoding at once contend for).
 pub(crate) struct Pool<T> {
     /// The buffers of 2^i elements.
-    free: [Vec<Vec<T>>; CLASSES],
+    free: [Vec<Box<[T]>>; CLASSES],
     /// The bytes of `free`'s buffers.
     kept: usize,
     /// The bytes of the buffers taken and not given back.
@@ -49,7 +48,7 @@ impl<T> Pool<T> {
     /// A kept buffer of a class. When there is none, buffers of other classes are freed until
     /// what the thread holds with the new one, in use and kept, is no more than the most it ever
     /// had in use at once (the estimate of a read's memory rests on it).
-    fn take(&mut self, class: usize) -> Option<Vec<T>> {
+    fn take(&mut self, class: usize) -> Option<Box<[T]>> {
         let bytes = class * size_of::<T>();
         self.in_use += bytes;
         self.peak = self.peak.max(self.in_use);
@@ -67,8 +66,8 @@ impl<T> Pool<T> {
         None
     }
 
-    fn give_back(&mut self, v: Vec<T>) {
-        let class = v.capacity();
+    fn give_back(&mut self, v: Box<[T]>) {
+        let class = v.len() - align_slack::<T>();
         let bytes = class * size_of::<T>();
         self.in_use = self.in_use.saturating_sub(bytes);
         if self.kept + bytes <= POOL_BYTES {
@@ -109,15 +108,28 @@ poolable!(f32, POOL_F32, 1.0e9);
 poolable!(u32, POOL_U32, 0xA5A5_A5A5);
 poolable!(u64, POOL_U64, 0xA5A5_A5A5_A5A5_A5A5);
 
-/// A buffer of `T`s taken zeroed from the thread's [`Pool`] and given back to it when dropped.
+/// A buffer of `T`s taken from the thread's [`Pool`] and given back to it when dropped, its first
+/// element aligned to 64 bytes, as upstream aligns each of its own (`calc_aligned_ptr`).
 #[derive(Default)]
-pub(crate) struct Pooled<T: Poolable>(Vec<T>);
+pub(crate) struct Pooled<T: Poolable> {
+    /// The allocation, zeroed when it was made: a class of elements and [`align_slack`].
+    v: Box<[T]>,
+    /// Where the buffer starts in it.
+    at: usize,
+    /// Where it ends.
+    end: usize,
+}
+
+/// The elements an allocation has beyond its class, for the buffer to start aligned.
+const fn align_slack<T>() -> usize {
+    BYTE_ALIGNMENT as usize / size_of::<T>()
+}
 
 impl<T: Poolable> Pooled<T> {
     /// `n` zeros: a buffer of that size class the thread kept, cleared, or a new one.
     pub(crate) fn zeroed(n: usize) -> Self {
         let mut b = Self::unspecified(n);
-        b.0.fill(T::default());
+        b.fill(T::default());
         b
     }
 
@@ -126,26 +138,25 @@ impl<T: Poolable> Pooled<T> {
     /// an element not written first would change an output the checks compare.
     pub(crate) fn unspecified(n: usize) -> Self {
         if n == 0 {
-            return Pooled(Vec::new());
+            return Self::default();
         }
         let class = n.next_power_of_two();
         let kept = T::with_pool(|p| p.take(class)).flatten();
-        let mut v = kept.unwrap_or_else(|| Vec::with_capacity(class));
-        v.truncate(n);
-        v.resize(n, T::default());
-        if cfg!(feature = "heavy") {
-            v.fill(T::PATTERN);
-        }
-        Pooled(v)
+        #[cfg_attr(not(feature = "heavy"), allow(unused_mut))]
+        let mut v = kept
+            .unwrap_or_else(|| vec![T::default(); class + align_slack::<T>()].into_boxed_slice());
+        let at = v.as_ptr().align_offset(BYTE_ALIGNMENT as usize);
+        let at = if at < align_slack::<T>() { at } else { 0 };
+        #[cfg(feature = "heavy")]
+        v.fill(T::PATTERN);
+        Pooled { v, at, end: at + n }
     }
 }
 
 impl<T: Poolable> Drop for Pooled<T> {
     fn drop(&mut self) {
-        let v = std::mem::take(&mut self.0);
-        let class = v.capacity();
-        // only buffers this pool made (a power of two of capacity) go back
-        if class == 0 || !class.is_power_of_two() {
+        let v = std::mem::take(&mut self.v);
+        if v.is_empty() {
             return;
         }
         T::with_pool(move |p| p.give_back(v));
@@ -154,28 +165,28 @@ impl<T: Poolable> Drop for Pooled<T> {
 
 impl<T: Poolable> Clone for Pooled<T> {
     fn clone(&self) -> Self {
-        let mut c = Pooled::zeroed(self.0.len());
-        c.0.copy_from_slice(&self.0);
+        let mut c = Pooled::unspecified(self.len());
+        c.copy_from_slice(self);
         c
     }
 }
 
 impl<T: Poolable> Deref for Pooled<T> {
-    type Target = Vec<T>;
-    fn deref(&self) -> &Vec<T> {
-        &self.0
+    type Target = [T];
+    fn deref(&self) -> &[T] {
+        &self.v[self.at..self.end]
     }
 }
 
 impl<T: Poolable> DerefMut for Pooled<T> {
-    fn deref_mut(&mut self) -> &mut Vec<T> {
-        &mut self.0
+    fn deref_mut(&mut self) -> &mut [T] {
+        &mut self.v[self.at..self.end]
     }
 }
 
 impl<T: Poolable + std::fmt::Debug> std::fmt::Debug for Pooled<T> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        self.0.fmt(f)
+        self.deref().fmt(f)
     }
 }
 
@@ -269,35 +280,75 @@ fn reserved(num_ele: usize, elem: usize) -> usize {
     calc_aligned_size(num_ele, elem, n) + n.div_ceil(elem)
 }
 
+/// `n` samples rounded up to whole vectors of `lanes`, where the lines have `rooms` for them:
+/// upstream's SIMD loops end so, in the lines' padding, whose samples nothing reads. `n` itself
+/// where a line has no such room.
+#[inline]
+pub(crate) fn whole(n: u32, lanes: u32, rooms: &[usize]) -> u32 {
+    let up = n.next_multiple_of(lanes);
+    if rooms.iter().all(|&room| up as usize <= room) {
+        up
+    } else {
+        n
+    }
+}
+
+/// The elements of `elem` bytes a line's buffer has before its sample 0: at least `pre_size`, and
+/// whole alignments of them, for sample 0 to be aligned as `post_alloc_data` aligns it.
+fn lead(pre_size: u32, elem: u32) -> u32 {
+    pre_size.next_multiple_of(BYTE_ALIGNMENT / elem)
+}
+
 impl LineBuf {
+    /// The samples the line has from its sample `at` on, its padding with them.
+    #[inline]
+    pub(crate) fn room(&self, at: u32) -> usize {
+        let len = match &self.data {
+            LineData::None => 0,
+            LineData::I32(v) => v.len(),
+            LineData::I64(v) => v.len(),
+            LineData::F32(v) => v.len(),
+        };
+        len.saturating_sub(self.pre_size as usize + at as usize)
+    }
+
     /// Port of `line_buf::wrap` (external/OpenJPH/src/core/others/ojph_mem.cpp:53-80
     /// @ OpenJPH 0.33.0) on a buffer of `post_alloc_data<si32>`: an integer line of 32 bits.
     pub(crate) fn new_i32(num_ele: usize, pre_size: u32) -> Self {
+        let pre_size = lead(pre_size, 4);
         LineBuf {
             size: num_ele,
             pre_size,
             flags: LFT_32BIT | LFT_INTEGER,
-            data: LineData::I32(Pooled::zeroed(pre_size as usize + reserved(num_ele, 4))),
+            data: LineData::I32(Pooled::unspecified(
+                pre_size as usize + reserved(num_ele, 4),
+            )),
         }
     }
 
     /// `line_buf::wrap` on a buffer of `post_alloc_data<si64>`: an integer line of 64 bits.
     pub(crate) fn new_i64(num_ele: usize, pre_size: u32) -> Self {
+        let pre_size = lead(pre_size, 8);
         LineBuf {
             size: num_ele,
             pre_size,
             flags: LFT_64BIT | LFT_INTEGER,
-            data: LineData::I64(Pooled::zeroed(pre_size as usize + reserved(num_ele, 8))),
+            data: LineData::I64(Pooled::unspecified(
+                pre_size as usize + reserved(num_ele, 8),
+            )),
         }
     }
 
     /// `line_buf::wrap` on a buffer of `post_alloc_data<float>`.
     pub(crate) fn new_f32(num_ele: usize, pre_size: u32) -> Self {
+        let pre_size = lead(pre_size, 4);
         LineBuf {
             size: num_ele,
             pre_size,
             flags: LFT_32BIT,
-            data: LineData::F32(Pooled::zeroed(pre_size as usize + reserved(num_ele, 4))),
+            data: LineData::F32(Pooled::unspecified(
+                pre_size as usize + reserved(num_ele, 4),
+            )),
         }
     }
 

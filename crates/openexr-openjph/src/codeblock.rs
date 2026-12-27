@@ -121,8 +121,13 @@ impl Codeblock {
         let dp0 = (self.cur_line * self.stride) as usize;
         let w = self.cb_size.w;
         if self.precision == BUF32 {
-            if !std::mem::replace(&mut self.cleared, true) {
-                self.buf32.fill(0);
+            if !self.cleared {
+                // the first codeblock: what its lines leave of the buffer is zero
+                self.buf32[dp0..][w as usize..self.stride as usize].fill(0);
+                if self.cur_line + 1 == self.cb_size.h {
+                    self.buf32[dp0 + self.stride as usize..].fill(0);
+                    self.cleared = true;
+                }
             }
             let mut mv = self.max_val64[0] as u32;
             let dp = &mut self.buf32[dp0..];
