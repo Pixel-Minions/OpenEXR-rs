@@ -10,8 +10,8 @@
 use crate::mem::highbit32;
 use crate::zstd_compress_internal::{
     K_SEARCH_STRENGTH, MatchState, REPCODE1_TO_OFFBASE, SeqStore, ZSTD_ROW_HASH_CACHE_SIZE,
-    get_lowest_match_index, get_lowest_prefix_index, hash_ptr, hash_ptr_salted, offbase_is_offset,
-    offset_to_offbase, read32, zstd_count,
+    common_length, get_lowest_match_index, get_lowest_prefix_index, hash_ptr, hash_ptr_salted,
+    offbase_is_offset, offset_to_offbase, read32, zstd_count,
 };
 
 /// `kLazySkippingStep` (external/zstd/lib/compress/zstd_lazy.c:20 @ zstd v1.5.7).
@@ -47,6 +47,7 @@ pub(crate) fn bounded_4_6(v: u32) -> u32 {
 
 /// Port of `ZSTD_insertAndFindFirstIndex_internal`
 /// (external/zstd/lib/compress/zstd_lazy.c:630-657 @ zstd v1.5.7): the chains updated up to `ip` (excluded), and the head of `ip`'s.
+#[inline(always)] // FORCE_INLINE_TEMPLATE upstream
 fn insert_and_find_first_index(
     ms: &mut MatchState,
     src: &[u8],
@@ -56,26 +57,32 @@ fn insert_and_find_first_index(
 ) -> u32 {
     let hash_log = ms.cparams.hash_log;
     let chain_mask = (1u32 << ms.cparams.chain_log) - 1;
+    let (chain_table, hash_table) = (&mut ms.chain_table[..], &mut ms.hash_table[..]);
     let target = ms.window.idx(ip);
-    let mut idx = ms.next_to_update;
-    while idx < target {
-        // catch up
-        let h = hash_ptr(src, ms.window.pos(idx), hash_log, mls);
-        ms.chain_table[(idx & chain_mask) as usize] = ms.hash_table[h];
-        ms.hash_table[h] = idx;
-        idx += 1;
+    let idx = ms.next_to_update;
+    ms.next_to_update = target;
+    // (the strings from `idx`'s to `ip`'s)
+    let read = if mls == 4 { 4 } else { 8 };
+    let count = target.saturating_sub(idx) as usize;
+    let mut strings = src[ip - count..][..count + read].windows(read);
+    // catch up
+    for (idx, string) in (idx..target).zip(&mut strings) {
+        let h = hash_ptr(string, 0, hash_log, mls);
+        chain_table[(idx & chain_mask) as usize] = hash_table[h];
+        hash_table[h] = idx;
         // Stop inserting every position when in the lazy skipping mode.
         if lazy_skipping {
             break;
         }
     }
-    ms.next_to_update = target;
-    ms.hash_table[hash_ptr(src, ip, hash_log, mls)]
+    hash_table[hash_ptr(&src[ip..][..read], 0, hash_log, mls)]
 }
 
 /// Port of `ZSTD_HcFindBestMatch` (external/zstd/lib/compress/zstd_lazy.c:665-772
 /// @ zstd v1.5.7), without a dictionary: the longest match along `ip`'s chain, its offBase in
 /// `offset_ptr`.
+/// (As upstream's template is instantiated, one copy for each match length.)
+#[inline]
 fn hc_find_best_match(
     ms: &mut MatchState,
     src: &[u8],
@@ -83,6 +90,22 @@ fn hc_find_best_match(
     i_limit: usize,
     offset_ptr: &mut usize,
     mls: u32,
+) -> usize {
+    match mls {
+        4 => hc_find_best_match_t::<4>(ms, src, ip, i_limit, offset_ptr),
+        5 => hc_find_best_match_t::<5>(ms, src, ip, i_limit, offset_ptr),
+        6 => hc_find_best_match_t::<6>(ms, src, ip, i_limit, offset_ptr),
+        _ => unreachable!("mls {mls}"),
+    }
+}
+
+#[inline(never)]
+fn hc_find_best_match_t<const MLS: u32>(
+    ms: &mut MatchState,
+    src: &[u8],
+    ip: usize,
+    i_limit: usize,
+    offset_ptr: &mut usize,
 ) -> usize {
     let chain_size = 1u32 << ms.cparams.chain_log;
     let chain_mask = chain_size - 1;
@@ -102,28 +125,38 @@ fn hc_find_best_match(
 
     // HC4 match finder
     let lazy_skipping = ms.lazy_skipping;
-    let mut match_index = insert_and_find_first_index(ms, src, ip, mls, lazy_skipping);
+    let mut match_index = insert_and_find_first_index(ms, src, ip, MLS, lazy_skipping);
+
+    // (the bytes a match can have, from the lowest index's on, so that one compare finds a
+    // match's in bounds; and those of `ip`)
+    let lowest_pos = ms.window.pos(lowest_valid);
+    let prefix = &src[lowest_pos..i_limit];
+    let string = &prefix[ip - lowest_pos..];
+    // 4B starting from (match + ml + 1 - sizeof(U32))
+    let mut match_ends = &prefix[ml - 3..];
+    let mut string_end = read32(string, ml - 3);
+    let chain_table = &ms.chain_table[..chain_size as usize];
 
     while (match_index >= low_limit) & (nb_attempts > 0) {
-        let mut current_ml = 0;
-        let m = ms.window.pos(match_index);
-        // read 4B starting from (match + ml + 1 - sizeof(U32))
-        if read32(src, m + ml - 3) == read32(src, ip + ml - 3) {
+        let m = (match_index - lowest_valid) as usize;
+        if read32(match_ends, m) == string_end {
             // potentially better
-            current_ml = zstd_count(src, ip, m, i_limit);
-        }
-        // save best solution
-        if current_ml > ml {
-            ml = current_ml;
-            *offset_ptr = offset_to_offbase(curr - match_index) as usize;
-            if ip + current_ml == i_limit {
-                break; // best possible, avoids read overflow on next attempt
+            let current_ml = common_length(string, &prefix[m..]);
+            // save best solution
+            if current_ml > ml {
+                ml = current_ml;
+                *offset_ptr = offset_to_offbase(curr - match_index) as usize;
+                if current_ml == string.len() {
+                    break; // best possible, avoids read overflow on next attempt
+                }
+                match_ends = &prefix[ml - 3..];
+                string_end = read32(string, ml - 3);
             }
         }
         if match_index <= min_chain {
             break;
         }
-        match_index = ms.chain_table[(match_index & chain_mask) as usize];
+        match_index = chain_table[(match_index & chain_mask) as usize];
         nb_attempts -= 1;
     }
     ml
@@ -137,6 +170,30 @@ fn row_next_index(tag_table: &mut [u8], tag_row: usize, row_mask: u32) -> u32 {
     next += if next == 0 { row_mask } else { 0 }; // skip first position
     tag_table[tag_row] = next as u8;
     next
+}
+
+/// `PREFETCH_L1` on x86-64; elsewhere nothing.
+#[inline(always)]
+fn prefetch_l1<T>(data: &[T], i: usize) {
+    #[cfg(target_arch = "x86_64")]
+    crate::zstd_lazy_sse2::prefetch_l1(data, i);
+    #[cfg(not(target_arch = "x86_64"))]
+    let _ = (data, i);
+}
+
+/// Port of `ZSTD_row_prefetch` (external/zstd/lib/compress/zstd_lazy.c:810-827 @ zstd v1.5.7).
+#[inline(always)]
+fn row_prefetch(hash_table: &[u32], tag_table: &[u8], rel_row: usize, row_log: u32) {
+    prefetch_l1(hash_table, rel_row);
+    if row_log >= 5 {
+        prefetch_l1(hash_table, rel_row + 16);
+        // Note: prefetching more of the hash table does not appear to be beneficial for
+        // 128-entry rows
+    }
+    prefetch_l1(tag_table, rel_row);
+    if row_log == 6 {
+        prefetch_l1(tag_table, rel_row + 32);
+    }
 }
 
 /// Port of `ZSTD_row_fillHashCache` (external/zstd/lib/compress/zstd_lazy.c:835-859
@@ -171,7 +228,7 @@ fn row_fill_hash_cache(ms: &mut MatchState, src: &[u8], mls: u32, mut idx: u32, 
 /// Port of `ZSTD_row_nextCachedHash` (external/zstd/lib/compress/zstd_lazy.c:863-881
 /// @ zstd v1.5.7): `idx`'s hash from the cache, which takes `idx + 8`'s.
 #[inline]
-fn row_next_cached_hash(ms: &mut MatchState, src: &[u8], idx: u32, mls: u32) -> u32 {
+fn row_next_cached_hash(ms: &mut MatchState, src: &[u8], idx: u32, mls: u32, row_log: u32) -> u32 {
     let new_hash = hash_ptr_salted(
         src,
         ms.window.pos(idx + ZSTD_ROW_HASH_CACHE_SIZE),
@@ -179,6 +236,12 @@ fn row_next_cached_hash(ms: &mut MatchState, src: &[u8], idx: u32, mls: u32) -> 
         mls,
         ms.hash_salt,
     ) as u32;
+    row_prefetch(
+        &ms.hash_table,
+        &ms.tag_table,
+        ((new_hash >> ZSTD_ROW_HASH_TAG_BITS) << row_log) as usize,
+        row_log,
+    );
     let slot = (idx & ZSTD_ROW_HASH_CACHE_MASK) as usize;
     let hash = ms.hash_cache[slot];
     ms.hash_cache[slot] = new_hash;
@@ -201,11 +264,18 @@ fn row_update_internal_impl<const MLS: u32, const ROW_LOG: u32>(
     let (hash_bits, hash_salt) = (ms.row_hash_log + ZSTD_ROW_HASH_TAG_BITS, ms.hash_salt);
     let (window, cache) = (&ms.window, &mut ms.hash_cache);
     let (tag_table, hash_table) = (&mut ms.tag_table[..], &mut ms.hash_table[..]);
-    while update_start_idx < update_end_idx {
-        let hash_of =
-            |idx: u32| hash_ptr_salted(src, window.pos(idx), hash_bits, mls, hash_salt) as u32;
+    if update_start_idx >= update_end_idx {
+        return;
+    }
+    // (the bytes hashed: each string is 8 positions after the one inserted)
+    let count = (update_end_idx - update_start_idx) as usize;
+    let ahead = window.pos(update_start_idx + ZSTD_ROW_HASH_CACHE_SIZE);
+    let read = if mls == 4 { 4 } else { 8 };
+    for string in src[ahead..][..count + read - 1].windows(read) {
         // `ZSTD_row_nextCachedHash`
-        let new_hash = hash_of(update_start_idx + ZSTD_ROW_HASH_CACHE_SIZE);
+        let new_hash = hash_ptr_salted(string, 0, hash_bits, mls, hash_salt) as u32;
+        let new_row = ((new_hash >> ZSTD_ROW_HASH_TAG_BITS) << row_log) as usize;
+        row_prefetch(hash_table, tag_table, new_row, row_log);
         let slot = (update_start_idx & ZSTD_ROW_HASH_CACHE_MASK) as usize;
         let hash = std::mem::replace(&mut cache[slot], new_hash);
         let rel_row = ((hash >> ZSTD_ROW_HASH_TAG_BITS) << row_log) as usize;
@@ -314,6 +384,7 @@ fn row_get_match_mask_swar(tag_row: &[u8], tag: u8, head_grouped: u32, row_entri
 /// @ zstd v1.5.7), without a dictionary: the longest match among the row's entries with
 /// `ip`'s tag, its offBase in `offset_ptr`.
 /// (As upstream's template is instantiated, one copy for each match length and row log.)
+#[inline]
 fn row_find_best_match(
     ms: &mut MatchState,
     src: &[u8],
@@ -334,7 +405,7 @@ fn row_find_best_match(
     inst!(4, 4; 4, 5; 4, 6; 5, 4; 5, 5; 5, 6; 6, 4; 6, 5; 6, 6)
 }
 
-#[inline(always)]
+#[inline(never)]
 fn row_find_best_match_t<const MLS: u32, const ROW_LOG: u32, const ENTRIES: usize>(
     ms: &mut MatchState,
     src: &[u8],
@@ -368,7 +439,7 @@ fn row_find_best_match_t<const MLS: u32, const ROW_LOG: u32, const ENTRIES: usiz
     // Update the hashTable and tagTable up to (but not including) ip
     let hash = if !ms.lazy_skipping {
         row_update_internal::<MLS, ROW_LOG>(ms, src, ip);
-        row_next_cached_hash(ms, src, curr, mls)
+        row_next_cached_hash(ms, src, curr, mls, row_log)
     } else {
         // Stop inserting every position when in the lazy skipping mode. The hash cache is
         // also not kept up to date in this mode.
@@ -390,12 +461,19 @@ fn row_find_best_match_t<const MLS: u32, const ROW_LOG: u32, const ENTRIES: usiz
     let tag_row = &mut ms.tag_table[rel_row..rel_row + ENTRIES];
     let hash_row = &mut ms.hash_table[rel_row..rel_row + ENTRIES];
     let head_grouped = (u32::from(tag_row[0]) & row_mask) * group_width;
-    let mut match_buffer = [0u32; ENTRIES];
-    let mut num_matches = 0;
     let mut matches = row_get_match_mask(tag_row, tag as u8, head_grouped, row_entries);
 
-    // Cycle through the matches
-    while (matches > 0) && (nb_attempts > 0) {
+    // (the bytes a match can have, from the lowest index's on, so that one compare finds a
+    // match's in bounds; and those of `ip`)
+    let lowest_pos = ms.window.pos(lowest_valid);
+    let prefix = &src[lowest_pos..i_limit];
+    let string = &prefix[ip - lowest_pos..];
+    // 4B starting from (match + ml + 1 - sizeof(U32))
+    let mut match_ends = &prefix[ml - 3..];
+    let mut string_end = read32(string, ml - 3);
+
+    // Cycle through the matches, for the longest (upstream first gathers and prefetches them)
+    while matches > 0 {
         let match_pos = ((head_grouped + matches.trailing_zeros()) / group_width) & row_mask;
         let match_index = hash_row[match_pos as usize];
         matches &= matches - 1;
@@ -405,9 +483,25 @@ fn row_find_best_match_t<const MLS: u32, const ROW_LOG: u32, const ENTRIES: usiz
         if match_index < low_limit {
             break;
         }
-        match_buffer[num_matches] = match_index;
-        num_matches += 1;
+        let m = (match_index - lowest_valid) as usize;
+        if read32(match_ends, m) == string_end {
+            // potentially better
+            let current_ml = common_length(string, &prefix[m..]);
+            // Save best solution
+            if current_ml > ml {
+                ml = current_ml;
+                *offset_ptr = offset_to_offbase(curr - match_index) as usize;
+                if current_ml == string.len() {
+                    break; // best possible, avoids read overflow on next attempt
+                }
+                match_ends = &prefix[ml - 3..];
+                string_end = read32(string, ml - 3);
+            }
+        }
         nb_attempts -= 1;
+        if nb_attempts == 0 {
+            break;
+        }
     }
 
     // Speed opt: insert current byte into hashtable too. This allows us to avoid one
@@ -417,25 +511,6 @@ fn row_find_best_match_t<const MLS: u32, const ROW_LOG: u32, const ENTRIES: usiz
         tag_row[pos] = tag as u8;
         hash_row[pos] = ms.next_to_update;
         ms.next_to_update += 1;
-    }
-
-    // Return the longest match
-    for &match_index in &match_buffer[..num_matches] {
-        let mut current_ml = 0;
-        let m = ms.window.pos(match_index);
-        // read 4B starting from (match + ml + 1 - sizeof(U32))
-        if read32(src, m + ml - 3) == read32(src, ip + ml - 3) {
-            // potentially better
-            current_ml = zstd_count(src, ip, m, i_limit);
-        }
-        // Save best solution
-        if current_ml > ml {
-            ml = current_ml;
-            *offset_ptr = offset_to_offbase(curr - match_index) as usize;
-            if ip + current_ml == i_limit {
-                break; // best possible, avoids read overflow on next attempt
-            }
-        }
     }
     ml
 }

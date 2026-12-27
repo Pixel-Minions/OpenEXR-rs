@@ -320,8 +320,15 @@ pub(crate) const REPCODE1_TO_OFFBASE: u32 = 1;
 #[inline]
 pub(crate) fn zstd_count(src: &[u8], p_in: usize, p_match: usize, p_in_limit: usize) -> usize {
     let n = p_in_limit.saturating_sub(p_in);
-    let a = &src[p_in..p_in + n];
-    let b = &src[p_match..p_match + n];
+    common_length(&src[p_in..][..n], &src[p_match..])
+}
+
+/// [`zstd_count`] of two slices: the bytes `a` and `b` have in common, up to `a`'s end, which
+/// `b` must reach.
+#[inline]
+pub(crate) fn common_length(a: &[u8], b: &[u8]) -> usize {
+    let n = a.len();
+    let b = &b[..n];
     let mut k = 0;
     while k + 8 <= n {
         let x = u64::from_le_bytes(a[k..k + 8].try_into().unwrap())

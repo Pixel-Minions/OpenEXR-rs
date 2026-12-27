@@ -9,7 +9,8 @@
 #![allow(unsafe_code)]
 
 use std::arch::x86_64::{
-    __m128i, _mm_cmpeq_epi8, _mm_loadu_si128, _mm_movemask_epi8, _mm_set1_epi8,
+    __m128i, _MM_HINT_T0, _mm_cmpeq_epi8, _mm_loadu_si128, _mm_movemask_epi8, _mm_prefetch,
+    _mm_set1_epi8,
 };
 
 /// The row's match mask, `nb_chunks` (1, 2 or 4) chunks of 16 tags from `src`, rotated right
@@ -39,4 +40,12 @@ pub(crate) fn row_get_sse_mask(nb_chunks: usize, src: &[u8], tag: u8, head: u32)
             | u64::from(matches[0]))
         .rotate_right(head),
     }
+}
+
+/// Port of `PREFETCH_L1` (external/zstd/lib/common/compiler.h:137-151 @ zstd v1.5.7): asks for the
+/// cache line of `data[i]`; outside the slice, for none that matters.
+#[inline(always)]
+pub(crate) fn prefetch_l1<T>(data: &[T], i: usize) {
+    // SAFETY: SSE is baseline on x86-64, and a prefetch reads nothing: any address will do.
+    unsafe { _mm_prefetch::<_MM_HINT_T0>(data.as_ptr().wrapping_add(i).cast::<i8>()) }
 }
