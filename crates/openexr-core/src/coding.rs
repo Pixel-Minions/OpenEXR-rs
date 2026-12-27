@@ -13,6 +13,8 @@
 //! U-9). Custom buffer allocators (`alloc_fn`, `free_fn`, the transcode buffer ids) are n/a
 //! (PLAN.md O8).
 
+use std::cell::RefCell;
+
 use crate::attributes::AttrValue;
 use crate::cfmt::Arg;
 use crate::chunk_info::ChunkInfo;
@@ -73,7 +75,8 @@ fn set_from_chlist(
     curc: &crate::channel_list::AttrChlistEntry,
     cinfo: &ChunkInfo,
 ) {
-    decc.channel_name = curc.name.c_str().to_vec();
+    decc.channel_name.clear();
+    decc.channel_name.extend_from_slice(curc.name.c_str());
     decc.height = compute_sampled_height(cinfo.height, curc.y_sampling, cinfo.start_y);
     decc.width = compute_sampled_width(cinfo.width, curc.x_sampling, cinfo.start_x);
     decc.x_samples = curc.x_sampling;
@@ -94,19 +97,36 @@ pub(crate) fn internal_coding_fill_channel_info(
     cinfo: &ChunkInfo,
     part: &Part,
 ) -> Vec<CodingChannelInfo> {
-    chlist_entries(part)
-        .iter()
-        .map(|curc| {
-            let mut decc = CodingChannelInfo::default();
-            set_from_chlist(&mut decc, curc, cinfo);
-            // initialize these so they don't trip us up during decoding when the user also
-            // chooses to skip a channel
-            decc.user_bytes_per_element = i16::from(decc.bytes_per_element);
-            decc.user_data_type = decc.data_type;
-            // but leave the rest as zero for the user to fill in
-            decc
-        })
-        .collect()
+    let entries = chlist_entries(part);
+    let mut channels = SPARE.try_with(RefCell::take).unwrap_or_default();
+    channels.resize_with(entries.len(), CodingChannelInfo::default);
+    for (decc, curc) in channels.iter_mut().zip(entries) {
+        *decc = CodingChannelInfo {
+            channel_name: std::mem::take(&mut decc.channel_name),
+            ..CodingChannelInfo::default()
+        };
+        set_from_chlist(decc, curc, cinfo);
+        // initialize these so they don't trip us up during decoding when the user also
+        // chooses to skip a channel
+        decc.user_bytes_per_element = i16::from(decc.bytes_per_element);
+        decc.user_data_type = decc.data_type;
+        // but leave the rest as zero for the user to fill in
+    }
+    channels
+}
+
+thread_local! {
+    /// The channels of the last pipeline the thread destroyed, for the allocations of the next
+    /// one's (a pipeline is made for each chunk, and each channel's name is one).
+    static SPARE: RefCell<Vec<CodingChannelInfo>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Keeps a destroyed pipeline's channels for the thread's next pipeline, unless there are very
+/// many.
+pub(crate) fn recycle_channels(channels: Vec<CodingChannelInfo>) {
+    if (1..=1024).contains(&channels.len()) {
+        let _ = SPARE.try_with(|s| s.replace(channels));
+    }
 }
 
 /// Port of `internal_coding_update_channel_info` (src/lib/OpenEXRCore/coding.c:70-113

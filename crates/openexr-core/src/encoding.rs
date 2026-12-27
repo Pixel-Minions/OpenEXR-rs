@@ -573,6 +573,7 @@ impl Context {
         recycle(old.sample_count_table);
         recycle(old.scratch_buffer_1);
         recycle(old.scratch_buffer_2);
+        crate::coding::recycle_channels(old.channels);
         Ok(())
     }
 }

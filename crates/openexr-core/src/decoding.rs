@@ -952,6 +952,7 @@ impl Context {
     pub fn decoding_destroy(&self, decode: &mut DecodePipeline<'_>) -> Result<(), Error> {
         // the buffers go back to the thread's pool, where upstream frees them
         recycle_buffers(decode);
+        crate::coding::recycle_channels(std::mem::take(&mut decode.channels));
         *decode = DecodePipeline::default();
         Ok(())
     }
