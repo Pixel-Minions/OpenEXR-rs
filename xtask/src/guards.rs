@@ -381,7 +381,7 @@ fn check_citations(
         let is_test = lines[n + 1..]
             .iter()
             .map(|l| l.trim())
-            .find(|l| !l.starts_with("///"))
+            .find(|l| !l.starts_with("///") && !l.starts_with("#[cfg("))
             .is_some_and(|l| l.starts_with("#[test]"));
         if is_test {
             if !tests.contains(name) {
