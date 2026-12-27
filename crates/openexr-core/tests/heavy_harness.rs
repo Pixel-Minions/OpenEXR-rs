@@ -2,7 +2,7 @@
 // Copyright Contributors to the OpenEXR Project.
 
 //! Heavy tier (PLAN.md §8, O1): the port against the source-built Core harness
-//! (`oracle/native/core_harness.c`), OpenEXRCore 3.5.3 itself, where the wheel can't reach it and
+//! (`oracle/native/core_harness.c`), OpenEXRCore 3.5.5 itself, where the wheel can't reach it and
 //! the harness reproduces the wheel (`docs/baseline.md`).
 //!
 //! - Reading: every image of upstream's test tree and of `oracle/write_images.py`, whole and
@@ -381,7 +381,7 @@ fn show(v: &[Vec<u8>]) -> String {
         .join("\n")
 }
 
-/// Heavy tier: every image opens and reads as Core 3.5.3 opens and reads it (the harness),
+/// Heavy tier: every image opens and reads as Core 3.5.5 opens and reads it (the harness),
 /// chunk by chunk, with the same messages; and prints the same context info.
 #[test]
 fn images_read_and_print_as_core_does() {
@@ -709,7 +709,7 @@ fn clean_source(path: &Path) -> bool {
     flat && decodes && msgs.lock().unwrap().is_empty()
 }
 
-/// Heavy tier: files Core writes alone come out as Core 3.5.3 writes them (the harness): the
+/// Heavy tier: files Core writes alone come out as Core 3.5.5 writes them (the harness): the
 /// header byte for byte, each chunk by index, for every layout, compression and level asked.
 #[test]
 fn files_written_by_core_alone_as_core_writes_them() {

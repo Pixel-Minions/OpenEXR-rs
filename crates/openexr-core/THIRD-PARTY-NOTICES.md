@@ -1,6 +1,6 @@
 # Third-party notices
 
-The port includes translations of libraries that OpenEXR 3.5.3 bundles. Each is distributed
+The port includes translations of libraries that OpenEXR 3.5.5 bundles. Each is distributed
 under its own license, reproduced here as upstream ships it.
 
 ## libdeflate v1.26
@@ -73,9 +73,9 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## OpenJPH 0.32.0
+## OpenJPH 0.33.0
 
-`crates/openexr-openjph/` is a Rust translation of OpenJPH 0.32.0
+`crates/openexr-openjph/` is a Rust translation of OpenJPH 0.33.0
 (`upstream/openexr/external/OpenJPH`, https://github.com/aous72/OpenJPH), under the BSD
 2-Clause license:
 
@@ -133,7 +133,7 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 
 The DWA codec (`crates/openexr-core/src/internal_dwa*.rs`) translates OpenEXRCore's
 `internal_dwa*` files, the C successors of the DreamWorks Lossy Compression files the notice
-below names. Upstream's `PATENTS` file, as it ships with OpenEXR 3.5.3:
+below names. Upstream's `PATENTS` file, as it ships with OpenEXR 3.5.5:
 
 ```text
 DreamWorks permits the DreamWorks Lossy Compression files to be used, at the

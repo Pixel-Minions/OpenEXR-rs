@@ -1,10 +1,10 @@
 # openexr-rs
 
 Read and write [OpenEXR](https://openexr.com) files from Rust, safely, over an exact Rust port
-of OpenEXRCore 3.5.3 ([`openexr-rs-core`](https://crates.io/crates/openexr-rs-core)).
+of OpenEXRCore 3.5.5 ([`openexr-rs-core`](https://crates.io/crates/openexr-rs-core)).
 
 - **Exact.** Every pixel and byte comes from the Core port, which is accepted only on
-  byte-by-byte parity with the official OpenEXR 3.5.3 build: files this crate writes are the
+  byte-by-byte parity with the official OpenEXR 3.5.5 build: files this crate writes are the
   C++ library's files, byte for byte, and it reads every file as the C++ library does.
 - **Complete.** Scanline and tiled parts, every mipmap and ripmap level, multi-part and deep
   files, every compression (NONE, RLE, ZIPS, ZIP, PIZ, PXR24, B44, B44A, DWAA, DWAB, HTJ2K256,

@@ -5,7 +5,7 @@ members = ["crates/openexr", "crates/openexr-core", "crates/openexr-deflate", "c
 [workspace.package]
 # Our own semver, with the matched OpenEXR release as build metadata (PLAN.md §2; owner,
 # 2026-11-09, O13: 0.1.0 first). The codec crates carry their own upstream's version instead.
-version = "0.1.0+openexr.3.5.3"
+version = "0.1.0+openexr.3.5.5"
 edition = "2024"
 # PLAN.md O5: recon's toolchain.
 rust-version = "1.99.1"

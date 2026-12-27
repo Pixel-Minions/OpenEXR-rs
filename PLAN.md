@@ -5,8 +5,8 @@ start with core"), with a lean harness: the fast test tier runs on every chunk a
 tier waits until Core is in place (§8, "Test tiers"). Still local only: no CI, no profiling, no
 pushing (owner, 2026-11-06). Section 14 records what the owner has decided and what is open.
 
-**Target:** OpenEXR **3.5.3** exactly (`upstream/openexr`, tag `v3.5.3`, commit
-3950290530c4fd4776667d0dc4d65a9d003eb936), the latest release. The first section is
+**Target:** OpenEXR **3.5.5** exactly (`upstream/openexr`, tag `v3.5.5`, commit
+486e238dd28ba6fed22528005b05f9f15bef0cc0), the latest release. The first section is
 **OpenEXRCore**, the C library, with the code vendored into it.
 
 **The model:** OpenColorIO-rs (`D:\Projects\OpenColorIO-rs`, `PLAN.md` and `CLAUDE.md`), which
@@ -35,16 +35,16 @@ different. Where this plan is silent, OpenColorIO-rs's rule applies.
 
 ## 1. Summary
 
-- **What.** A Rust port of OpenEXR 3.5.3 that behaves exactly like it, beginning with
+- **What.** A Rust port of OpenEXR 3.5.5 that behaves exactly like it, beginning with
   OpenEXRCore: the same pixels, the same file bytes, the same accepted and refused files, the
   same error codes and messages. A section is accepted only on byte-by-byte checks against the
-  real OpenEXR 3.5.3 (the oracle) plus upstream's own tests.
-- **Size of OpenEXRCore 3.5.3** (non-blank lines; `docs/baseline.md` has the method):
+  real OpenEXR 3.5.5 (the oracle) plus upstream's own tests.
+- **Size of OpenEXRCore** (non-blank lines, counted at 3.5.3; `docs/baseline.md` has the method):
   - 36.8K lines of C and C++ (1.6K of it C++, the HTJ2K glue) in 92 files, plus its CMake file;
   - 184 public functions in 15 public headers (3.5K lines);
   - 14 compression methods, 4 storage types (scanline, tiled, deep scanline, deep tiled);
   - three vendored libraries compiled into it: libdeflate v1.26 (8.9K lines reached),
-    zstd v1.5.7 (41.5K) and OpenJPH 0.32.0 (43.9K, of which much is per-CPU variants);
+    zstd v1.5.7 (41.5K) and OpenJPH 0.33.0 (43.9K, of which much is per-CPU variants);
   - Imath 3.2.3's `half.h` conversions, which upstream fetches rather than vendors;
   - upstream's Core tests: **73** (`src/test/OpenEXRCoreTest`), all passing on both reference
     platforms in Release and on Windows in Debug (`docs/baseline.md`).
@@ -68,9 +68,9 @@ The scheme of OpenColorIO-rs (its §2), with OpenEXR in place of OCIO:
 
 | Item | Scheme |
 |---|---|
-| Our version | Our own semver, `0.x` while porting, with the matched release as build metadata: `0.1.0+openexr.3.5.3` |
-| Upstream pin | `upstream/openexr` at `v3.5.3`; oracle `openexr==3.5.3`; Imath pinned at `v3.2.3` (Phase 0) |
-| Runtime version | `exr_get_library_version` and its port report 3.5.3, as upstream does; the port's own version is a separate constant |
+| Our version | Our own semver, `0.x` while porting, with the matched release as build metadata: `0.1.0+openexr.3.5.5` |
+| Upstream pin | `upstream/openexr` at `v3.5.5`; oracle `openexr==3.5.5`; Imath pinned at `v3.2.3` (Phase 0) |
+| Runtime version | `exr_get_library_version` and its port report 3.5.5, as upstream does; the port's own version is a separate constant |
 | Later releases | A new OpenEXR minor is a major bump of ours; a patch is a minor bump (§12) |
 | Distribution | Nothing is published. The names in §9 are free on crates.io today (2026-11-06) |
 
@@ -83,7 +83,7 @@ is decided when Core is done.
 
 A section ships only when all four hold. For OpenEXRCore:
 
-**1. Upstream's tests pass.** Every one of the 73 OpenEXRCoreTest tests is ported and passes,
+**1. Upstream's tests pass.** Every one of the 74 OpenEXRCoreTest tests is ported and passes,
 or is on a reviewed not-applicable list. Upstream checks that compare Core with the C++ library
 (`compression.cpp`, `deep.cpp`, `base_units.cpp` link `Imf`) compare with the oracle instead.
 
@@ -133,9 +133,9 @@ The rules of OpenColorIO-rs, translated from C++ to C (`CLAUDE.md`, "Bit-exact p
 
 ---
 
-## 4. What we are porting (OpenEXRCore 3.5.3)
+## 4. What we are porting (OpenEXRCore 3.5.5)
 
-Non-blank lines at `v3.5.3`. Difficulty runs from 1 (mechanical) to 5 (subtle).
+Non-blank lines, counted at `v3.5.3` (3.5.5 differs by little). Difficulty runs from 1 (mechanical) to 5 (subtle).
 
 | Area | Upstream files | Lines | Difficulty | Notes |
 |---|---|---:|:---:|---|
@@ -156,7 +156,7 @@ Non-blank lines at `v3.5.3`. Difficulty runs from 1 (mechanical) to 5 (subtle).
 | **HTJ2K, LJ2K** | `internal_ht*.cpp`, `internal_ht*.h` | 1,557 | 3 | C++ glue to OpenJPH |
 | **libdeflate v1.26** | `external/deflate/lib` (the files `compression.c:43-53` includes) | 8,879 | 4 | Compressor (hash-chain, binary-tree, near-optimal parsers by level), decompressor, Adler-32, zlib wrapper |
 | **zstd v1.5.7** | `external/zstd/lib` (26 sources, `CMakeLists.txt:156-180`) | 41,465 | 5 | Every strategy from `fast` to `btultra2` is reachable through the level; decompressor; FSE, Huffman, xxHash |
-| **OpenJPH 0.32.0** | `external/OpenJPH/src/core` | 43,943 | 5 | HT block coder, codestream, 5/3 and 9/7 wavelets, colour transforms; generic plus SSE…AVX-512 variants |
+| **OpenJPH 0.33.0** | `external/OpenJPH/src/core` | 43,943 | 5 | HT block coder, codestream, 5/3 and 9/7 wavelets, colour transforms; generic plus SSE…AVX-512 variants |
 | **Imath 3.2.3 `half.h`** | `imath_half_to_float`, `imath_float_to_half` (C, no lookup table) | ~150 | 2 | `internal_coding.h:15-24` |
 | **Tests** | `src/test/OpenEXRCoreTest` (25 files) | 80.5K raw | — | 73 tests; `dwaLookups.h` and `dwaQuantTables.h` are 69.5K lines of generated tables |
 
@@ -176,7 +176,7 @@ Carried over from OpenColorIO-rs, adjusted to OpenEXR:
 |---|---|---|---|
 | **D1** | Strategy | A clean port from source, checked against the oracle | Carried over |
 | **D2** | API surface | A Rust-shaped mirror of Core's C API: an owned `Context`; each C function keeps its name without `exr_` and returns `Result<T, Error>`, where the error carries the `EXR_ERR_*` code and exactly the message upstream's error handler receives; the optional error-handler callback is called as upstream calls it; streams are traits; out-parameters become return values | **Decided** (owner, 2026-11-07) |
-| **D3** | Target | OpenEXR 3.5.3 exactly | Decided |
+| **D3** | Target | OpenEXR 3.5.5 exactly | Decided |
 | **D4** | Equivalence | Byte-exact as in §3; waivers only with the owner's sign-off | Carried over |
 | **D7** | Toolchain | Owner item O5 (§14) | Open |
 | **D8** | `unsafe` | Denied across the workspace; allowed only in the files of the allowlist `xtask guards` enforces: SIMD kernels, the test-only C runtime reference (`openexr-testkit/src/crt.rs`) and CPU reference (`openexr-testkit/src/cpu.rs`), and the one module that asks the OS for its error text (`os_error.rs`) | **Decided** (owner, 2026-11-07, O7-O9) |
@@ -202,7 +202,7 @@ port, never the other way around.
 
 As in OpenColorIO-rs (its §7 and `CLAUDE.md`), unchanged in substance:
 - **Port, don't reinvent.** Every Rust function translates a named upstream function and cites
-  `file:lines @ v3.5.3` (or `@ v1.26`, `@ v1.5.7`, `@ 0.32.0`, `@ v3.2.3` for the vendored and
+  `file:lines @ v3.5.5` (or `@ v1.26`, `@ v1.5.7`, `@ 0.33.0`, `@ v3.2.3` for the vendored and
   fetched code). Upstream bugs that change output are ported and listed in
   `docs/improvements.md`.
 - **The oracle decides.** Expected values come only from the oracle, upstream's tests (copied
@@ -223,11 +223,11 @@ As in OpenColorIO-rs (its §7 and `CLAUDE.md`), unchanged in substance:
 
 ### The oracle: the official wheel
 
-`oracle/` is a uv project pinned to `openexr==3.5.3` and `numpy==2.3.5` on Python 3.13. The
+`oracle/` is a uv project pinned to `openexr==3.5.5` and `numpy==2.3.5` on Python 3.13. The
 smoke check proves on both platforms that it reads and writes files and that every lossless
 path returns the bits it was given (`docs/baseline.md`).
 
-What the wheel can show, and what it cannot (from the 3.5.3 sources):
+What the wheel can show, and what it cannot (from the 3.5.5 sources):
 - **Reaches Core:** header parsing and validation (every file is opened through
   `exr_start_read`), the chunk table, decoding and unpacking, every decompressor, and every
   compressor at every level (`ImfCompressor.cpp` runs `exr_compress_chunk` in a temporary Core
@@ -256,7 +256,7 @@ Owner, 2026-11-07: "delay heavy tests to when all is set so we speed up things".
 
 ### Upstream's tests
 
-The 73 OpenEXRCoreTest tests are ported, marked ``/// Port of `testFoo` (src/test/OpenEXRCoreTest/file.cpp:lines) @ v3.5.3.``
+The 74 OpenEXRCoreTest tests are ported, marked ``/// Port of `testFoo` (src/test/OpenEXRCoreTest/file.cpp:lines) @ v3.5.5.``
 and counted by the ratchet. They run against the upstream build locally today
 (`scripts/upstream-build.cmd`, `scripts/upstream-build.sh`); `docs/baseline.md` records the
 result on each platform.
@@ -295,11 +295,11 @@ OpenEXR-rs/
 │   ├── openexr-core/       openexr-rs-core: port of src/lib/OpenEXRCore
 │   ├── openexr-deflate/    openexr-rs-deflate: port of external/deflate (libdeflate v1.26)
 │   ├── openexr-zstd/       openexr-rs-zstd: port of external/zstd (zstd v1.5.7)
-│   ├── openexr-openjph/    openexr-rs-openjph: port of external/OpenJPH (0.32.0)
+│   ├── openexr-openjph/    openexr-rs-openjph: port of external/OpenJPH (0.33.0)
 │   └── openexr-testkit/    dev-only: oracle client, exact comparators, corpus runner
-├── oracle/                 uv project pinned to openexr==3.5.3
+├── oracle/                 uv project pinned to openexr==3.5.5
 ├── fixtures/               generated by the oracle; hash manifest; read-only for agents
-├── upstream/openexr/       submodule @ v3.5.3
+├── upstream/openexr/       submodule @ v3.5.5
 ├── upstream/imath/         submodule @ v3.2.3 (Phase 0; half.h)
 ├── xtask/                  gate, land, guards, upstream map, oracle regen, parity
 ├── upstream-map.toml       every upstream file → its Rust module (or n/a)
@@ -434,7 +434,7 @@ Each has a recommendation. Status on 2026-11-09:
 | O10 The milestone after M3 | **Decided** (owner, 2026-11-09): C, a safe Rust API first (M4, §16), the C++ library later and only as far as its features are wanted (M5; `docs/proposal-m4.md`) |
 | O11 M4's crate and names | **Decided** (owner, 2026-11-09): a crate `openexr-rs` (`crates/openexr`, library `openexr`), unpublished; the C++ library's names (`Header`, `FrameBuffer`, `Slice`, `InputPart`, ...) in Rust's case |
 | O12 M4's threading | **Decided** (owner, 2026-11-09): `rayon`, as the C++ library uses IlmThread: single-threaded by default, a thread count per call (`threads(n)`, `threads(Auto)`) on request, behind a default `rayon` feature (without it, requests run single-threaded) |
-| O13 Publishing | **Decided in part** (owner, 2026-11-09): prepared, not published, until the owner has reviewed M4's API. Versions are our own semver from 0.1.0, the upstream release as build metadata (`0.1.0+openexr.3.5.3`; the codec crates `+libdeflate.1.26`, `+zstd.1.5.7`, `+openjph.0.32.0`), the five crates requiring each other exactly; MSRV 1.99.1. The five (`openexr-rs-deflate`, `-zstd`, `-openjph`, `-core`, `openexr-rs`) pass `cargo publish --dry-run`, each with its licence files (copies `xtask guards` keeps identical) and README, without the tests that read the repository; `CHANGELOG.md`. **Open**: when to publish (`cargo publish -p openexr-rs-deflate -p openexr-rs-zstd -p openexr-rs-openjph -p openexr-rs-core -p openexr-rs`) |
+| O13 Publishing | **Decided in part** (owner, 2026-11-09): prepared, not published, until the owner has reviewed M4's API. Versions are our own semver from 0.1.0, the upstream release as build metadata (`0.1.0+openexr.3.5.5`; the codec crates `+libdeflate.1.26`, `+zstd.1.5.7`, `+openjph.0.33.0`), the five crates requiring each other exactly; MSRV 1.99.1. The five (`openexr-rs-deflate`, `-zstd`, `-openjph`, `-core`, `openexr-rs`) pass `cargo publish --dry-run`, each with its licence files (copies `xtask guards` keeps identical) and README, without the tests that read the repository; `CHANGELOG.md`. **Open**: when to publish (`cargo publish -p openexr-rs-deflate -p openexr-rs-zstd -p openexr-rs-openjph -p openexr-rs-core -p openexr-rs`) |
 | O14 M4's typed buffers | **Decided** (owner, 2026-11-09): `bytemuck` (`=1.25.2`, no default features) casts the caller's `&mut [f32]`, `&mut [u16]` and `&mut [u32]` to the bytes Core takes, without a copy and without `unsafe` in our crates |
 | Upstream bugs found in Phases 2-4 (I-5 to I-12) | **Decided** (owner, 2026-11-07): fixed as deviations D-1 to D-8 (`docs/deviations.md`), with waivers W-1 to W-7 (`docs/waivers.md`); I-13 as D-9 with W-8; I-14 to I-16 (the header writer) as D-10 to D-12 with W-9 to W-11; I-17, I-18 (the chunk writes) as D-13, D-14 with W-12, W-13; I-19, I-20 (the encode pipeline) as D-15, D-16 with W-14, W-15; I-21 (tile chunk info) as D-17 with W-16; I-29, I-30 (the deep sample table, the temporary file's rename) as D-19, D-20, and U-21 (Core's write locks, not copied): accepted on review (owner, 2026-11-07) |
 
@@ -559,7 +559,7 @@ on the test:**
   `exr_print_context_info (NULL, ...)`, ...): a Rust reference is never NULL; the rest of each
   test is ported.
 
-The ratchet counts ported tests plus listed n/a tests, out of 73.
+The ratchet counts ported tests plus listed n/a tests, out of 74.
 
 ### O9 — `unsafe` in the test kit
 
@@ -592,6 +592,9 @@ the speed work (`docs/baseline.md`, "Speed").
 
 **Done (2026-11-09), after M4:** hardening (a fuzzer of every read and write path), speed on
 many threads, and the crates prepared for publishing (O13).
+
+**2026-12-26: moved to OpenEXR 3.5.5** (OpenJPH 0.33.0) from 3.5.3: `docs/baseline.md`, "The move
+to 3.5.5".
 
 **Now:** the owner's next decisions: the API review and the publish (O13), M5 (the C++
 library, as far as wanted).

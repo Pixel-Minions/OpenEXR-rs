@@ -18,7 +18,7 @@
 //!
 //! The binding folds some types (a float and a double are both Python floats, its arrays
 //! carry no attribute type); each attribute's type name is checked against Core's own (which
-//! `openexr-core`'s heavy_harness checks against Core 3.5.3).
+//! `openexr-core`'s heavy_harness checks against Core 3.5.5).
 
 mod common;
 

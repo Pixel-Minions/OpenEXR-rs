@@ -1,11 +1,11 @@
 # OpenEXR-rs
 
-An exact Rust port of [OpenEXR](https://github.com/AcademySoftwareFoundation/openexr) **3.5.3**,
+An exact Rust port of [OpenEXR](https://github.com/AcademySoftwareFoundation/openexr) **3.5.5**,
 beginning with OpenEXRCore, accepted only on byte-by-byte parity with the official build.
 
 ## Status
 
-**OpenEXRCore 3.5.3 is ported** (milestone M3, 2026-11-08), with the three libraries it
+**OpenEXRCore 3.5.5 is ported** (milestone M3, 2026-11-08), with the three libraries it
 bundles:
 
 | Crate | What it is | Rust lines |
@@ -13,7 +13,7 @@ bundles:
 | `openexr-rs-core` (`crates/openexr-core`) | OpenEXRCore: contexts and streams, every attribute type, header parsing and writing, chunk tables, decoding and encoding pipelines, deep data, `exr_print_*`, and every codec: NONE, RLE, ZIPS, ZIP, PIZ, PXR24, B44, B44A, DWAA, DWAB, HTJ2K256, HTJ2K32, LJ2K, ZSTD | 38,000 |
 | `openexr-rs-deflate` (`crates/openexr-deflate`) | libdeflate 1.26: the decompressor and the compressor at every level, 0 to 12 | 6,200 |
 | `openexr-rs-zstd` (`crates/openexr-zstd`) | zstd 1.5.7: the decompressor and the compressor at every level, 1 to 22, every strategy, the block splitter, long distance matching and index overflow correction | 13,500 |
-| `openexr-rs-openjph` (`crates/openexr-openjph`) | OpenJPH 0.32.0: the HTJ2K decoder and encoder, the wavelets, colour transforms and codestream | 22,600 |
+| `openexr-rs-openjph` (`crates/openexr-openjph`) | OpenJPH 0.33.0: the HTJ2K decoder and encoder, the wavelets, colour transforms and codestream | 22,600 |
 | `openexr-testkit` (`crates/openexr-testkit`) | Test-only: the platform C runtime and the CPU as references | 450 |
 | `openexr-rs` (`crates/openexr`, library `openexr`) | **M4, done:** a safe Rust API over the Core port, with the C++ library's names, no `unsafe`: opening files (a path, a `Read + Seek`, bytes), every part's `Header` and `Attribute`s, reading every part's pixels into the caller's buffers (`FrameBuffer`, `Slice`, `InputPart`: scanlines, tiles, levels, line ranges, interleaved and subsampled channels, conversions, fill values; deep parts' sample counts and samples through `DeepFrameBuffer`), and `Image::read` for a whole file, as the wheel and Core read them; writing files (`MultiPartOutputFile`, `OutputFile`, `OutputPart`: scanlines, tiles and every level, deep parts, every compression; `Image::write`), the wheel's files byte for byte; threads through `rayon` on request | 5,200 |
 
@@ -33,14 +33,14 @@ Expected values come only from the official build, upstream's own tests, or the 
 from the port's own output (`CLAUDE.md`, rule 2). Comparisons are exact: pixels bit for bit,
 files and chunks byte for byte, messages character for character.
 
-- **The oracle:** the official `openexr==3.5.3` wheel (`oracle/`, pinned with uv). Every
+- **The oracle:** the official `openexr==3.5.5` wheel (`oracle/`, pinned with uv). Every
   layout, channel type, sampling, tiling and compression the wheel writes decodes to its pixels
   and encodes to its bytes, headers and chunk tables included.
-- **The source-built harness** (`oracle/native`): Core 3.5.3 itself, built with the wheel's
+- **The source-built harness** (`oracle/native`): Core 3.5.5 itself, built with the wheel's
   settings, for what the wheel cannot reach: Core's header writer and packer, every codec level,
   Core's messages and `exr_print_context_info`, every half, float and uint conversion over all
   2^32 inputs, zstd frames past 3.5 GB. It is accepted only where it reproduces the wheel.
-- **Upstream's tests:** all 73 OpenEXRCoreTest tests, 71 ported verbatim and 2 not applicable
+- **Upstream's tests:** all 74 OpenEXRCoreTest tests, 72 ported verbatim and 2 not applicable
   (they only exercise NULL contexts and C struct versioning).
 - **The corpus:** [openexr-images](https://github.com/AcademySoftwareFoundation/openexr-images)
   at a pinned commit, plus damaged copies of every image (cut, overwritten, with impossible chunk
@@ -106,7 +106,7 @@ harness (`scripts/oracle-native-build.cmd` on Windows, in the MSVC rez environme
 - `docs/m3.md`: the Core parity milestone, what it covers and how it was checked.
 - `docs/m4.md`: the safe API milestone.
 - `CHANGELOG.md`: releases (0.1.0 prepared, not yet published: `PLAN.md` O13).
-- `upstream/`: OpenEXR v3.5.3 and Imath v3.2.3 as submodules.
+- `upstream/`: OpenEXR v3.5.5 and Imath v3.2.3 as submodules.
 
 ## License
 

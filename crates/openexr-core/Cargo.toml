@@ -1,6 +1,6 @@
 [package]
 name = "openexr-rs-core"
-description = "An exact Rust port of OpenEXRCore 3.5.3"
+description = "An exact Rust port of OpenEXRCore 3.5.5"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

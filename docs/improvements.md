@@ -1,6 +1,6 @@
 # Improvement candidates
 
-Upstream bugs and limitations that the port copies, so that its results match OpenEXR 3.5.3
+Upstream bugs and limitations that the port copies, so that its results match OpenEXR 3.5.5
 byte for byte, but that could be fixed. The owner decides on each one: keep it, or fix it as a
 deviation (`docs/deviations.md`, with its waiver in `docs/waivers.md`), which changes the
 port's results for the inputs the entry names. The rules are OpenColorIO-rs's (`CLAUDE.md`,
@@ -522,7 +522,7 @@ section. An entry says:
 - **Status:** **fixed**, deviation D-22 (owner, 2026-11-07: "anything that is a bug we can
   fix") (`crates/openexr-core/src/chunk_write.rs`); checked by
   `crates/openexr/tests/heavy_write.rs`, whose deep MIP- and RIP-mapped files, tiles without
-  samples among them, read back through Core 3.5.3 as written.
+  samples among them, read back through Core 3.5.5 as written.
 ### I-36. B44 decodes every chunk through a buffer of whole channels and a second pass
 
 - **Upstream:** `uncompress_b44_impl` decodes each channel's 4-by-4 blocks into a scratch

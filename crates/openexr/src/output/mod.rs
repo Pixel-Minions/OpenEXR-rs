@@ -4,7 +4,7 @@
 //! Writing a file: the C++ library's `MultiPartOutputFile`, `OutputFile` and `OutputPart`,
 //! over Core's writer.
 //!
-//! The C++ library of 3.5.3 writes with its own code, not Core's, and the two lay a file out
+//! The C++ library of 3.5.5 writes with its own code, not Core's, and the two lay a file out
 //! alike but for one thing: a single-part file's header. The C++ library writes every
 //! attribute the header holds, sorted by name (`Header::writeTo`, src/lib/OpenEXR/
 //! ImfHeader.cpp @ v3.5.5); Core, writing a single-part image's header as the C++ library

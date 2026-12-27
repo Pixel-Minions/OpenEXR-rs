@@ -1,12 +1,12 @@
 # openexr-rs-openjph
 
-An exact Rust port of [OpenJPH](https://github.com/aous72/OpenJPH) 0.32.0, as
-[OpenEXR](https://openexr.com) 3.5.3 bundles it: the HTJ2K (High-Throughput JPEG 2000)
+An exact Rust port of [OpenJPH](https://github.com/aous72/OpenJPH) 0.33.0, as
+[OpenEXR](https://openexr.com) 3.5.5 bundles it: the HTJ2K (High-Throughput JPEG 2000)
 decoder and encoder, with the block coders, wavelets, colour transforms and codestream, and
 OpenJPH's SSSE3, AVX2 and AVX-512 kernels, each chosen as upstream chooses it.
 
 It exists for [`openexr-rs-core`](https://crates.io/crates/openexr-rs-core): ported line by
-line, and accepted only where its codestreams are the ones the official OpenEXR 3.5.3 build
+line, and accepted only where its codestreams are the ones the official OpenEXR 3.5.5 build
 writes, byte for byte, and decode to its pixels. Its API is the part of OpenJPH's that OpenEXR
 calls.
 

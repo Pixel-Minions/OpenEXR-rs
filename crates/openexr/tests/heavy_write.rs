@@ -166,7 +166,7 @@ fn values(n: usize, seed: u32) -> Vec<u8> {
 /// Heavy tier: every level of a MIP- or RIP-mapped tiled part, which the wheel never writes
 /// (the binding writes level 0), written through the API tile by tile in scrambled order
 /// (the tiles kept until their turn, as `bufferedTileWrite` keeps them), in each line order
-/// and lossless compression, reads back through Core 3.5.3 itself (`core_harness levels`)
+/// and lossless compression, reads back through Core 3.5.5 itself (`core_harness levels`)
 /// as the pixels written.
 #[test]
 fn levels_written_read_back_through_core() {
@@ -383,7 +383,7 @@ fn deep_files_write_as_the_wheel_wrote_them() {
 
 /// Heavy tier: every level of a deep MIP- or RIP-mapped tiled part, which no file of the
 /// decode set holds, written through the API tile by tile in scrambled order, in each line
-/// order and deep compression, reads back through Core 3.5.3 (`core_harness levels`) as the
+/// order and deep compression, reads back through Core 3.5.5 (`core_harness levels`) as the
 /// sample counts and samples written.
 #[test]
 fn deep_levels_written_read_back_through_core() {

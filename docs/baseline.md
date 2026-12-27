@@ -11,9 +11,9 @@ locally. There is no CI yet (owner, 2026-11-06).
 | Windows | Windows 11 Pro 10.0.26300; MSVC 19.44.35229 (rez `msvc-14.44.35207`), Windows SDK 10.0.26100.0 |
 | Linux | Rocky Linux 9.8 (glibc 2.34) in Docker on WSL2 (`docker/rocky9`); GCC 11.5.0 |
 | Build tools | cmake 4.4.4 and ninja 1.13.0 from PyPI through `uvx`; uv 0.11.7 |
-| Upstream | `upstream/openexr` at `v3.5.3`, 3950290530c4fd4776667d0dc4d65a9d003eb936 |
+| Upstream | `upstream/openexr` at `v3.5.5`, 486e238dd28ba6fed22528005b05f9f15bef0cc0 (`v3.5.3` until 2026-12-26) |
 | Imath | Not vendored: upstream's CMake fetches it with `FetchContent` (`OPENEXR_IMATH_TAG`, `cmake/OpenEXRSetup.cmake:336-361`), `v3.2.3` = 5f27ba266d3ea1565e912570c30b5eafc89959f1. OpenEXRCore includes its `half.h` for half conversion (`internal_coding.h:15-24`) and `ImathConfig.h` (`openexr_config.h:12`); the C++ library and OpenEXRCoreTest link it |
-| Vendored | libdeflate v1.26, zstd v1.5.7, OpenJPH 0.32.0 (`external/`) |
+| Vendored | libdeflate v1.26, zstd v1.5.7, OpenJPH 0.33.0 (0.32.0 until 2026-12-26) (`external/`) |
 
 ## Upstream build
 
@@ -48,7 +48,7 @@ they are chosen at run time from CPUID.
 
 ## The oracle
 
-`oracle/` is a uv project pinned to `openexr==3.5.3` and `numpy==2.3.5` on Python 3.13
+`oracle/` is a uv project pinned to `openexr==3.5.5` and `numpy==2.3.5` on Python 3.13
 (`oracle/uv.lock`), like OpenColorIO-rs's. `oracle/smoke.py` writes three channels (every half
 bit pattern, and random float and uint bit patterns from a fixed seed) with each of the 14
 compressions, in a scanline and a tiled part, reads them back and compares the bits. It also
@@ -108,7 +108,7 @@ reach Core as follows (the `exr_*` calls of `src/lib/OpenEXR/*.cpp`):
 `oracle/native/core_harness.c`, built by `scripts/oracle-native-build.cmd` (Windows, in the MSVC
 rez environment) or `scripts/oracle-native-build.sh` (Rocky Linux 9) from the pinned submodule
 with the wheel's settings (`oracle/native/CMakeLists.txt`, as `scripts/upstream-build.*`), into
-`target/oracle-native/`. It drives OpenEXRCore 3.5.3 through its public C API only:
+`target/oracle-native/`. It drives OpenEXRCore 3.5.5 through its public C API only:
 `core_harness info` (`exr_start_read`, `exr_print_context_info`, and with `--read` every chunk
 decoded, Core's messages on stderr through its default handler) and `core_harness recompress`
 (a file rewritten through Core alone: its header by `write_header.c`, its chunks packed by

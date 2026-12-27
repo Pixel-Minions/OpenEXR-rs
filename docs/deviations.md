@@ -1,4 +1,4 @@
-# Deviations from OpenEXR 3.5.3
+# Deviations from OpenEXR 3.5.5
 
 Where the port intentionally behaves differently from upstream. Each entry needs the owner's
 approval, and one that changes an output covered by the byte-exact definition of done

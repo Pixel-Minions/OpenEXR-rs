@@ -1,7 +1,7 @@
 # OpenEXR-rs: rules for agents
 
-An exact Rust port of OpenEXR **3.5.3**, beginning with OpenEXRCore, built by agents and
-accepted only on byte-by-byte parity with the official `openexr==3.5.3` wheel. `PLAN.md` is the
+An exact Rust port of OpenEXR **3.5.5**, beginning with OpenEXRCore, built by agents and
+accepted only on byte-by-byte parity with the official `openexr==3.5.5` wheel. `PLAN.md` is the
 source of truth: read §3 (definition of done), §7 (how agents work), §8 (verification) and your
 card before writing code. The rules are OpenColorIO-rs's (`D:\Projects\OpenColorIO-rs\CLAUDE.md`),
 translated from C++ to C; where this file is silent, that one applies.
@@ -30,11 +30,11 @@ end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 ## The rules
 
 1. **Port, don't reinvent.**
-   - Read the upstream code in `upstream/openexr` (submodule pinned at `v3.5.3`) and translate it.
+   - Read the upstream code in `upstream/openexr` (submodule pinned at `v3.5.5`) and translate it.
    - Every ported function's doc comment cites its source:
-     `` Port of `exr_decoding_run` (src/lib/OpenEXRCore/decoding.c:563-711 @ v3.5.3). ``
+     `` Port of `exr_decoding_run` (src/lib/OpenEXRCore/decoding.c:563-711 @ v3.5.5). ``
      Vendored code cites its own version: `@ libdeflate v1.26`, `@ zstd v1.5.7`,
-     `@ OpenJPH 0.32.0`, `@ Imath v3.2.3`.
+     `@ OpenJPH 0.33.0`, `@ Imath v3.2.3`.
    - Don't guess behavior, simplify it, or "fix" it. Upstream bugs that change outputs are ported
      too, and listed in `docs/improvements.md` in the same chunk. The exceptions are the
      deviations the owner approved (`docs/deviations.md`, with their waivers in
@@ -48,7 +48,7 @@ end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
      them and list it as an `I-` entry. If neither fits, stop and report it.
    - Translating a vendored library? Add its notice to `THIRD-PARTY-NOTICES.md` in the same chunk.
 2. **Expected values come only from the oracle, upstream's tests, or the platform itself.**
-   - The oracle is the real OpenEXR 3.5.3 (`oracle/`; and a source-built Core harness, owner
+   - The oracle is the real OpenEXR 3.5.5 (`oracle/`; and a source-built Core harness, owner
      2026-11-07, PLAN.md O1, used only for what the wheel can't reach and only where it matches
      the wheel).
    - Upstream tests are copied verbatim, with a citation.
@@ -116,7 +116,7 @@ end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 - **Ported upstream tests** live in `crates/openexr-core/src/upstream_tests/<file>.rs`, one module
   per upstream test file (they reach internal functions, as upstream's do), and carry a marker
   directly above `#[test]`:
-  ``/// Port of `testReadScans` (src/test/OpenEXRCoreTest/read.cpp:257-403) @ v3.5.3.``
+  ``/// Port of `testReadScans` (src/test/OpenEXRCoreTest/read.cpp:257-403) @ v3.5.5.``
 - **Headers.** Every `.rs` file starts with `// SPDX-License-Identifier: BSD-3-Clause` and
   `// Copyright Contributors to the OpenEXR Project.` Ports of vendored code keep their own
   license line (MIT for libdeflate, BSD for zstd, BSD-2-Clause for OpenJPH) and copyright.
@@ -132,7 +132,7 @@ end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 
 ## The oracle and the upstream build
 
-- `oracle/` is a uv project pinned to `openexr==3.5.3` and `numpy==2.3.5`, Python 3.13. Run it
+- `oracle/` is a uv project pinned to `openexr==3.5.5` and `numpy==2.3.5`, Python 3.13. Run it
   with `uv run --project oracle python -I ...`. `oracle/smoke.py` is its first check.
 - The oracle reports what the library does and never computes expected values.
 - Upstream builds locally out of tree under `target/`, with the wheel's dependency settings:
@@ -145,17 +145,18 @@ end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 
 | Command | Purpose |
 |---|---|
-| `scripts/upstream-build.cmd [Release\|Debug] [ctest args]` | Build upstream Core and its tests on Windows (inside the MSVC rez environment), run the 73 Core tests |
+| `scripts/upstream-build.cmd [Release\|Debug] [ctest args]` | Build upstream Core and its tests on Windows (inside the MSVC rez environment), run the 74 Core tests |
 | `scripts/rocky9.sh <cmd>` | Run a command in the Rocky Linux 9 reference container, checkout at `/work` |
 | `scripts/upstream-build.sh [Release\|Debug] [ctest args]` | The same build and tests on Linux, inside the container |
 | `uv run --project oracle python -I oracle/smoke.py <out> [images]` | The oracle's smoke check |
 | `uv run --project oracle python -I oracle/dump_pixels.py <image> <out>` | The wheel's pixels of every channel of every part, for the decode checks |
 | `uv run --project oracle python -I oracle/write_images.py <out> <compression>...` | Small images in many channel layouts, written by the wheel, for the decode checks |
 | `scripts/oracle-native-build.cmd [Release\|Debug]` | Build the source-built Core harness (PLAN.md O1) on Windows, inside the MSVC rez environment; `scripts/oracle-native-build.sh` on Linux |
-| `target/oracle-native/msvc-Release/core_harness.exe info\|recompress ...` | Core 3.5.3 itself: open, print and read a file; rewrite one through Core alone |
+| `target/oracle-native/msvc-Release/core_harness.exe info\|recompress ...` | Core 3.5.5 itself: open, print and read a file; rewrite one through Core alone |
 | `uv run --project oracle python -I oracle/native_accept.py <harness> <dir>` | The harness's acceptance: Core-only rewrites against the wheel's chunks |
 | `uv run --project oracle python -I oracle/native_accept_messages.py <harness> [--damage <dir>] <files>` | The harness's acceptance: Core's messages against the wheel's |
 | `uv run --no-project python -I scripts/upstream_map.py` | Add new upstream files to `upstream-map.toml` |
+| `uv run --no-project python -I scripts/move_citations.py <from> <to> [--ojph <from> <to>] [--write] <files>` | Moves the citations of upstream code to a later release; prints those whose code changed |
 | `cargo xtask gate` | Fast tier: fmt, clippy, guards, tests (every chunk) |
 | `cargo xtask gate --full` | Adds the heavy tier: `--features heavy` tests (deferred, `PLAN.md` §8) |
 | `cargo xtask guards` | Headers, `unsafe` allowlist, forbidden patterns, test markers, `upstream-map.toml` |

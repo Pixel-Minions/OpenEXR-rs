@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Read and write OpenEXR files, safely, over an exact Rust port of OpenEXRCore 3.5.3
+//! Read and write OpenEXR files, safely, over an exact Rust port of OpenEXRCore 3.5.5
 //! (`openexr-rs-core`).
 //!
-//! Every pixel and byte comes from the Core port, which matches the official OpenEXR 3.5.3
+//! Every pixel and byte comes from the Core port, which matches the official OpenEXR 3.5.5
 //! byte for byte; the files this crate writes are the C++ library's, byte for byte. The names
 //! follow the C++ library's (`Header`, `MultiPartInputFile`, `FrameBuffer`, `Slice`, ...) in
 //! Rust's case. There is no `unsafe` in the crate.

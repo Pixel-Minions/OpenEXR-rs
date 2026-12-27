@@ -1,6 +1,6 @@
 [package]
 name = "openexr-rs-zstd"
-description = "An exact Rust port of zstd 1.5.7, as OpenEXR 3.5.3 bundles it"
+description = "An exact Rust port of zstd 1.5.7, as OpenEXR 3.5.5 bundles it"
 version = "0.1.0+zstd.1.5.7"
 edition.workspace = true
 rust-version.workspace = true

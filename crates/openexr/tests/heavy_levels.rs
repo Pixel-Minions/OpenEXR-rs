@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! Heavy tier (PLAN.md §8, §16 M4.1): what the wheel cannot show, against Core 3.5.3 itself
+//! Heavy tier (PLAN.md §8, §16 M4.1): what the wheel cannot show, against Core 3.5.5 itself
 //! (the source-built harness, PLAN.md O1): every level of every tiled part, and every part
 //! read as half, float and uint, through the API's `read_pixels` (a scanline part),
 //! `read_tiles` (each level of a tiled part) and their deep counterparts (sample counts, then
