@@ -6,7 +6,8 @@
 //! line buffers. Upstream carves every buffer of a codestream out of one allocation
 //! (`mem_fixed_allocator`), each aligned to 64 bytes, with `pre_size` elements before it for
 //! the wavelet's extension; the port gives each line its own vector of the same layout, its
-//! contents unspecified as upstream's (every sample is written before it is read).
+//! contents unspecified as upstream's: every sample is written before it is read, but for the
+//! codestream's own lines, which it zeroes (docs/improvements.md, I-38).
 
 use std::cell::RefCell;
 use std::ops::{Deref, DerefMut};

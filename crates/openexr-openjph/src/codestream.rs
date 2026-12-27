@@ -462,7 +462,11 @@ impl Codestream {
             comp_size.push(Size::new(self.siz.get_width(i), self.siz.get_height(i)));
             let cw = self.get_recon_width(i);
             recon_comp_size.push(Size::new(cw, self.get_recon_height(i)));
-            lines.push(LineBuf::new_i32(cw as usize, 0));
+            // zeros: `tile::pull` writes nothing for a component with an NLT segment of type 0,
+            // and the wheels give zeros (docs/improvements.md, I-38)
+            let mut line = LineBuf::new_i32(cw as usize, 0);
+            line.i32_mut().fill(0);
+            lines.push(line);
         }
         self.comp_size = comp_size;
         self.recon_comp_size = recon_comp_size;

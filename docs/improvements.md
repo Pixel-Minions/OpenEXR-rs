@@ -587,8 +587,8 @@ section. An entry says:
   never set, and the wheels give zeros). OpenEXR writes no NLT segment for a UINT channel.
 - **A fix:** treat type 0 as no segment, as OpenJPH's #421 does; it comes with the OpenEXR that
   bundles it.
-- **Status:** matched: the port's lines start as zeros
-  (`crates/openexr-openjph/src/tile.rs`). Checked against the wheel by
+- **Status:** matched: the lines a codestream returns start as zeros
+  (`crates/openexr-openjph/src/codestream.rs`). Checked against the wheel by
   `heavy_decode::images_decode_as_the_wheel_does` on images crafted so
   (`oracle/craft_atk.py`, `nlt0`).
 
