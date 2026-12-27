@@ -247,9 +247,36 @@ impl Vlc {
         Ok(())
     }
 
+    /// `cwd`'s bits, at most 32, as [`Self::encode`] writes them, whole bytes at once where
+    /// none of the bytes ready takes a stuffed bit and the buffer has room.
+    #[inline(always)]
+    fn encode_bytes(&mut self, cwd: u32, cwd_len: i32) -> OjphResult<()> {
+        const ONES: u64 = 0x0101010101010101;
+        let word = self.tmp | (u64::from(cwd) << (self.used_bits & 63));
+        // bit 7 of each byte: the byte before is greater than 0x8F
+        let above = word & ((word & (0x70 * ONES)) + 0x70 * ONES) & (0x80 * ONES);
+        let after = (above << 8) | (u64::from(self.last_greater_than_8f) << 7);
+        // bit 7 of each byte: its 7 low bits are ones
+        let ones = (word & (0x7F * ONES)) + ONES;
+        if after & ones == 0 {
+            let end = VLC_SIZE - (self.pos as usize).min(VLC_SIZE);
+            if let Some((_, dst)) = self.buf[..end].split_last_chunk_mut::<8>() {
+                *dst = word.to_be_bytes();
+                let bits = (self.used_bits + cwd_len) as u32;
+                let whole = bits & 56;
+                self.pos += whole >> 3;
+                self.last_greater_than_8f = (after >> (whole + 7)) & 1 != 0;
+                self.tmp = word >> whole;
+                self.used_bits = (bits & 7) as i32;
+                return Ok(());
+            }
+        }
+        self.encode(cwd, cwd_len)
+    }
+
     /// Port of `vlc_encode` (external/OpenJPH/src/core/coding/ojph_block_encoder_avx512.cpp:336-371
     /// @ OpenJPH 0.33.0).
-    #[inline]
+    #[inline(never)]
     fn encode(&mut self, cwd: u32, cwd_len: i32) -> OjphResult<()> {
         self.tmp |= u64::from(cwd) << self.used_bits;
         self.used_bits += cwd_len;
@@ -352,7 +379,7 @@ impl Ms {
     /// @ OpenJPH 0.33.0).
     fn new() -> Self {
         Ms {
-            buf: crate::mem::Pooled::zeroed(MS_SIZE),
+            buf: crate::mem::Pooled::unspecified(MS_SIZE),
             pos: 0,
             max_bits: 8,
             used_bits: 0,
@@ -360,9 +387,36 @@ impl Ms {
         }
     }
 
+    /// `cwd`'s bits as [`Self::encode`] writes them, whole bytes at once: where the bytes
+    /// ready have no 0xFF, which a stuffed bit would follow, and the buffer has room, as
+    /// `ms_drain` does in upstream's AVX2 encoder
+    /// (external/OpenJPH/src/core/coding/ojph_block_encoder_avx2.cpp:537-593 @ OpenJPH
+    /// 0.33.0); one byte at a time elsewhere.
+    #[inline(always)]
+    fn encode_bytes(&mut self, cwd: u64, cwd_len: i32) -> OjphResult<()> {
+        let bits = self.used_bits + cwd_len;
+        let at = self.pos as usize;
+        if self.max_bits == 8 && bits <= 64 {
+            let word = u64::from(self.tmp) | (cwd << (self.used_bits & 63));
+            let ff = (!word).wrapping_sub(0x0101010101010101) & word & 0x8080808080808080;
+            if ff == 0
+                && let Some(dst) = self.buf.get_mut(at..at + 8)
+            {
+                dst.copy_from_slice(&word.to_le_bytes());
+                let whole = (bits as u32) >> 3;
+                self.pos += whole;
+                // the bits left, fewer than 8: none when all 64 are written
+                self.tmp = word.checked_shr(whole * 8).unwrap_or(0) as u32;
+                self.used_bits = bits & 7;
+                return Ok(());
+            }
+        }
+        self.encode(cwd, cwd_len)
+    }
+
     /// Port of `ms_encode` (external/OpenJPH/src/core/coding/ojph_block_encoder_avx512.cpp:442-462
     /// @ OpenJPH 0.33.0).
-    #[inline]
+    #[inline(never)]
     fn encode(&mut self, mut cwd: u64, mut cwd_len: i32) -> OjphResult<()> {
         while cwd_len > 0 {
             if self.pos as usize >= MS_SIZE {
@@ -528,11 +582,21 @@ fn lanes(v: __m512i) -> [u32; 16] {
     out
 }
 
+/// The 8 lanes of 64 bits of `v`.
+#[target_feature(enable = "avx512f")]
+#[inline]
+fn lanes64(v: __m512i) -> [u64; 8] {
+    let mut out = [0u64; 8];
+    // SAFETY: out holds 8 u64
+    unsafe { _mm512_storeu_si512(out.as_mut_ptr() as *mut _, v) };
+    out
+}
+
 /// Port of `proc_ms_encode`
 /// (external/OpenJPH/src/core/coding/ojph_block_encoder_avx512.cpp:634-713 @ OpenJPH 0.33.0).
 #[target_feature(enable = "avx512f")]
 fn proc_ms_encode(
-    msp: &mut Ms,
+    ms: &mut Ms,
     tuple_vec: __m512i,
     uq_vec: __m512i,
     rho_vec: __m512i,
@@ -540,6 +604,7 @@ fn proc_ms_encode(
 ) -> OjphResult<()> {
     let zero = _mm512_setzero_si512();
     let one = _mm512_set1_epi32(1);
+    let low = _mm512_set1_epi64(0xFFFFFFFF);
     let mut m_vec = [zero; 4];
 
     // m = (rho[i] & (1 << n)) ? Uq[i] - ((tuple[i] & (1 << n)) >> n) : 0;
@@ -563,19 +628,27 @@ fn proc_ms_encode(
     // Each iteration process 8 bytes * 2 lines
     for i in 0..4 {
         // cwd = s[i * 4 + 0] & ((1U << m) - 1); cwd_len = m
-        let cwd_len = lanes(m_vec[i]);
         let mut tmp = _mm512_sllv_epi32(one, m_vec[i]);
         tmp = _mm512_sub_epi32(tmp, one);
         tmp = _mm512_and_epi32(tmp, s_vec[i]);
-        let cwd = lanes(tmp);
 
-        for j in 0..8 {
-            let idx = j * 2;
-            let mut c = u64::from(cwd[idx]);
-            let mut l = cwd_len[idx] as i32;
-            c |= u64::from(cwd[idx + 1]) << l;
-            l += cwd_len[idx + 1] as i32;
-            msp.encode(c, l)?;
+        // cwd |= s[i * 4 + 1] << cwd_len; cwd_len += m
+        let len0 = _mm512_and_epi32(m_vec[i], low);
+        let len1 = _mm512_srli_epi64::<32>(m_vec[i]);
+        let cwd0 = _mm512_and_epi32(tmp, low);
+        let cwd1 = _mm512_sllv_epi64(_mm512_srli_epi64::<32>(tmp), len0);
+        let cwd = lanes64(_mm512_or_epi32(cwd0, cwd1));
+        let cwd_len = lanes64(_mm512_add_epi64(len0, len1));
+
+        for j in 0..4 {
+            let (c0, l0) = (cwd[j * 2], cwd_len[j * 2] as i32);
+            let (c1, l1) = (cwd[j * 2 + 1], cwd_len[j * 2 + 1] as i32);
+            if l0 + l1 <= 56 {
+                ms.encode_bytes(c0 | (c1 << (l0 & 63)), l0 + l1)?;
+            } else {
+                ms.encode_bytes(c0, l0)?;
+                ms.encode_bytes(c1, l1)?;
+            }
         }
     }
     Ok(())
@@ -836,7 +909,7 @@ fn proc_vlc_encode1(
             size += suf_len[b];
         }
 
-        vlcp.encode(val, size)?;
+        vlcp.encode_bytes(val, size)?;
         i += 2;
     }
     Ok(())
@@ -875,7 +948,7 @@ fn proc_vlc_encode2(
         val |= t.ulvc_cwd_suf[b] << size; // 5 bits
         size += t.ulvc_cwd_suf_len[b];
 
-        vlcp.encode(val, size)?;
+        vlcp.encode_bytes(val, size)?;
         i += 2;
     }
     Ok(())
@@ -1068,7 +1141,9 @@ unsafe fn ojph_encode_codeblock_avx512(
     let (mp, vp, sp) = (mel.pos as usize, vlc.pos as usize, ms.pos as usize);
     lengths[0] = (mp + vp + sp) as u32;
     let n = lengths[0] as usize;
-    let mut out = crate::mem::Pooled::zeroed(PREFIX_BUF_SIZE + n + SUFFIX_BUF_SIZE);
+    let mut out = crate::mem::Pooled::unspecified(PREFIX_BUF_SIZE + n + SUFFIX_BUF_SIZE);
+    out[..PREFIX_BUF_SIZE].fill(0);
+    out[PREFIX_BUF_SIZE + n..].fill(0);
     let c = &mut out[PREFIX_BUF_SIZE..PREFIX_BUF_SIZE + n];
     c[..sp].copy_from_slice(&ms.buf[..sp]);
     c[sp..sp + mp].copy_from_slice(&mel.buf[..mp]);
@@ -1123,4 +1198,76 @@ pub(crate) fn encode_codeblock_avx512(
             coded,
         )
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::block_encoder::ojph_encode_codeblock32;
+
+    /// Codeblocks of many shapes and precisions code to the generic encoder's bytes: sparse and
+    /// dense ones, and ones whose bits are nearly all ones, which are stuffed at every byte.
+    #[test]
+    fn codes_the_generic_encoders_bytes() {
+        let mut x = 88172645463325252u64;
+        let mut random = || {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            x
+        };
+        for (w, h) in [
+            (1u32, 1u32),
+            (4, 4),
+            (5, 2),
+            (9, 3),
+            (31, 5),
+            (32, 2),
+            (33, 7),
+            (64, 64),
+        ]
+        .into_iter()
+        .chain([(61, 64), (128, 32), (125, 31), (32, 128), (1024, 4)])
+        {
+            for msbs in [0u32, 2, 8, 14, 15, 20, 27, 28, 29] {
+                for kind in 0..5u64 {
+                    let stride = (w + 15) & !15;
+                    let buf: Vec<u32> = (0..stride * h.next_multiple_of(2))
+                        .map(|i| {
+                            if i % stride >= w || i / stride >= h {
+                                return 0;
+                            }
+                            let v = random();
+                            let all = (1u32 << (msbs + 1)) - 1;
+                            let magnitude = match kind {
+                                0 => (v >> 8) as u32 & all,
+                                1 if v % 4 != 0 => 0,
+                                2 if v % 40 != 0 => 0,
+                                1 | 2 => ((v >> 8) as u32 & all) >> ((v >> 40) % 8),
+                                3 => all,
+                                _ => all - u32::from(v % 9 == 0),
+                            };
+                            let sign = if kind == 3 { 1 } else { (v >> 63) as u32 };
+                            sign << 31 | magnitude << (30 - msbs)
+                        })
+                        .collect();
+                    let code = |wide: bool| {
+                        let (mut lengths, mut coded) = ([0u32; 2], None);
+                        let (l, c) = (&mut lengths, &mut coded);
+                        let done = if wide {
+                            encode_codeblock_avx512(&buf, msbs, 1, w, h, stride, l, c)?
+                        } else {
+                            ojph_encode_codeblock32(&buf, msbs, 1, w, h, stride, l, c)
+                        };
+                        done.expect("encodes");
+                        Some((lengths, coded.expect("coded")[..].to_vec()))
+                    };
+                    let Some(got) = code(true) else {
+                        return; // no AVX-512
+                    };
+                    assert!(code(false) == Some(got), "{w}x{h} {msbs} {kind}");
+                }
+            }
+        }
+    }
 }
