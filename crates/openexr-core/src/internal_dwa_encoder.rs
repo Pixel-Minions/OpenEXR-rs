@@ -12,7 +12,7 @@
 
 use crate::context::Error;
 use crate::errors::ErrorCode;
-use crate::internal_coding::{float_to_half, half_to_float};
+use crate::internal_coding::{float_to_half, half_to_float, half_to_float_x8};
 use crate::internal_dwa_channeldata::DctCoderChannelData;
 use crate::internal_dwa_classifier::PIXEL_FLOAT;
 use crate::internal_dwa_simd::{Block, csc709_forward64, dct_forward_8x8};
@@ -56,6 +56,8 @@ pub(crate) struct LossyDctEncoder<'a> {
     hquant_table_y: [u16; 64],
     quant_table_cbcr: [f32; 64],
     hquant_table_cbcr: [u16; 64],
+    zero_below_y: [f32; 64],
+    zero_below_cbcr: [f32; 64],
 }
 
 impl<'a> LossyDctEncoder<'a> {
@@ -87,6 +89,8 @@ impl<'a> LossyDctEncoder<'a> {
             hquant_table_y: [0; 64],
             quant_table_cbcr: [0.0; 64],
             hquant_table_cbcr: [0; 64],
+            zero_below_y: [0.0; 64],
+            zero_below_cbcr: [0.0; 64],
         };
         for idx in 0..64 {
             e.quant_table_y[idx] =
@@ -96,6 +100,9 @@ impl<'a> LossyDctEncoder<'a> {
             e.quant_table_cbcr[idx] =
                 qbe * (JPEG_QUANT_TABLE_CBCR[idx] as f32) / (JPEG_QUANT_TABLE_CBCR_MIN as f32);
             e.hquant_table_cbcr[idx] = float_to_half(e.quant_table_cbcr[idx]);
+
+            e.zero_below_y[idx] = zero_below(e.quant_table_y[idx]);
+            e.zero_below_cbcr[idx] = zero_below(e.quant_table_cbcr[idx]);
         }
         e
     }
@@ -115,7 +122,6 @@ impl<'a> LossyDctEncoder<'a> {
         let num_blocks_y = ((self.height as f32) / 8.0f32).ceil() as i32;
         let width = self.width.max(0) as usize;
 
-        let mut half_zig_coef = [0u16; 64];
         let mut curr_ac_comp = 0usize;
 
         self.num_ac_comp = 0;
@@ -162,6 +168,20 @@ impl<'a> LossyDctEncoder<'a> {
                     // Also, convert from linear to nonlinear representation. Our source is
                     // XDR, so convert it to NATIVE first; the lookup table maps NATIVE halves
                     // to NATIVE halves.
+                    if tmp_half[chan].is_none()
+                        && 8 * blockx + 8 <= self.width
+                        && 8 * blocky + 8 <= self.height
+                        && load_block(
+                            &mut cd.dct_data,
+                            packed,
+                            cd.rows.get(8 * blocky as usize..).unwrap_or(&[]),
+                            16 * blockx as usize,
+                            self.to_nonlinear,
+                        )
+                        .is_some()
+                    {
+                        continue;
+                    }
                     for y in 0..8 {
                         for x in 0..8 {
                             let mut vx = 8 * blockx + x;
@@ -210,21 +230,29 @@ impl<'a> LossyDctEncoder<'a> {
                 }
 
                 for (chan, cd) in chan_data.iter_mut().enumerate() {
-                    let (quant_table, hquant_table) = if chan == 0 {
-                        (&self.quant_table_y, &self.hquant_table_y)
+                    let (quant_table, hquant_table, zero_below) = if chan == 0 {
+                        (
+                            &self.quant_table_y,
+                            &self.hquant_table_y,
+                            &self.zero_below_y,
+                        )
                     } else {
-                        (&self.quant_table_cbcr, &self.hquant_table_cbcr)
+                        (
+                            &self.quant_table_cbcr,
+                            &self.hquant_table_cbcr,
+                            &self.zero_below_cbcr,
+                        )
                     };
 
                     // Forward DCT
                     dct_forward_8x8(&mut cd.dct_data);
 
                     // Quantize to half, zigzag, and convert to XDR
-                    quantize_coeff_and_zig_xdr(
-                        &mut half_zig_coef,
+                    let (half_zig_coef, nonzero) = quantize_coeff_and_zig_xdr(
                         &cd.dct_data,
                         quant_table,
                         hquant_table,
+                        zero_below,
                     );
 
                     // Save the DC component separately, to be compressed on its own.
@@ -238,7 +266,7 @@ impl<'a> LossyDctEncoder<'a> {
 
                     // Then RLE the AC components (which will record the count of the
                     // resulting number of items)
-                    self.rle_ac(&half_zig_coef, &mut curr_ac_comp)?;
+                    self.rle_ac(&half_zig_coef, nonzero, &mut curr_ac_comp)?;
                 }
             }
         }
@@ -247,10 +275,10 @@ impl<'a> LossyDctEncoder<'a> {
 
     /// Port of `LossyDctEncoder_rleAc` (src/lib/OpenEXRCore/internal_dwa_encoder.h:1169-1249
     /// @ v3.5.5): the block's AC values into the AC buffer, a run of zeros written as
-    /// `0xff00 | length` and a run to the end of the block as `0xff00`.
-    fn rle_ac(&mut self, block: &[u16; 64], ac_ptr: &mut usize) -> Result<(), Error> {
+    /// `0xff00 | length` and a run to the end of the block as `0xff00`. `nonzero` has a bit for
+    /// each value that is not 0, where upstream looks at the values.
+    fn rle_ac(&mut self, block: &[u16; 64], nonzero: u64, ac_ptr: &mut usize) -> Result<(), Error> {
         let mut dct_comp = 1usize;
-        let rle_symbol: u16 = 0x0;
         let mut cur_ac = *ac_ptr;
         let mut put = |cur: &mut usize, v: u16| -> Result<(), Error> {
             *self.packed_ac.get_mut(*cur).ok_or_else(bad)? = v;
@@ -260,20 +288,16 @@ impl<'a> LossyDctEncoder<'a> {
         let mut count = 0u64;
 
         while dct_comp < 64 {
-            let mut run_len = 1usize;
-
             // If we don't have a 0, output verbatim
-            if block[dct_comp] != rle_symbol {
+            let run_len = ((nonzero >> dct_comp).trailing_zeros() as usize).min(64 - dct_comp);
+            if run_len == 0 {
                 put(&mut cur_ac, block[dct_comp])?;
                 count += 1;
-                dct_comp += run_len;
+                dct_comp += 1;
                 continue;
             }
 
-            // We're sitting on a 0, so see how big the run is.
-            while dct_comp + run_len < 64 && block[dct_comp + run_len] == rle_symbol {
-                run_len += 1;
-            }
+            // We're sitting on a 0, with a run of that length.
 
             // If the run len is too small, just output verbatim otherwise output our run
             // token. Using 0xff00 for "end of block" can save a bit of space.
@@ -295,6 +319,51 @@ impl<'a> LossyDctEncoder<'a> {
         *ac_ptr = cur_ac;
         Ok(())
     }
+}
+
+/// An 8x8 block of the rows `rows` of `packed`, from the byte `at` of each, whole inside the
+/// image: native halves, through the lookup table when there is one, as floats. `None` when
+/// the rows do not hold it.
+#[inline]
+fn load_block(
+    block: &mut Block,
+    packed: &[u8],
+    rows: &[usize],
+    at: usize,
+    to_nonlinear: Option<&[u16]>,
+) -> Option<()> {
+    let lut: Option<&[u16; 65536]> = to_nonlinear.map(|l| l.try_into()).transpose().ok()?;
+    let rows: &[usize; 8] = rows.get(..8)?.try_into().ok()?;
+    for (out, row) in block.as_chunks_mut::<8>().0.iter_mut().zip(rows) {
+        let src: &[u8; 16] = packed.get(row + at..)?.first_chunk()?;
+        let mut h: [u16; 8] =
+            std::array::from_fn(|x| u16::from_le_bytes([src[2 * x], src[2 * x + 1]]));
+        if let Some(lut) = lut {
+            h = h.map(|v| lut[usize::from(v)]);
+        }
+        *out = half_to_float_x8(&h);
+    }
+    Some(())
+}
+
+/// The value below which every coefficient (without its sign) quantizes to 0 within `err_tol`,
+/// whose half is `algoQuantize`'s "can't possibly beat 0 bits": the midpoint between the
+/// largest half less than `err_tol` and the next one. 0 when no half is.
+fn zero_below(err_tol: f32) -> f32 {
+    // (written so that a NaN tolerance gives 0)
+    if !(err_tol > 0.0) {
+        return 0.0;
+    }
+    let mut h = float_to_half(err_tol).min(0x7bff);
+    while half_to_float(h) >= err_tol {
+        h -= 1; // (0 is less than err_tol)
+    }
+    let next = if h == 0x7bff {
+        65536.0
+    } else {
+        half_to_float(h + 1)
+    };
+    (half_to_float(h) + next) * 0.5
 }
 
 /// `countSetBits` (src/lib/OpenEXRCore/internal_dwa_encoder.h:266-288 @ v3.5.5):
@@ -717,14 +786,34 @@ const INV_REMAP: [usize; 64] = [
 
 /// Port of `quantizeCoeffAndZigXDR` (src/lib/OpenEXRCore/internal_dwa_encoder.h:893-947
 /// @ v3.5.5): each coefficient to a half (Imath's conversion), quantized within its
-/// tolerance, in zig-zag order and XDR.
+/// tolerance, in zig-zag order and XDR; and a bit for each that is not 0. Those less than
+/// `zero_below` ([`zero_below`]) are 0 without the conversion, which most are.
 fn quantize_coeff_and_zig_xdr(
-    half_zig_coeff: &mut [u16; 64],
     dctvals: &Block,
     tolerances: &[f32; 64],
     halftols: &[u16; 64],
-) {
-    for i in 0..64 {
+    zero_below: &[f32; 64],
+) -> ([u16; 64], u64) {
+    let mut half_zig_coeff = [0u16; 64];
+    let mut nonzero = 0u64;
+    let mut left = 0u64;
+    let rows = dctvals
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .zip(zero_below.as_chunks::<8>().0);
+    for (r, (v, z)) in rows.enumerate() {
+        // (a NaN is not less than anything)
+        let below: [bool; 8] = std::array::from_fn(|x| v[x].abs() < z[x]);
+        let mut bits = 0u64;
+        for (x, b) in below.iter().enumerate() {
+            bits |= u64::from(!b) << x;
+        }
+        left |= bits << (8 * r);
+    }
+    while left != 0 {
+        let i = left.trailing_zeros() as usize;
+        left &= left - 1;
         let src = float_to_half(dctvals[i]);
         let q = algo_quantize(
             u32::from(src),
@@ -732,6 +821,54 @@ fn quantize_coeff_and_zig_xdr(
             tolerances[i],
             half_to_float(src),
         );
-        half_zig_coeff[INV_REMAP[i]] = one_from_native16(q);
+        let at = INV_REMAP[i];
+        half_zig_coeff[at] = one_from_native16(q);
+        nonzero |= u64::from(q != 0) << at;
+    }
+    (half_zig_coeff, nonzero)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every value `zero_below` lets through as 0 is one the conversion and `algo_quantize`
+    /// give 0 for: each half, and the floats around each midpoint between two, against the
+    /// tolerances of a range of compression levels.
+    #[test]
+    fn values_below_the_bound_quantize_to_zero() {
+        for level in [0.0f32, 0.001, 1.0, 10.0, 45.0, 100.0, 1000.0, 1.0e6, 1.0e10] {
+            let qbe = level / 100000.0;
+            for table in [10i32, 11, 24, 99, 121] {
+                let tol = qbe * table as f32 / 10.0;
+                let htol = u32::from(float_to_half(tol));
+                let bound = zero_below(tol);
+                let slow = |v: f32| {
+                    let src = float_to_half(v);
+                    algo_quantize(u32::from(src), htol, tol, half_to_float(src))
+                };
+                let mut below = 0u32;
+                for h in 0..0x7bffu16 {
+                    let (a, b) = (half_to_float(h), half_to_float(h + 1));
+                    let mid = (a + b) * 0.5;
+                    for v in [a, mid.next_down(), mid, mid.next_up()] {
+                        if v < bound {
+                            below += 1;
+                            assert_eq!(slow(v), 0, "{v} below {bound}, tolerance {tol}");
+                            assert_eq!(slow(-v), 0, "-{v} below {bound}, tolerance {tol}");
+                        }
+                    }
+                }
+                assert_eq!(below == 0, tol == 0.0, "tolerance {tol}");
+                // the bound is not needlessly low: at the next half, the slow path decides
+                assert!(
+                    tol == 0.0
+                        || tol > 65504.0
+                        || half_to_float(float_to_half(bound.next_up())) >= tol
+                );
+            }
+        }
+        assert_eq!(zero_below(f32::NAN), 0.0);
+        assert_eq!(zero_below(-1.0), 0.0);
     }
 }

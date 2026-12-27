@@ -149,7 +149,8 @@ pub(crate) fn reused<T: Pooled>(n: usize) -> Result<Vec<T>, TryReserveError> {
             .iter()
             .enumerate()
             .filter(|(_, v)| v.capacity() >= n)
-            .min_by_key(|(_, v)| v.capacity())
+            // (one that was longer needs nothing written)
+            .min_by_key(|(_, v)| (v.len() < n, v.capacity()))
             .map(|(i, _)| i);
         best.map(|i| p.swap_remove(i))
     })
@@ -173,8 +174,9 @@ pub(crate) fn reused<T: Pooled>(n: usize) -> Result<Vec<T>, TryReserveError> {
     Ok(v)
 }
 
-/// Keeps `v` for a later [`zeroed`] or [`reused`], within the thread's limits; otherwise frees
-/// it.
+/// Keeps `v` for a later [`zeroed`] or [`reused`], within the thread's limits, in place of the
+/// smallest buffer kept when there are [`MAX_BUFFERS`] and that one is smaller; otherwise
+/// frees it.
 pub(crate) fn give_back<T: Pooled>(v: Vec<T>) {
     let bytes = v.capacity() * size_of::<T>();
     if bytes == 0 || bytes > MAX_BYTES {
@@ -182,8 +184,15 @@ pub(crate) fn give_back<T: Pooled>(v: Vec<T>) {
     }
     T::with_pool(move |p| {
         let kept: usize = p.iter().map(|b| b.capacity() * size_of::<T>()).sum();
-        if p.len() < MAX_BUFFERS && kept + bytes <= MAX_BYTES {
+        if kept + bytes > MAX_BYTES {
+            return;
+        }
+        if p.len() < MAX_BUFFERS {
             p.push(v);
+        } else if let Some(least) = p.iter_mut().min_by_key(|b| b.capacity())
+            && least.capacity() < v.capacity()
+        {
+            *least = v;
         }
     });
 }

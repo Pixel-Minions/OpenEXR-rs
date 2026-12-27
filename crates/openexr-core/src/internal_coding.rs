@@ -18,6 +18,25 @@ pub(crate) fn half_to_float(hv: u16) -> f32 {
     imath_half_to_float(hv)
 }
 
+/// [`half_to_float`] of eight halves, without branches: the same bits for every half (tested
+/// over all of them).
+#[inline(always)]
+pub(crate) fn half_to_float_x8(h: &[u16; 8]) -> [f32; 8] {
+    std::array::from_fn(|i| {
+        let m = u32::from(h[i] & 0x7fff) << 13;
+        let normal = m + 0x3800_0000;
+        // a denormal: its bits under an implicit one, less that one
+        let denormal = (f32::from_bits(m + 0x3880_0000) - f32::from_bits(0x3880_0000)).to_bits();
+        let finite = if m < 0x0080_0000 { denormal } else { normal };
+        let v = if m < 0x0f80_0000 {
+            finite
+        } else {
+            m | 0x7f80_0000
+        };
+        f32::from_bits(v | (u32::from(h[i] & 0x8000) << 16))
+    })
+}
+
 /// Port of `half_to_float_int` (src/lib/OpenEXRCore/internal_coding.h:170-180 @ v3.5.5).
 #[inline]
 pub(crate) fn half_to_float_int(hv: u16) -> u32 {
@@ -96,4 +115,20 @@ pub(crate) fn uint_to_float(ui: u32) -> f32 {
 #[inline]
 pub(crate) fn uint_to_float_int(ui: u32) -> u32 {
     uint_to_float(ui).to_bits()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Eight halves at a time convert as one does, over every half.
+    #[test]
+    fn eight_halves_convert_as_one() {
+        for h in 0..=0xffffu16 {
+            let lanes = std::array::from_fn(|i| h.wrapping_add(i as u16 * 0x2101));
+            for (v, x) in half_to_float_x8(&lanes).iter().zip(lanes) {
+                assert_eq!(v.to_bits(), half_to_float(x).to_bits(), "{x:#06x}");
+            }
+        }
+    }
 }
