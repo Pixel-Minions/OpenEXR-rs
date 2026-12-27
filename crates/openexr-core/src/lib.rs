@@ -52,6 +52,7 @@ mod internal_ht_quality;
 mod internal_huf;
 mod internal_huf_quick;
 mod internal_piz;
+mod internal_piz_simd;
 mod internal_pxr24;
 mod internal_rle;
 mod internal_util;

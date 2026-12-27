@@ -20,6 +20,7 @@ use crate::internal_huf::{
     internal_exr_huf_compress_spare_bytes, internal_exr_huf_decompress_spare_bytes,
     internal_huf_compress, internal_huf_decompress,
 };
+use crate::internal_piz_simd::{self, Level};
 
 /// Port of `USHORT_RANGE` (src/lib/OpenEXRCore/internal_piz.c:18 @ v3.5.5).
 const USHORT_RANGE: usize = 1 << 16;
@@ -77,21 +78,25 @@ fn forward_lut_from_bitmap(bitmap: &[u8], lut: &mut [u16]) -> u16 {
 }
 
 /// Port of `reverseLutFromBitmap` (src/lib/OpenEXRCore/internal_piz.c:80-97 @ v3.5.5): the
-/// used values in order; returns the largest rank.
+/// used values in order; returns the largest rank. (The bits of the bitmap that are set, 64 at a
+/// time, where upstream tests each: docs/improvements.md, I-43.)
 fn reverse_lut_from_bitmap(bitmap: &[u8], lut: &mut [u16]) -> u16 {
-    let mut k: u32 = 0;
-    for i in 0..USHORT_RANGE {
-        if i == 0 || (bitmap[i >> 3] & (1 << (i & 7))) != 0 {
-            lut[k as usize] = i as u16;
+    // zero is always there
+    lut[0] = 0;
+    let mut k = 1usize;
+    for (i, b) in bitmap[..BITMAP_SIZE].as_chunks::<8>().0.iter().enumerate() {
+        let mut bits = u64::from_le_bytes(*b);
+        if i == 0 {
+            bits &= !1;
+        }
+        while bits != 0 {
+            lut[k] = (64 * i) as u16 + bits.trailing_zeros() as u16;
             k += 1;
+            bits &= bits - 1;
         }
     }
-    let n = k.wrapping_sub(1);
-    while (k as usize) < USHORT_RANGE {
-        lut[k as usize] = 0;
-        k += 1;
-    }
-    n as u16
+    lut[k..USHORT_RANGE].fill(0);
+    (k - 1) as u16
 }
 
 /// Port of `applyLut` (src/lib/OpenEXRCore/internal_piz.c:99-116 @ v3.5.5).
@@ -115,7 +120,7 @@ fn wenc14(a: u16, b: u16) -> (u16, u16) {
 /// Port of `wdec14_4` (src/lib/OpenEXRCore/internal_piz.c:139-175 @ v3.5.5): the 2D decoding of
 /// one block, the four values at `px`, `p01`, `p10` and `p11` of `buf`.
 #[inline]
-fn wdec14_4(buf: &mut [u16], px: usize, p01: usize, p10: usize, p11: usize) {
+pub(crate) fn wdec14_4(buf: &mut [u16], px: usize, p01: usize, p10: usize, p11: usize) {
     let ai = i32::from(buf[px] as i16);
     let bi = i32::from(buf[p10] as i16);
     let ci = i32::from(buf[p01] as i16);
@@ -194,162 +199,225 @@ fn enc_pair(buf: &mut [u16], w14: bool, x: usize, y: usize) {
 /// Port of `wav_2D_encode` (src/lib/OpenEXRCore/internal_piz.c:233-337 @ v3.5.5): the wavelet
 /// transform in place of the `nx` x `ny` values of `buf` from `base`, `ox` apart in x and `oy`
 /// in y; `mx` is the largest value (14-bit data takes the basis without modulo arithmetic).
+#[cfg(test)]
 fn wav_2d_encode(buf: &mut [u16], base: usize, nx: i32, ox: i32, ny: i32, oy: i32, mx: u16) {
     let w14 = mx < (1 << 14);
     let n = if nx > ny { ny } else { nx };
     let mut p: i32 = 1; // == 1 <<  level
-    let mut p2: i32 = 2; // == 1 << (level+1)
+
+    // Hierarchical loop on smaller dimension n
+    while 2 * p <= n {
+        encode_level(buf, base, nx, ox, ny, oy, w14, p, 0);
+        // Next level
+        p <<= 1;
+    }
+}
+
+/// [`wav_2d_encode`] of every component of a channel, `ox` of them a pixel, at the front of
+/// `buf`; a level at a time, most of its blocks at once where the CPU can
+/// (docs/improvements.md, I-43).
+fn encode_channel(buf: &mut [u16], nx: i32, ny: i32, ox: i32, mx: u16) {
+    let w14 = mx < (1 << 14);
+    let mut p = 1;
+    while 2 * p <= nx.min(ny) {
+        let done = internal_piz_simd::encode(buf, Level::new(nx, ny, ox, p, w14));
+        for j in 0..ox as usize {
+            encode_level(buf, j, nx, ox, ny, ox * nx, w14, p, done);
+        }
+        p <<= 1;
+    }
+}
+
+/// The body of `wav_2D_encode`'s hierarchical loop, for the level of blocks of values `p`
+/// apart, without the first `done` blocks of each pair of lines.
+#[allow(clippy::too_many_arguments)]
+fn encode_level(
+    buf: &mut [u16],
+    base: usize,
+    nx: i32,
+    ox: i32,
+    ny: i32,
+    oy: i32,
+    w14: bool,
+    p: i32,
+    done: usize,
+) {
+    let p2 = 2 * p;
     let oy64 = i64::from(oy);
     let base = base as i64;
 
-    // Hierarchical loop on smaller dimension n
-    while p2 <= n {
-        let mut py = base;
-        let ey = base + oy64 * i64::from(ny - p2);
-        let oy1 = oy64 * i64::from(p);
-        let oy2 = oy64 * i64::from(p2);
-        let ox1 = i64::from(ox * p);
-        let ox2 = i64::from(ox * p2);
+    let mut py = base;
+    let ey = base + oy64 * i64::from(ny - p2);
+    let oy1 = oy64 * i64::from(p);
+    let oy2 = oy64 * i64::from(p2);
+    let ox1 = i64::from(ox * p);
+    let ox2 = i64::from(ox * p2);
 
-        // Y loop
-        while py <= ey {
-            let mut px = py;
-            let ex = py + i64::from(ox * (nx - p2));
+    // Y loop
+    while py <= ey {
+        let mut px = py + ox2 * done as i64;
+        let ex = py + i64::from(ox * (nx - p2));
 
-            // X loop
-            while px <= ex {
-                let p01 = px + ox1;
-                let p10 = px + oy1;
-                let p11 = p10 + ox1;
-                let (pxu, p01u, p10u, p11u) =
-                    (px as usize, p01 as usize, p10 as usize, p11 as usize);
+        // X loop
+        while px <= ex {
+            let p01 = px + ox1;
+            let p10 = px + oy1;
+            let p11 = p10 + ox1;
+            let (pxu, p01u, p10u, p11u) = (px as usize, p01 as usize, p10 as usize, p11 as usize);
 
-                // 2D wavelet encoding
-                let (i00, i01, i10, i11);
-                if w14 {
-                    (i00, i01) = wenc14(buf[pxu], buf[p01u]);
-                    (i10, i11) = wenc14(buf[p10u], buf[p11u]);
-                    (buf[pxu], buf[p10u]) = wenc14(i00, i10);
-                    (buf[p01u], buf[p11u]) = wenc14(i01, i11);
-                } else {
-                    (i00, i01) = wenc16(buf[pxu], buf[p01u]);
-                    (i10, i11) = wenc16(buf[p10u], buf[p11u]);
-                    (buf[pxu], buf[p10u]) = wenc16(i00, i10);
-                    (buf[p01u], buf[p11u]) = wenc16(i01, i11);
-                }
-                px += ox2;
+            // 2D wavelet encoding
+            let (i00, i01, i10, i11);
+            if w14 {
+                (i00, i01) = wenc14(buf[pxu], buf[p01u]);
+                (i10, i11) = wenc14(buf[p10u], buf[p11u]);
+                (buf[pxu], buf[p10u]) = wenc14(i00, i10);
+                (buf[p01u], buf[p11u]) = wenc14(i01, i11);
+            } else {
+                (i00, i01) = wenc16(buf[pxu], buf[p01u]);
+                (i10, i11) = wenc16(buf[p10u], buf[p11u]);
+                (buf[pxu], buf[p10u]) = wenc16(i00, i10);
+                (buf[p01u], buf[p11u]) = wenc16(i01, i11);
             }
-
-            // Encode (1D) odd column (still in Y loop)
-            if nx & p != 0 {
-                let p10 = px + oy1;
-                enc_pair(buf, w14, px as usize, p10 as usize);
-            }
-            py += oy2;
+            px += ox2;
         }
 
-        // Encode (1D) odd line (must loop in X)
-        if ny & p != 0 {
-            let mut px = py;
-            let ex = py + i64::from(ox * (nx - p2));
-            while px <= ex {
-                let p01 = px + ox1;
-                enc_pair(buf, w14, px as usize, p01 as usize);
-                px += ox2;
-            }
+        // Encode (1D) odd column (still in Y loop)
+        if nx & p != 0 {
+            let p10 = px + oy1;
+            enc_pair(buf, w14, px as usize, p10 as usize);
         }
+        py += oy2;
+    }
 
-        // Next level
-        p = p2;
-        p2 <<= 1;
+    // Encode (1D) odd line (must loop in X)
+    if ny & p != 0 {
+        let mut px = py;
+        let ex = py + i64::from(ox * (nx - p2));
+        while px <= ex {
+            let p01 = px + ox1;
+            enc_pair(buf, w14, px as usize, p01 as usize);
+            px += ox2;
+        }
     }
 }
 
 /// Port of `wav_2D_decode` (src/lib/OpenEXRCore/internal_piz.c:341-461 @ v3.5.5): the inverse
-/// of [`wav_2d_encode`], in place.
+/// of `wav_2d_encode`, in place.
+#[cfg(test)]
 fn wav_2d_decode(buf: &mut [u16], base: usize, nx: i32, ox: i32, ny: i32, oy: i32, mx: u16) {
     let w14 = mx < (1 << 14);
+    let mut p = first_level(nx, ny);
+
+    // Hierarchical loop on smaller dimension n
+    while p >= 1 {
+        decode_level(buf, base, nx, ox, ny, oy, w14, p, 0);
+        // Next level
+        p >>= 1;
+    }
+}
+
+/// `wav_2d_decode` of every component of a channel, as [`encode_channel`].
+fn decode_channel(buf: &mut [u16], nx: i32, ny: i32, ox: i32, mx: u16) {
+    let w14 = mx < (1 << 14);
+    let mut p = first_level(nx, ny);
+    while p >= 1 {
+        let done = internal_piz_simd::decode(buf, Level::new(nx, ny, ox, p, w14));
+        for j in 0..ox as usize {
+            decode_level(buf, j, nx, ox, ny, ox * nx, w14, p, done);
+        }
+        p >>= 1;
+    }
+}
+
+/// The distance of a block's values in the level `wav_2D_decode` begins with, 0 for none.
+fn first_level(nx: i32, ny: i32) -> i32 {
     let n = if nx > ny { ny } else { nx };
     let mut p: i32 = 1;
-    let oy64 = i64::from(oy);
-    let base = base as i64;
 
     // Search max level
     while p <= n {
         p <<= 1;
     }
-    p >>= 1;
-    let mut p2 = p;
-    p >>= 1;
+    p >> 2
+}
 
-    // Hierarchical loop on smaller dimension n
-    while p >= 1 {
-        let mut py = base;
-        let ey = base + oy64 * i64::from(ny - p2);
-        let oy1 = oy64 * i64::from(p);
-        let oy2 = oy64 * i64::from(p2);
-        let ox1 = i64::from(ox * p);
-        let ox2 = i64::from(ox * p2);
+/// The body of `wav_2D_decode`'s hierarchical loop, as [`encode_level`].
+#[allow(clippy::too_many_arguments)]
+fn decode_level(
+    buf: &mut [u16],
+    base: usize,
+    nx: i32,
+    ox: i32,
+    ny: i32,
+    oy: i32,
+    w14: bool,
+    p: i32,
+    done: usize,
+) {
+    let p2 = 2 * p;
+    let oy64 = i64::from(oy);
+    let base = base as i64;
 
-        // Y loop
-        while py <= ey {
-            let mut px = py;
-            let ex = py + i64::from(ox * (nx - p2));
+    let mut py = base;
+    let ey = base + oy64 * i64::from(ny - p2);
+    let oy1 = oy64 * i64::from(p);
+    let oy2 = oy64 * i64::from(p2);
+    let ox1 = i64::from(ox * p);
+    let ox2 = i64::from(ox * p2);
 
-            // X loop
-            while px <= ex {
-                let p01 = px + ox1;
-                let p10 = px + oy1;
-                let p11 = p10 + ox1;
-                let (pxu, p01u, p10u, p11u) =
-                    (px as usize, p01 as usize, p10 as usize, p11 as usize);
+    // Y loop
+    while py <= ey {
+        let mut px = py + ox2 * done as i64;
+        let ex = py + i64::from(ox * (nx - p2));
 
-                // 2D wavelet decoding
-                if w14 {
-                    wdec14_4(buf, pxu, p01u, p10u, p11u);
-                } else {
-                    let (i00, i10) = wdec16(buf[pxu], buf[p10u]);
-                    let (i01, i11) = wdec16(buf[p01u], buf[p11u]);
-                    (buf[pxu], buf[p01u]) = wdec16(i00, i01);
-                    (buf[p10u], buf[p11u]) = wdec16(i10, i11);
-                }
-                px += ox2;
+        // X loop
+        while px <= ex {
+            let p01 = px + ox1;
+            let p10 = px + oy1;
+            let p11 = p10 + ox1;
+            let (pxu, p01u, p10u, p11u) = (px as usize, p01 as usize, p10 as usize, p11 as usize);
+
+            // 2D wavelet decoding
+            if w14 {
+                wdec14_4(buf, pxu, p01u, p10u, p11u);
+            } else {
+                let (i00, i10) = wdec16(buf[pxu], buf[p10u]);
+                let (i01, i11) = wdec16(buf[p01u], buf[p11u]);
+                (buf[pxu], buf[p01u]) = wdec16(i00, i01);
+                (buf[p10u], buf[p11u]) = wdec16(i10, i11);
             }
-
-            // Decode (1D) odd column (still in Y loop)
-            if nx & p != 0 {
-                let (pxu, p10u) = (px as usize, (px + oy1) as usize);
-                let (i00, h) = if w14 {
-                    wdec14(buf[pxu], buf[p10u])
-                } else {
-                    wdec16(buf[pxu], buf[p10u])
-                };
-                buf[p10u] = h;
-                buf[pxu] = i00;
-            }
-            py += oy2;
+            px += ox2;
         }
 
-        // Decode (1D) odd line (must loop in X)
-        if ny & p != 0 {
-            let mut px = py;
-            let ex = py + i64::from(ox * (nx - p2));
-            while px <= ex {
-                let (pxu, p01u) = (px as usize, (px + ox1) as usize);
-                let (i00, h) = if w14 {
-                    wdec14(buf[pxu], buf[p01u])
-                } else {
-                    wdec16(buf[pxu], buf[p01u])
-                };
-                buf[p01u] = h;
-                buf[pxu] = i00;
-                px += ox2;
-            }
+        // Decode (1D) odd column (still in Y loop)
+        if nx & p != 0 {
+            let (pxu, p10u) = (px as usize, (px + oy1) as usize);
+            let (i00, h) = if w14 {
+                wdec14(buf[pxu], buf[p10u])
+            } else {
+                wdec16(buf[pxu], buf[p10u])
+            };
+            buf[p10u] = h;
+            buf[pxu] = i00;
         }
+        py += oy2;
+    }
 
-        // Next level
-        p2 = p;
-        p >>= 1;
+    // Decode (1D) odd line (must loop in X)
+    if ny & p != 0 {
+        let mut px = py;
+        let ex = py + i64::from(ox * (nx - p2));
+        while px <= ex {
+            let (pxu, p01u) = (px as usize, (px + ox1) as usize);
+            let (i00, h) = if w14 {
+                wdec14(buf[pxu], buf[p01u])
+            } else {
+                wdec16(buf[pxu], buf[p01u])
+            };
+            buf[p01u] = h;
+            buf[pxu] = i00;
+            px += ox2;
+        }
     }
 }
 
@@ -468,17 +536,7 @@ pub(crate) fn internal_exr_apply_piz(
         if wcount > 0 && nx > i32::MAX / wcount {
             return Err(Error::bare(ErrorCode::CorruptChunk));
         }
-        for j in 0..wcount {
-            wav_2d_encode(
-                &mut scratch1,
-                wavbuf + j as usize,
-                nx,
-                wcount,
-                ny,
-                wcount * nx,
-                max_value,
-            );
-        }
+        encode_channel(&mut scratch1[wavbuf..], nx, ny, wcount, max_value);
         wavbuf += (nx as u64 * ny as u64 * wcount as u64) as usize;
     }
 
@@ -528,10 +586,10 @@ pub(crate) fn internal_exr_undo_piz(
     let corrupt = || Error::bare(ErrorCode::CorruptChunk);
 
     // upstream's scratch buffer 1 holds outsz + hufSpareBytes bytes of words
-    // zeroed, as new ones, from the thread's pool (speed only: docs/baseline.md)
-    let mut scratch1 = Kept::<u16>::zeroed(((outsz + huf_spare_bytes) / 2) as usize);
+    // (what is read of it is written first, by the Huffman decoder or not at all)
+    let mut scratch1 = Kept::<u16>::reused(((outsz + huf_spare_bytes) / 2) as usize);
     let mut bitmap = Kept::<u8>::zeroed(BITMAP_SIZE);
-    let mut lut = Kept::<u16>::zeroed(USHORT_RANGE);
+    let mut lut = Kept::<u16>::reused(USHORT_RANGE);
 
     // Read range compression data
     let mut n_bytes: u64 = 0;
@@ -590,24 +648,13 @@ pub(crate) fn internal_exr_undo_piz(
         if wcount > 0 && nx > i32::MAX / wcount {
             return Err(corrupt());
         }
-        for j in 0..wcount {
-            wav_2d_decode(
-                &mut scratch1,
-                wavbuf + j as usize,
-                nx,
-                wcount,
-                ny,
-                wcount * nx,
-                max_value,
-            );
-        }
+        decode_channel(&mut scratch1[wavbuf..], nx, ny, wcount, max_value);
         wavbuf += (nx as u64 * ny as u64 * wcount as u64) as usize;
     }
 
-    // Expand the pixel data to their original range
-    apply_lut(&lut, &mut scratch1[..(outsz / 2) as usize]);
-
-    // Rearrange the pixel data into the format expected by the caller.
+    // Expand the pixel data to their original range, and rearrange it into the format expected
+    // by the caller. (upstream does the first for all of the data, then the second)
+    let lut: &[u16; USHORT_RANGE] = lut[..].try_into().map_err(|_| corrupt())?;
     let mut n_out: u64 = 0;
     for y in 0..decode.chunk.height {
         let cury = y.wrapping_add(decode.chunk.start_y);
@@ -642,7 +689,7 @@ pub(crate) fn internal_exr_undo_piz(
                 .get(tmp / 2..(tmp + nb as usize) / 2)
                 .ok_or_else(corrupt)?;
             for (d, w) in dst.as_chunks_mut::<2>().0.iter_mut().zip(words) {
-                *d = w.to_le_bytes();
+                *d = lut[usize::from(*w)].to_le_bytes();
             }
             n_out += nb;
         }
@@ -653,5 +700,61 @@ pub(crate) fn internal_exr_undo_piz(
         Ok(())
     } else {
         Err(corrupt())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Whole levels at once give upstream's values: channels of every small size and some wide
+    /// ones, one and two components a pixel, both bases, and values no encoder writes.
+    #[test]
+    fn levels_at_once_give_upstreams_values() {
+        let mut rng = openexr_testkit::probe::Rng::new(21);
+        let mut sizes: Vec<(i32, i32)> =
+            (0..40).flat_map(|x| (0..9).map(move |y| (x, y))).collect();
+        sizes.extend([
+            (129, 32),
+            (200, 31),
+            (64, 64),
+            (33, 256),
+            (1000, 17),
+            (75, 75),
+        ]);
+        for (nx, ny) in sizes {
+            for ox in [1, 2] {
+                for (mx, most) in [(100, 100), (16383, 16383), (16383, 65535), (16384, 65535)] {
+                    for small in [false, true] {
+                        let n = (nx * ny * ox) as usize;
+                        // (values with a few large ones among them, or any)
+                        let from: Vec<u16> = (0..n + 5)
+                            .map(|_| {
+                                let r = rng.next_u64();
+                                let few = small && r >> 58 != 0;
+                                let v = (r as u32 % (most + 1)) as u16;
+                                if few { v % 50 } else { v }
+                            })
+                            .collect();
+                        let what = format!("{nx} x {ny} x {ox}, {mx} {most} {small}");
+                        let (mut want, mut got) = (from.clone(), from.clone());
+                        for j in 0..ox {
+                            wav_2d_encode(&mut want, j as usize, nx, ox, ny, ox * nx, mx);
+                        }
+                        encode_channel(&mut got, nx, ny, ox, mx);
+                        assert!(got == want, "encoding {what}");
+                        // (encoded values, then those that are not)
+                        for mut from in [got, from] {
+                            let mut want = from.clone();
+                            for j in 0..ox {
+                                wav_2d_decode(&mut want, j as usize, nx, ox, ny, ox * nx, mx);
+                            }
+                            decode_channel(&mut from, nx, ny, ox, mx);
+                            assert!(from == want, "decoding {what}");
+                        }
+                    }
+                }
+            }
+        }
     }
 }

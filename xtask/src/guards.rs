@@ -44,6 +44,7 @@ const UNSAFE_ALLOWLIST: &[&str] = &[
     // OpenJPH's AVX2 codeblock conversions (SIMD kernels, PLAN.md D8).
     "crates/openexr-openjph/src/codestream_avx2.rs",
     // SIMD kernels (PLAN.md O3, owner 2026-11-08: the SIMD paths).
+    "crates/openexr-core/src/internal_piz_simd.rs",
     "crates/openexr-core/src/internal_zip_simd.rs",
     "crates/openexr-core/src/f16c_simd.rs",
     "crates/openexr-core/src/internal_dwa_avx.rs",

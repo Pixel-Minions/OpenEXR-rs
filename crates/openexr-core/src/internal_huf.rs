@@ -1025,12 +1025,12 @@ impl FastHufDecoder {
             num_symbols: 0,
             min_code_length: 0,
             max_code_length: 0,
-            // zeroed, as new ones, from the thread's pool (speed only: docs/baseline.md)
-            id_to_symbol: Kept::zeroed(65536 + 1),
+            // (each table is filled as far as it is read before that)
+            id_to_symbol: Kept::reused(65536 + 1),
             lj_base: [0; MAX_CODE_LEN + 1 + 1],
             lj_offset: [0; MAX_CODE_LEN + 1],
-            table_symbol: Kept::zeroed(1 << TABLE_LOOKUP_BITS),
-            table_code_len: Kept::zeroed(1 << TABLE_LOOKUP_BITS),
+            table_symbol: Kept::reused(1 << TABLE_LOOKUP_BITS),
+            table_code_len: Kept::reused(1 << TABLE_LOOKUP_BITS),
             table_min: 0,
         }
     }
@@ -1066,28 +1066,28 @@ impl FastHufDecoder {
 
         // Build the acceleration tables for the lookups of short codes ( <= TABLE_LOOKUP_BITS
         // long)
-        for i in 0..(1u64 << TABLE_LOOKUP_BITS) {
-            let value = i << INDEX_BIT_SHIFT;
-
-            self.table_symbol[i as usize] = 0xffff;
-            self.table_code_len[i as usize] = 0;
-
-            let mut code_len = i32::from(self.min_code_length);
-            while code_len <= i32::from(self.max_code_length) {
-                let cl = code_len as usize;
-                if self.lj_base[cl] <= value {
-                    self.table_code_len[i as usize] = code_len as u8;
-                    let id = self.lj_offset[cl].wrapping_add(value >> (64 - cl));
-                    if id < u64::from(self.num_symbols) {
-                        self.table_symbol[i as usize] = self.id_to_symbol[id as usize] as i32;
-                    } else {
-                        return Err(corrupt(ctxt, "Huffman decode error (Overrun)"));
-                    }
-                    break;
+        // (upstream looks for the first length whose base is at or below each value; here each
+        // length takes the values that are left from its base on: docs/improvements.md, I-42)
+        let mut end = 1usize << TABLE_LOOKUP_BITS;
+        for cl in usize::from(self.min_code_length)..=usize::from(self.max_code_length) {
+            let base = self.lj_base[cl];
+            let below = (1u64 << INDEX_BIT_SHIFT) - 1;
+            let from = (base >> INDEX_BIT_SHIFT) as usize + usize::from(base & below != 0);
+            for i in from..end {
+                let value = (i as u64) << INDEX_BIT_SHIFT;
+                let id = self.lj_offset[cl].wrapping_add(value >> (64 - cl));
+                if id >= u64::from(self.num_symbols) {
+                    return Err(corrupt(ctxt, "Huffman decode error (Overrun)"));
                 }
-                code_len += 1;
+                self.table_symbol[i] = self.id_to_symbol[id as usize] as i32;
+            }
+            if from < end {
+                self.table_code_len[from..end].fill(cl as u8);
+                end = from;
             }
         }
+        self.table_symbol[..end].fill(0xffff);
+        self.table_code_len[..end].fill(0);
 
         // Store the smallest value in the table that points to real data. This should be the
         // entry for the largest length that has valid data (in our case, non-dummy _ljBase)
@@ -1128,9 +1128,7 @@ impl FastHufDecoder {
         // Count of how many codes at each length there are.
         let mut code_count = [0usize; MAX_CODE_LEN + 1];
 
-        let mut curr_byte = *table;
-        let mut curr_bits = 0u64;
-        let mut curr_bit_count = 0i32;
+        let mut code_lens = CodeLens::new(input, *table);
         let top_byte = (*table as u64).saturating_add(num_bytes);
 
         let mut mapping = [0u64; MAX_CODE_LEN + 1];
@@ -1146,7 +1144,7 @@ impl FastHufDecoder {
         // length, and record symbols with non-zero code length as we find them.
         let mut symbol = u64::from(min_symbol);
         while symbol <= u64::from(max_symbol) {
-            if curr_byte as u64 >= top_byte {
+            if code_lens.curr_byte() as u64 >= top_byte {
                 return Err(corrupt(ctxt, truncated));
             }
 
@@ -1154,13 +1152,7 @@ impl FastHufDecoder {
             //       0-58  (literal code length)
             //       59-62 (various lengths runs of 0)
             //       63    (run of n 0's, with n is the next 8 bits)
-            let code_len = fasthuf_read_bits(
-                6,
-                &mut curr_bits,
-                &mut curr_bit_count,
-                input,
-                &mut curr_byte,
-            );
+            let code_len = code_lens.read_bits(6);
 
             if code_len < SHORT_ZEROCODE_RUN {
                 if code_len == 0 {
@@ -1175,17 +1167,10 @@ impl FastHufDecoder {
                 }
                 code_count[code_len as usize] += 1;
             } else if code_len == LONG_ZEROCODE_RUN {
-                if curr_byte as u64 >= top_byte {
+                if code_lens.curr_byte() as u64 >= top_byte {
                     return Err(corrupt(ctxt, truncated));
                 }
-                symbol += fasthuf_read_bits(
-                    8,
-                    &mut curr_bits,
-                    &mut curr_bit_count,
-                    input,
-                    &mut curr_byte,
-                ) + SHORTEST_LONG_RUN
-                    - 1;
+                symbol += code_lens.read_bits(8) + SHORTEST_LONG_RUN - 1;
             } else {
                 symbol += code_len - SHORT_ZEROCODE_RUN + 1;
             }
@@ -1254,21 +1239,13 @@ impl FastHufDecoder {
             mapping[i] = offset[i];
         }
 
-        curr_byte = *table;
-        curr_bits = 0;
-        curr_bit_count = 0;
+        let mut code_lens = CodeLens::new(input, *table);
 
         // Although we could have created an uncompressed list of symbols in our decoding loop
         // above, it's faster to decode the compressed data again
         let mut symbol = u64::from(min_symbol);
         while symbol <= u64::from(max_symbol) {
-            let code_len = fasthuf_read_bits(
-                6,
-                &mut curr_bits,
-                &mut curr_bit_count,
-                input,
-                &mut curr_byte,
-            );
+            let code_len = code_lens.read_bits(6);
 
             if code_len < SHORT_ZEROCODE_RUN {
                 if code_len == 0 {
@@ -1285,21 +1262,14 @@ impl FastHufDecoder {
                 self.id_to_symbol[*m as usize] = symbol as u32;
                 *m += 1;
             } else if code_len == LONG_ZEROCODE_RUN {
-                symbol += fasthuf_read_bits(
-                    8,
-                    &mut curr_bits,
-                    &mut curr_bit_count,
-                    input,
-                    &mut curr_byte,
-                ) + SHORTEST_LONG_RUN
-                    - 1;
+                symbol += code_lens.read_bits(8) + SHORTEST_LONG_RUN - 1;
             } else {
                 symbol += code_len - SHORT_ZEROCODE_RUN + 1;
             }
             symbol += 1;
         }
 
-        *table = curr_byte;
+        *table = code_lens.curr_byte();
 
         self.build_tables(ctxt, &base, &offset)
     }
@@ -1709,22 +1679,58 @@ fn fast_huf_decoder_refill(
     }
 }
 
-/// Port of `fasthuf_read_bits` (src/lib/OpenEXRCore/internal_huf.c:1313-1325 @ v3.5.5).
-#[inline]
-fn fasthuf_read_bits(
-    num_bits: i32,
-    buffer: &mut u64,
-    buffer_num_bits: &mut i32,
-    input: &[u8],
-    curr_byte: &mut usize,
-) -> u64 {
-    while *buffer_num_bits < num_bits {
-        *buffer = (*buffer << 8) | u64::from(input[*curr_byte]);
-        *curr_byte += 1;
-        *buffer_num_bits += 8;
+/// The bits of a code table, and the place in them: `fasthuf_read_bits`'s arguments
+/// (src/lib/OpenEXRCore/internal_huf.c:1313-1325 @ v3.5.5), many bytes at a time where upstream
+/// takes one (docs/improvements.md, I-42).
+struct CodeLens<'i> {
+    input: &'i [u8],
+    /// The next bits, from the top, and how many of them are the input's.
+    buffer: u64,
+    buffer_num_bits: u32,
+    /// The byte after those in the buffer.
+    next: usize,
+}
+
+impl CodeLens<'_> {
+    fn new(input: &[u8], from: usize) -> CodeLens<'_> {
+        CodeLens {
+            input,
+            buffer: 0,
+            buffer_num_bits: 0,
+            next: from,
+        }
     }
-    *buffer_num_bits -= num_bits;
-    (*buffer >> *buffer_num_bits) & ((1u64 << num_bits) - 1)
+
+    /// Upstream's `*currByte`: the first byte no bit was read of.
+    #[inline(always)]
+    fn curr_byte(&self) -> usize {
+        self.next - (self.buffer_num_bits / 8) as usize
+    }
+
+    /// Port of `fasthuf_read_bits`: up to 8 bits, which the caller knows to be there.
+    #[inline(always)]
+    fn read_bits(&mut self, num_bits: u32) -> u64 {
+        if self.buffer_num_bits < num_bits {
+            if let Some(word) = self
+                .input
+                .get(self.next..)
+                .and_then(|b| b.first_chunk::<4>())
+            {
+                let word = u64::from(u32::from_be_bytes(*word));
+                self.buffer |= word << (32 - self.buffer_num_bits);
+                self.next += 4;
+                self.buffer_num_bits += 32;
+            } else {
+                self.buffer |= u64::from(self.input[self.next]) << (56 - self.buffer_num_bits);
+                self.next += 1;
+                self.buffer_num_bits += 8;
+            }
+        }
+        let bits = self.buffer >> (64 - num_bits);
+        self.buffer <<= num_bits;
+        self.buffer_num_bits -= num_bits;
+        bits
+    }
 }
 
 /// Port of `fasthuf_decode_enabled` (src/lib/OpenEXRCore/internal_huf.c:1553-1595 @ v3.5.5):
