@@ -58,22 +58,22 @@ mostly corrected error text and writer bugs, with 17 waivers for the outputs the
 
 ## Speed
 
-The safe API against the C++ library (the wheel), whole files read and written, on Windows
-(`docs/baseline.md`, "The safe API's speed"): on one thread as fast or faster for every
-compression but the HTJ2K family; on 32 threads both scale.
+The safe API against the C++ library (the wheel), whole files read and written, on Windows: as
+fast or faster for every compression, on one thread and on 32.
 
-Against Core itself (the harness, the wheel's build settings), single-threaded, on Windows: the
-port's time over Core's, decoding and encoding three corpus images rewritten into each
-compression (`scripts/bench.py`, `docs/baseline.md`, "Speed"):
+Against Core itself (the harness, the wheel's build settings), single-threaded: the port's time
+over Core's, decoding and encoding three corpus images rewritten into each compression. The
+numbers are in `docs/baseline.md`, "Speed on Linux".
 
 | | NONE | RLE | ZIPS | ZIP | PIZ | PXR24 | B44 | B44A | DWAA | DWAB | HTJ2K256 | HTJ2K32 | LJ2K | ZSTD |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Decode | 1.02 | 0.38 | 0.91 | 0.80 | 0.89 | 0.82 | 0.42 | 0.41 | 0.78 | 0.79 | 1.03 | 0.96 | 1.00 | 0.64 |
-| Encode | 0.38 | 0.74 | 0.99 | 0.99 | 0.85 | 1.03 | 0.69 | 0.66 | 0.84 | 0.86 | 0.88 | 0.94 | 0.91 | 1.03 |
+| Decode, Windows | 1.01 | 0.36 | 0.85 | 0.80 | 0.80 | 0.66 | 0.33 | 0.27 | 0.47 | 0.47 | 0.63 | 0.48 | 0.68 | 0.47 |
+| Encode, Windows | 0.30 | 0.71 | 0.95 | 0.92 | 0.83 | 0.93 | 0.70 | 0.66 | 0.86 | 0.84 | 0.47 | 0.40 | 0.58 | 0.98 |
+| Decode, Linux | 1.07 | 0.92 | 1.01 | 0.77 | 0.88 | 0.89 | 0.44 | 0.37 | 0.85 | 0.92 | 1.05 | 1.07 | 1.06 | 1.14 |
+| Encode, Linux | 0.32 | 0.94 | 1.05 | 1.06 | 0.90 | 1.10 | 0.90 | 0.87 | 0.98 | 0.98 | 0.66 | 0.69 | 0.81 | 1.21 |
 
-On Linux, against GCC's build, ZSTD stays slower (encoding about 1.2 to 1.35 times, decoding
-about 1.4 to 1.6 in CPU time, measured before the buffers below): `docs/deferred.md`. The
-pipelines' buffers are reused without clearing where upstream leaves its `malloc` uninitialized
+On Linux, against GCC's build, ZSTD stays the slowest: `docs/deferred.md`. The pipelines'
+buffers are reused without clearing where upstream leaves its `malloc` uninitialized
 (heavy-tier builds poison them, so a read before a write would change a checked output).
 
 ## Building and testing

@@ -35,3 +35,6 @@ reviewed the API).
 - DWAA and DWAB decode straight into the caller's buffers, only the channels asked for, with an
   AVX2 kernel: the same pixels, 2 to 3 times faster on one thread for RGBA, 20 times for RGBA out
   of a 64-channel file (`docs/improvements.md` I-37, `docs/deviations.md` D-24).
+- Faster on both platforms, the same bytes and pixels: HTJ2K and LJ2K write in 0.61 to 0.73 of
+  the time they took and read in 0.9; ZIPS, ZIP, PXR24, DWAA and DWAB write in 0.92 to 0.95; PXR24
+  reads in 0.91 (`docs/baseline.md`, "Speed on Linux"; `docs/deviations.md` D-25 and D-26).

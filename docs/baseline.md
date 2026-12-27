@@ -499,3 +499,76 @@ by turns), 6560x3100:
 | 64 channels, DWAB | key00.red | 28.7 to 28.7 | 15.4 to 15.2 | 92.2 to 93.7 |
 | 21 color layers, DWAB | R G B A | 61.8 to 60.7 | 16.4 to 16.3 | 105.7 to 108.4 |
 | 21 color layers, DWAB | layer19.R layer19.G layer19.B | 468.0 to 469.2 | 94.9 to 97.7 | 14.9 to 15.0 |
+
+## Speed on Linux (2026-12-27)
+
+Branch `linux-speed`: libdeflate's match search, zstd's, OpenJPH's block coders, wavelets and
+lines (D-25), and PXR24's HALF lines (D-26). Core alone, one thread, best of 12 (four rounds by
+turns, three runs each), ms summed over the three images of `scripts/bench.py`; "before" is
+`4e2cb02`, the port `55ea8f6`. Runs differ by 1 to 2%.
+
+**Rocky Linux 9, GCC's Core:**
+
+| Compression | Decode, ms, Core | before | the port | over Core | Encode, ms, Core | before | the port | over Core |
+|---|---|---|---|---|---|---|---|---|
+| NONE | 10.2 | 10.8 | 10.8 | 1.07 | 5.4 | 1.7 | 1.7 | 0.32 |
+| RLE | 40.5 | 37.2 | 37.1 | 0.92 | 58.9 | 54.9 | 55.1 | 0.94 |
+| ZIPS | 36.8 | 37.2 | 37.3 | 1.01 | 160.7 | 179.1 | 169.5 | 1.05 |
+| ZIP | 41.7 | 31.8 | 32.0 | 0.77 | 164.1 | 184.4 | 174.7 | 1.06 |
+| PIZ | 89.3 | 78.7 | 78.3 | 0.88 | 241.6 | 217.2 | 217.8 | 0.90 |
+| PXR24 | 34.3 | 33.6 | 30.4 | 0.89 | 145.6 | 170.2 | 159.5 | 1.10 |
+| B44 | 33.8 | 14.9 | 14.8 | 0.44 | 72.0 | 64.8 | 65.0 | 0.90 |
+| B44A | 28.2 | 10.3 | 10.4 | 0.37 | 69.4 | 60.3 | 60.4 | 0.87 |
+| DWAA | 41.1 | 35.0 | 35.1 | 0.85 | 564.1 | 603.9 | 553.4 | 0.98 |
+| DWAB | 36.7 | 33.6 | 33.8 | 0.92 | 350.1 | 371.8 | 342.0 | 0.98 |
+| HTJ2K256 | 54.6 | 63.0 | 57.2 | 1.05 | 111.9 | 116.5 | 73.6 | 0.66 |
+| HTJ2K32 | 56.7 | 67.4 | 60.6 | 1.07 | 114.7 | 125.8 | 78.8 | 0.69 |
+| LJ2K | 65.6 | 75.7 | 69.3 | 1.06 | 124.0 | 137.4 | 100.3 | 0.81 |
+| ZSTD | 25.3 | 29.1 | 29.0 | 1.14 | 145.1 | 176.0 | 175.8 | 1.21 |
+
+**Windows, MSVC's Core:**
+
+| Compression | Decode, ms, Core | before | the port | over Core | Encode, ms, Core | before | the port | over Core |
+|---|---|---|---|---|---|---|---|---|
+| NONE | 48.8 | 49.4 | 49.3 | 1.01 | 5.4 | 1.6 | 1.6 | 0.30 |
+| RLE | 99.8 | 36.1 | 36.2 | 0.36 | 76.1 | 54.3 | 54.2 | 0.71 |
+| ZIPS | 46.2 | 38.9 | 39.0 | 0.85 | 178.0 | 179.3 | 168.9 | 0.95 |
+| ZIP | 40.5 | 32.0 | 32.4 | 0.80 | 191.1 | 187.3 | 175.8 | 0.92 |
+| PIZ | 98.4 | 79.5 | 78.7 | 0.80 | 287.3 | 239.4 | 238.9 | 0.83 |
+| PXR24 | 46.4 | 33.9 | 30.7 | 0.66 | 172.4 | 172.4 | 160.6 | 0.93 |
+| B44 | 49.2 | 16.9 | 16.3 | 0.33 | 91.7 | 63.6 | 63.8 | 0.70 |
+| B44A | 42.4 | 11.6 | 11.3 | 0.27 | 89.3 | 58.9 | 58.8 | 0.66 |
+| DWAA | 73.1 | 33.8 | 34.1 | 0.47 | 644.2 | 601.2 | 553.8 | 0.86 |
+| DWAB | 69.4 | 32.3 | 32.4 | 0.47 | 413.1 | 373.5 | 346.7 | 0.84 |
+| HTJ2K256 | 90.9 | 62.9 | 57.1 | 0.63 | 148.6 | 114.3 | 70.3 | 0.47 |
+| HTJ2K32 | 126.3 | 68.1 | 61.1 | 0.48 | 190.9 | 123.4 | 76.4 | 0.40 |
+| LJ2K | 102.0 | 75.6 | 68.9 | 0.68 | 165.4 | 134.8 | 96.7 | 0.58 |
+| ZSTD | 68.2 | 31.7 | 31.8 | 0.47 | 173.4 | 171.4 | 169.1 | 0.98 |
+
+Nothing is slower than before, and on Windows nothing is slower than Core but NONE decoding
+(1.01, within the noise). On Linux GCC's Core stays faster in ZSTD (1.14 decoding, 1.21
+encoding), the encoding of ZIPS, ZIP and PXR24 (1.05 to 1.10), the decoding of HTJ2K and LJ2K
+(1.05 to 1.07) and of NONE (1.07).
+
+**The safe API and the C++ library, Windows** (`scripts/bench_api.py 3`, ms summed over the three
+images, one thread on the left, 32 on the right):
+
+| Compression | Read C++ | Read API | Write C++ | Write API | Read C++ | Read API | Write C++ | Write API |
+|---|---|---|---|---|---|---|---|---|
+| NONE | 60.6 | 8.4 | 50.9 | 21.3 | 134.5 | 9.3 | 30.9 | 20.0 |
+| RLE | 104.9 | 39.9 | 101.9 | 59.9 | 20.4 | 10.2 | 29.7 | 13.8 |
+| ZIPS | 47.0 | 42.5 | 211.6 | 178.9 | 17.2 | 11.0 | 53.0 | 17.8 |
+| ZIP | 38.1 | 36.8 | 185.2 | 183.7 | 12.8 | 9.2 | 31.2 | 18.5 |
+| PIZ | 88.2 | 86.7 | 261.2 | 260.1 | 16.8 | 15.3 | 43.9 | 36.0 |
+| PXR24 | 43.2 | 35.9 | 172.7 | 169.0 | 10.9 | 10.1 | 26.5 | 16.6 |
+| B44 | 27.9 | 22.4 | 99.6 | 74.2 | 11.2 | 8.5 | 23.9 | 15.9 |
+| B44A | 23.3 | 16.7 | 90.9 | 69.4 | 11.2 | 8.4 | 23.0 | 14.8 |
+| DWAA | 65.5 | 39.1 | 651.6 | 567.9 | 13.4 | 10.0 | 52.3 | 44.2 |
+| DWAB | 66.5 | 37.7 | 410.8 | 358.5 | 20.2 | 13.8 | 123.3 | 106.6 |
+| HTJ2K256 | 71.1 | 62.2 | 156.6 | 79.3 | 33.1 | 24.5 | 53.3 | 31.4 |
+| HTJ2K32 | 70.3 | 66.2 | 205.7 | 84.4 | 40.0 | 20.5 | 39.2 | 26.4 |
+| LJ2K | 80.0 | 75.5 | 172.5 | 105.7 | 35.7 | 27.8 | 54.7 | 36.7 |
+| ZSTD | 64.2 | 35.4 | 214.4 | 179.8 | 16.5 | 9.9 | 25.7 | 17.8 |
+
+The safe API is as fast as the C++ library or faster for every compression, reading and writing,
+on one thread and on 32.
