@@ -1707,7 +1707,7 @@ impl CodeLens<'_> {
         self.next - (self.buffer_num_bits / 8) as usize
     }
 
-    /// Port of `fasthuf_read_bits`: up to 8 bits, which the caller knows to be there.
+    /// `fasthuf_read_bits`: the next `num_bits` bits, up to 8, which the caller knows to be there.
     #[inline(always)]
     fn read_bits(&mut self, num_bits: u32) -> u64 {
         if self.buffer_num_bits < num_bits {
