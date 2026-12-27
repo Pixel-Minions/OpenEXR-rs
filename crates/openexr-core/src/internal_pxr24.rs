@@ -98,14 +98,14 @@ fn apply_pxr24_impl(encode: &mut EncodePipeline) -> Result<(), Error> {
                 last_in += n_bytes as usize;
 
                 let mut prev_pixel = 0u32;
-                for (x, px) in din.as_chunks::<4>().0.iter().enumerate() {
+                let (p01, p23) = out[o..o + 4 * wu].split_at_mut(2 * wu);
+                let ((p0, p1), (p2, p3)) = (p01.split_at_mut(wu), p23.split_at_mut(wu));
+                let planes = p0.iter_mut().zip(p1).zip(p2.iter_mut().zip(p3));
+                for (px, ((p0, p1), (p2, p3))) in din.as_chunks::<4>().0.iter().zip(planes) {
                     let pixel = u32::from_le_bytes(*px);
                     let diff = pixel.wrapping_sub(prev_pixel);
                     prev_pixel = pixel;
-                    out[o + x] = (diff >> 24) as u8;
-                    out[o + wu + x] = (diff >> 16) as u8;
-                    out[o + 2 * wu + x] = (diff >> 8) as u8;
-                    out[o + 3 * wu + x] = diff as u8;
+                    [*p0, *p1, *p2, *p3] = diff.to_be_bytes();
                 }
                 o += 4 * wu;
             } else if dt == PixelType::HALF {
@@ -117,13 +117,13 @@ fn apply_pxr24_impl(encode: &mut EncodePipeline) -> Result<(), Error> {
                 let din = src(last_in, n_bytes as usize)?;
                 last_in += n_bytes as usize;
 
-                let mut prev_pixel = 0u32;
-                for (x, px) in din.as_chunks::<2>().0.iter().enumerate() {
-                    let pixel = u32::from(u16::from_le_bytes(*px));
+                let mut prev_pixel = 0u16;
+                let (hi, lo) = out[o..o + 2 * wu].split_at_mut(wu);
+                for ((px, hi), lo) in din.as_chunks::<2>().0.iter().zip(hi).zip(lo) {
+                    let pixel = u16::from_le_bytes(*px);
                     let diff = pixel.wrapping_sub(prev_pixel);
                     prev_pixel = pixel;
-                    out[o + x] = (diff >> 8) as u8;
-                    out[o + wu + x] = diff as u8;
+                    [*hi, *lo] = diff.to_be_bytes();
                 }
                 o += 2 * wu;
             } else if dt == PixelType::FLOAT {
@@ -136,13 +136,14 @@ fn apply_pxr24_impl(encode: &mut EncodePipeline) -> Result<(), Error> {
                 last_in += wu * 4;
 
                 let mut prev_pixel = 0u32;
-                for (x, px) in din.as_chunks::<4>().0.iter().enumerate() {
+                let (p0, p12) = out[o..o + 3 * wu].split_at_mut(wu);
+                let (p1, p2) = p12.split_at_mut(wu);
+                let planes = p0.iter_mut().zip(p1).zip(p2);
+                for (px, ((p0, p1), p2)) in din.as_chunks::<4>().0.iter().zip(planes) {
                     let pixel24 = float_to_float24(f32::from_bits(u32::from_le_bytes(*px)));
                     let diff = pixel24.wrapping_sub(prev_pixel);
                     prev_pixel = pixel24;
-                    out[o + x] = (diff >> 16) as u8;
-                    out[o + wu + x] = (diff >> 8) as u8;
-                    out[o + 2 * wu + x] = diff as u8;
+                    [_, *p0, *p1, *p2] = diff.to_be_bytes();
                 }
                 o += 3 * wu;
             } else {
@@ -240,25 +241,34 @@ fn undo_pxr24_impl(
             last_in += planes * wu;
             let dout = &mut uncompressed[out..out + n_bytes as usize];
 
+            // (a loop for each type; `ptr` is the type's planes, of `wu` bytes each)
             let mut pixel = 0u32;
-            for x in 0..wu {
-                if dt == PixelType::UINT {
-                    let diff = (u32::from(ptr[x]) << 24)
-                        | (u32::from(ptr[wu + x]) << 16)
-                        | (u32::from(ptr[2 * wu + x]) << 8)
-                        | u32::from(ptr[3 * wu + x]);
-                    pixel = pixel.wrapping_add(diff);
-                    dout[4 * x..4 * x + 4].copy_from_slice(&pixel.to_le_bytes());
-                } else if dt == PixelType::HALF {
-                    let diff = (u32::from(ptr[x]) << 8) | u32::from(ptr[wu + x]);
-                    pixel = pixel.wrapping_add(diff);
-                    dout[2 * x..2 * x + 2].copy_from_slice(&(pixel as u16).to_le_bytes());
-                } else {
-                    let diff = (u32::from(ptr[x]) << 24)
-                        | (u32::from(ptr[wu + x]) << 16)
-                        | (u32::from(ptr[2 * wu + x]) << 8);
-                    pixel = pixel.wrapping_add(diff);
-                    dout[4 * x..4 * x + 4].copy_from_slice(&pixel.to_le_bytes());
+            if wu == 0 {
+                // nothing on this line
+            } else if dt == PixelType::HALF {
+                let (hi, lo) = ptr.split_at(wu);
+                let mut pixel = 0u16;
+                for ((d, &hi), &lo) in dout.as_chunks_mut::<2>().0.iter_mut().zip(hi).zip(lo) {
+                    pixel = pixel.wrapping_add(u16::from_be_bytes([hi, lo]));
+                    *d = pixel.to_le_bytes();
+                }
+            } else if dt == PixelType::UINT {
+                let (p01, p23) = ptr.split_at(2 * wu);
+                let ((p0, p1), (p2, p3)) = (p01.split_at(wu), p23.split_at(wu));
+                let planes = p0.iter().zip(p1).zip(p2.iter().zip(p3));
+                for (d, ((&p0, &p1), (&p2, &p3))) in
+                    dout.as_chunks_mut::<4>().0.iter_mut().zip(planes)
+                {
+                    pixel = pixel.wrapping_add(u32::from_be_bytes([p0, p1, p2, p3]));
+                    *d = pixel.to_le_bytes();
+                }
+            } else {
+                let (p0, p12) = ptr.split_at(wu);
+                let (p1, p2) = p12.split_at(wu);
+                let planes = p0.iter().zip(p1).zip(p2);
+                for (d, ((&p0, &p1), &p2)) in dout.as_chunks_mut::<4>().0.iter_mut().zip(planes) {
+                    pixel = pixel.wrapping_add(u32::from_be_bytes([p0, p1, p2, 0]));
+                    *d = pixel.to_le_bytes();
                 }
             }
             n_dec += need;
