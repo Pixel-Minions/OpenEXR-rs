@@ -23,7 +23,9 @@ use crate::buffer_pool::Kept;
 use crate::chunk_info::ChunkInfo;
 use crate::coding::CodingChannelInfo;
 use crate::compression::{uncompress_buffer, uncompress_chunk};
-use crate::decoding::{Aliased, DecodeFn, DecodePipeline, EXR_DECODE_SAMPLE_DATA_ONLY};
+use crate::decoding::{
+    Aliased, DecodeFn, DecodePipeline, EXR_DECODE_SAMPLE_DATA_ONLY, chunk_bound,
+};
 use crate::internal_coding::{float_to_half, half_to_float};
 use crate::internal_dwa_compressor::{BufferSizes, DwaCompressor};
 use crate::internal_dwa_decoder::zeroed_rows;
@@ -223,12 +225,11 @@ fn run(decode: &DecodePipeline<'_>, outs: &mut [&mut [u8]], read: bool) -> Optio
     let mut packed = if read {
         // the front alone, if there may be data to leave unread
         let some = dests.iter().any(Option::is_none) && worth_parting(chunk);
-        let n = if some {
-            FRONT as u64
-        } else {
-            chunk.packed_size
+        let n = usize::try_from(chunk.packed_size).ok()?;
+        let mut front = match some {
+            true => Kept::<u8>::reused(FRONT),
+            false => Kept::<u8>::reused_of(n, chunk_bound(decode)),
         };
-        let mut front = Kept::<u8>::reused(usize::try_from(n).ok()?);
         ctxt.read_chunk_bytes(decode.part_index, chunk, 0, &mut front)
             .ok()?;
         Packed::Parts(vec![(0, front)])
@@ -590,7 +591,8 @@ fn rle_planes(counters: &[u64], data: &[u8], room: &BufferSizes) -> Option<Kept<
     if packed > room.rle || raw > room.planar_unc[CompressorScheme::Rle as usize] {
         return None;
     }
-    let mut runs = Kept::<u8>::reused(usize::try_from(packed).ok()?);
+    let bound = usize::try_from(room.rle).ok()?;
+    let mut runs = Kept::<u8>::reused_of(usize::try_from(packed).ok()?, bound);
     if uncompress_buffer(data, &mut runs).ok()? as u64 != packed {
         return None;
     }
@@ -625,15 +627,16 @@ fn ac_values<'a>(counters: &[u64], data: &'a [u8], room: u64) -> Option<HufValue
     let count = counters[AC_UNCOMPRESSED_COUNT];
     count.checked_mul(2).filter(|&n| n <= room)?;
     let n = usize::try_from(count).ok()?;
+    let bound = usize::try_from(room).ok()?;
     match counters[AC_COMPRESSION] {
         _ if data.is_empty() => None,
-        0 => HufValues::new(data, n).ok(),
+        0 => HufValues::new(data, n, bound / 2).ok(),
         1 => {
-            let mut bytes = Kept::<u8>::reused(2 * n);
+            let mut bytes = Kept::<u8>::reused_of(2 * n, bound);
             if uncompress_buffer(data, &mut bytes).ok()? != 2 * n {
                 return None;
             }
-            let mut ac = Kept::<u16>::reused(n);
+            let mut ac = Kept::<u16>::reused_of(n, bound / 2);
             for (v, b) in ac.iter_mut().zip(bytes.as_chunks::<2>().0) {
                 *v = u16::from_le_bytes(*b);
             }

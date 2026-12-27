@@ -747,7 +747,8 @@ pub(crate) fn internal_exr_undo_b44(
     if let Some(line_bytes) = direct_line_bytes(decode, uncompressed) {
         return uncompress_b44_direct(decode, compressed, uncompressed, line_bytes);
     }
-    internal_decode_alloc_buffer(&mut decode.scratch_buffer_1, scratch_sz as usize);
+    let n = scratch_sz as usize;
+    internal_decode_alloc_buffer(&mut decode.scratch_buffer_1, n, n);
     // the scratch buffer is lent out of the pipeline for the call
     let mut scratch = decode.scratch_buffer_1.take().unwrap_or_default();
     let rv = uncompress_b44_impl(decode, compressed, uncompressed, &mut scratch);

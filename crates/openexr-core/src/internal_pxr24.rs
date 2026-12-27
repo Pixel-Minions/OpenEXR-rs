@@ -7,7 +7,7 @@
 //! (`exr_compress_buffer` at the default level).
 
 use crate::context::{Context, Error};
-use crate::decoding::{Aliased, DecodePipeline, internal_decode_alloc_buffer};
+use crate::decoding::{Aliased, DecodePipeline, chunk_bound, internal_decode_alloc_buffer};
 use crate::encoding::{
     EXR_TRANSCODE_BUFFER_SCRATCH1, EncodePipeline, internal_encode_alloc_buffer,
 };
@@ -278,7 +278,8 @@ pub(crate) fn internal_exr_undo_pxr24(
     uncompressed: &mut [u8],
 ) -> Result<(), Error> {
     let size = crate::compression::compress_max_buffer_size(uncompressed.len());
-    internal_decode_alloc_buffer(&mut decode.scratch_buffer_1, size);
+    let bound = crate::compression::compress_max_buffer_size(chunk_bound(decode));
+    internal_decode_alloc_buffer(&mut decode.scratch_buffer_1, size, bound);
     // the scratch buffer is lent out of the pipeline for the call
     let mut scratch = decode.scratch_buffer_1.take().unwrap_or_default();
     let rv = undo_pxr24_impl(decode, compressed, uncompressed, &mut scratch);

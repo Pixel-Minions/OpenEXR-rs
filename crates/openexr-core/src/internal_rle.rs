@@ -5,7 +5,7 @@
 //! with the byte reordering and delta prediction it applies around the run-length coding.
 
 use crate::context::{Context, Error};
-use crate::decoding::{Aliased, DecodePipeline, internal_decode_alloc_buffer};
+use crate::decoding::{Aliased, DecodePipeline, chunk_bound, internal_decode_alloc_buffer};
 use crate::encoding::{
     EXR_TRANSCODE_BUFFER_SCRATCH1, EncodePipeline, internal_encode_alloc_buffer,
 };
@@ -233,7 +233,8 @@ pub(crate) fn internal_exr_undo_rle(
         return Ok(());
     }
     let outsz = out.len();
-    internal_decode_alloc_buffer(&mut decode.scratch_buffer_1, outsz);
+    let bound = chunk_bound(decode);
+    internal_decode_alloc_buffer(&mut decode.scratch_buffer_1, outsz, bound);
     let scratch = &mut decode
         .scratch_buffer_1
         .as_mut()

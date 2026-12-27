@@ -17,7 +17,7 @@ use openexr_zstd::{
 
 use crate::coding::CodingChannelInfo;
 use crate::context::{Context, Error};
-use crate::decoding::{Aliased, DecodePipeline, internal_decode_alloc_buffer};
+use crate::decoding::{Aliased, DecodePipeline, chunk_bound, internal_decode_alloc_buffer};
 use crate::encoding::{
     EXR_TRANSCODE_BUFFER_SCRATCH1, EXR_TRANSCODE_BUFFER_SCRATCH2, EncodePipeline,
     internal_encode_alloc_buffer,
@@ -66,6 +66,7 @@ fn ensure_tls_resources(tls: &mut TlsState, required_size: usize) -> bool {
         if overshoot.checked_add(63).is_none() {
             return false;
         }
+        tls.shuffle_buf = Vec::new(); // (freed before the new one is made)
         tls.shuffle_buf = vec![0; overshoot];
     }
     true
@@ -489,7 +490,12 @@ fn undo_zstd_v1(
 
         // Sort and shuffle always run: unshuffle into scratch, then inverse-sort back into
         // the output.
-        internal_decode_alloc_buffer(&mut decode.scratch_buffer_1, uncompressed_size as usize);
+        let bound = chunk_bound(decode);
+        internal_decode_alloc_buffer(
+            &mut decode.scratch_buffer_1,
+            uncompressed_size as usize,
+            bound,
+        );
         let mut target = decode.scratch_buffer_1.take().unwrap_or_default();
         let rv = (|| -> Result<(), Error> {
             let mut q: &[u8] = &tls.shuffle_buf[..d_size];

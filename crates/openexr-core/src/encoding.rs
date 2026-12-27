@@ -420,6 +420,8 @@ impl Context {
             ));
         }
 
+        // (what a write holds is not promised: `Context::decode_memory` is for reads)
+        crate::buffer_pool::allow(usize::MAX);
         let isdeep =
             part.storage_mode == Storage::DEEP_SCANLINE || part.storage_mode == Storage::DEEP_TILED;
         let sampsize = (encode.chunk.width as usize)

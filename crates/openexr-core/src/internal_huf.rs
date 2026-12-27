@@ -1328,13 +1328,17 @@ pub(crate) struct HufValues<'a> {
 }
 
 impl<'a> HufValues<'a> {
-    /// The `n` values of `compressed`, none decoded yet; all at once where the fast decoder
-    /// cannot be used.
-    pub(crate) fn new(compressed: &'a [u8], n: usize) -> Result<HufValues<'a>, Error> {
+    /// The `n` values of `compressed` (at most `bound` in any chunk of the part), none decoded
+    /// yet; all at once where the fast decoder cannot be used.
+    pub(crate) fn new(
+        compressed: &'a [u8],
+        n: usize,
+        bound: usize,
+    ) -> Result<HufValues<'a>, Error> {
         let mut all = HufValues {
             input: compressed,
             fast: None,
-            values: Kept::reused(n),
+            values: Kept::reused_of(n, bound),
             have: n,
         };
         let head = &compressed[..compressed.len().min(20)];

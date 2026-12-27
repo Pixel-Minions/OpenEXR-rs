@@ -654,10 +654,8 @@ impl DwaCompressor {
             match ac_compression {
                 0 => {
                     // STATIC_HUFFMAN
-                    internal_decode_alloc_buffer(
-                        &mut decode.scratch_buffer_1,
-                        internal_exr_huf_decompress_spare_bytes() as usize,
-                    );
+                    let size = internal_exr_huf_decompress_spare_bytes() as usize;
+                    internal_decode_alloc_buffer(&mut decode.scratch_buffer_1, size, size);
                     let spare = decode
                         .scratch_buffer_1
                         .as_ref()
@@ -696,7 +694,7 @@ impl DwaCompressor {
                 return Err(corrupt());
             }
 
-            internal_decode_alloc_buffer(&mut decode.scratch_buffer_1, uncomp_bytes);
+            internal_decode_alloc_buffer(&mut decode.scratch_buffer_1, uncomp_bytes, uncomp_bytes);
             let scratch = decode.scratch_buffer_1.as_deref_mut().unwrap_or(&mut []);
             let dest_len = uncompress_buffer(
                 span(compressed_dc_buf, dc_compressed_size),

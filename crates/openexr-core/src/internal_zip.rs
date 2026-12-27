@@ -12,7 +12,7 @@
 
 use crate::cfmt::Arg;
 use crate::context::{Context, Error};
-use crate::decoding::{Aliased, DecodePipeline, internal_decode_alloc_buffer};
+use crate::decoding::{Aliased, DecodePipeline, chunk_bound, internal_decode_alloc_buffer};
 use crate::encoding::{
     EXR_TRANSCODE_BUFFER_SCRATCH1, EncodePipeline, internal_encode_alloc_buffer,
 };
@@ -166,7 +166,8 @@ pub(crate) fn internal_exr_undo_zip(
         return Ok(());
     }
 
-    internal_decode_alloc_buffer(&mut decode.scratch_buffer_1, scratchbufsz);
+    let bound = chunk_bound(decode);
+    internal_decode_alloc_buffer(&mut decode.scratch_buffer_1, scratchbufsz, bound);
     // the scratch buffer is lent out of the pipeline for the call
     let mut scratch = decode.scratch_buffer_1.take().unwrap_or_default();
     let rv = undo_zip_impl(decode, compressed, uncompressed, &mut scratch);

@@ -154,22 +154,27 @@ impl<'c> DecodePipeline<'c> {
 /// zero size here due to y sampling on a scanline image where there is an attempt to read
 /// that portion of the image. Just shortcut here and handle at a higher level where there is
 /// more context." Upstream's fresh buffer is uninitialized; the port's is zeroed.
-pub(crate) fn internal_decode_alloc_buffer(buf: &mut Option<Vec<u8>>, newsz: usize) {
+///
+/// `bound` is the most any chunk of the part asks for here (the thread's pool gives a buffer of
+/// up to that size).
+pub(crate) fn internal_decode_alloc_buffer(buf: &mut Option<Vec<u8>>, newsz: usize, bound: usize) {
     if newsz == 0 {
         return;
     }
     if buf.as_ref().is_none_or(|b| b.len() < newsz) {
-        recycle(buf.replace(pooled_buffer(newsz)));
+        recycle(buf.take());
+        *buf = Some(pooled_buffer(newsz, bound));
     }
 }
 
 /// [`internal_decode_alloc_buffer`] for a buffer that may alias the packed one.
-fn alloc_aliased(buf: &mut Aliased, newsz: usize) {
+fn alloc_aliased(buf: &mut Aliased, newsz: usize, bound: usize) {
     if newsz == 0 {
         return;
     }
     if !matches!(buf, Aliased::Own(b) if b.len() >= newsz) {
-        recycle_aliased(std::mem::replace(buf, Aliased::Own(pooled_buffer(newsz))));
+        recycle_aliased(std::mem::take(buf));
+        *buf = Aliased::Own(pooled_buffer(newsz, bound));
     }
 }
 
@@ -178,8 +183,25 @@ fn alloc_aliased(buf: &mut Aliased, newsz: usize) {
 /// stage writes before it reads; heavy-tier builds fill them with a pattern, so that a read
 /// before a write would change an output the checks compare. As `vec![0; n]`, an allocation
 /// that fails aborts.
-fn pooled_buffer(n: usize) -> Vec<u8> {
-    crate::buffer_pool::reused(n).unwrap_or_else(|_| vec![0; n])
+fn pooled_buffer(n: usize, bound: usize) -> Vec<u8> {
+    crate::buffer_pool::reused_of(n, bound).unwrap_or_else(|_| vec![0; n])
+}
+
+/// The most bytes a chunk of the pipeline's part unpacks to, and so packs to; no bound for a
+/// deep part, whose chunks' sizes only their leaders tell.
+pub(crate) fn chunk_bound(decode: &DecodePipeline<'_>) -> usize {
+    let part = decode
+        .context
+        .and_then(|c| c.parts.get(usize::try_from(decode.part_index).ok()?));
+    match part {
+        Some(p)
+            if p.storage_mode != Storage::DEEP_SCANLINE
+                && p.storage_mode != Storage::DEEP_TILED =>
+        {
+            usize::try_from(p.unpacked_size_per_chunk).unwrap_or(usize::MAX)
+        }
+        _ => usize::MAX,
+    }
 }
 
 /// A buffer given back to the thread's pool.
@@ -227,7 +249,7 @@ fn update_pack_unpack_ptrs(decode: &mut DecodePipeline<'_>) -> Result<(), Error>
         if decode.chunk.sample_count_table_size == sampsize as u64 {
             decode.sample_count_table = Aliased::Packed;
         } else {
-            alloc_aliased(&mut decode.sample_count_table, sampsize);
+            alloc_aliased(&mut decode.sample_count_table, sampsize, usize::MAX);
         }
 
         if decode.decode_flags & EXR_DECODE_SAMPLE_DATA_ONLY != 0 {
@@ -240,7 +262,8 @@ fn update_pack_unpack_ptrs(decode: &mut DecodePipeline<'_>) -> Result<(), Error>
     } else {
         let sz = usize::try_from(decode.chunk.unpacked_size)
             .map_err(|_| Error::bare(ErrorCode::OutOfMemory))?;
-        alloc_aliased(&mut decode.unpacked_buffer, sz);
+        let bound = chunk_bound(decode);
+        alloc_aliased(&mut decode.unpacked_buffer, sz, bound);
     }
     Ok(())
 }
@@ -361,6 +384,7 @@ pub(crate) fn default_read_chunk(
         internal_decode_alloc_buffer(
             &mut decode.packed_sample_count_table,
             cinfo.sample_count_table_size as usize,
+            usize::MAX,
         );
         if decode.decode_flags & EXR_DECODE_SAMPLE_DATA_ONLY != 0 {
             ctxt.read_deep_chunk(
@@ -370,7 +394,11 @@ pub(crate) fn default_read_chunk(
                 decode.packed_sample_count_table.as_deref_mut(),
             )
         } else {
-            internal_decode_alloc_buffer(&mut decode.packed_buffer, cinfo.packed_size as usize);
+            internal_decode_alloc_buffer(
+                &mut decode.packed_buffer,
+                cinfo.packed_size as usize,
+                usize::MAX,
+            );
             ctxt.read_deep_chunk(
                 decode.part_index,
                 &cinfo,
@@ -379,7 +407,8 @@ pub(crate) fn default_read_chunk(
             )
         }
     } else if cinfo.packed_size > 0 {
-        internal_decode_alloc_buffer(&mut decode.packed_buffer, cinfo.packed_size as usize);
+        let bound = chunk_bound(decode);
+        internal_decode_alloc_buffer(&mut decode.packed_buffer, cinfo.packed_size as usize, bound);
         ctxt.read_chunk(
             decode.part_index,
             &cinfo,
@@ -797,6 +826,10 @@ impl Context {
                 b"Decode pipeline has no read_fn declared",
             ));
         };
+        crate::buffer_pool::allow(match part.comp_type {
+            Compression::DWAA | Compression::DWAB => chunk_bound(decode),
+            _ => 0,
+        });
         // DWA straight into the caller's buffers where it can be (docs/improvements.md, I-37),
         // reading only what the channels wanted need when the reading is not the caller's
         let reads = std::ptr::fn_addr_eq(read_fn, default_read_chunk as DecodeFn);
