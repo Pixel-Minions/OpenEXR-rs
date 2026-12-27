@@ -245,14 +245,44 @@ pub(crate) fn wholes(c: Compression) -> Vec<Whole> {
     a.set_name("a");
     b.set_name("b");
     z.set_name("z");
+    wholes_of(
+        c,
+        vec![
+            ("scan", vec![scan]),
+            ("tiled", vec![tiled]),
+            ("sampled", vec![sampled]),
+            ("sampled3", vec![sampled3]),
+            ("parts", vec![a, b, z]),
+        ],
+    )
+}
+
+/// A file of large chunks: one a read of some channels may read in parts (over 64 KiB packed,
+/// for the compressions that do so).
+pub(crate) fn large(c: Compression) -> Vec<Whole> {
+    let lines = height(c).min(300);
+    let tiles = Some(TileDescription {
+        x_size: 200,
+        y_size: 150,
+        level_mode: LevelMode::Mipmap,
+        rounding_mode: RoundingMode::Down,
+    });
+    let tiled = header(c, window(3, -7, 420, 200), MIXED, tiles);
+    wholes_of(
+        c,
+        vec![
+            (
+                "wide",
+                vec![header(c, window(-5, 3, 1500, lines + 9), MIXED, None)],
+            ),
+            ("tiled", vec![tiled]),
+        ],
+    )
+}
+
+fn wholes_of(c: Compression, files: Vec<(&str, Vec<Header>)>) -> Vec<Whole> {
     let mut all = Vec::new();
-    for (name, headers) in [
-        ("scan", vec![scan]),
-        ("tiled", vec![tiled]),
-        ("sampled", vec![sampled]),
-        ("sampled3", vec![sampled3]),
-        ("parts", vec![a, b, z]),
-    ] {
+    for (name, headers) in files {
         let bytes = match write(&headers) {
             Ok(b) => b,
             // (OpenJPH takes sampling by powers of 2 only)
@@ -270,7 +300,7 @@ pub(crate) fn wholes(c: Compression) -> Vec<Whole> {
             Err(e) => panic!("{c:?} {name}: {e}"),
         };
         let parts = places(&bytes);
-        assert!(parts.iter().all(|p| p.len() > 2), "{c:?} {name}: {parts:?}");
+        assert!(parts.iter().all(|p| p.len() > 1), "{c:?} {name}: {parts:?}");
         all.push(Whole {
             name: format!("{c:?}.{name}"),
             compression: c,

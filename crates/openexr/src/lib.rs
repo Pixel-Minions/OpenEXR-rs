@@ -135,6 +135,12 @@
 //! # Ok::<(), openexr::Error>(())
 //! ```
 //!
+//! A caller that fetches a file's bytes itself, ahead of the reads, gives them through a
+//! [`ReadAt`] ([`ReadOptions::open_read_at`]), which several threads call at once, and asks where
+//! they are: [`InputPart::chunks`] says where each chunk starts, for one read of the chunk table;
+//! [`InputPart::read_pixels_ranges`] and [`InputPart::read_tiles_ranges`] say exactly which bytes a
+//! read of some channels takes, for a read of each chunk's first bytes.
+//!
 //! # Files you do not trust
 //!
 //! A file's header sizes the buffers a read makes. Nothing a file holds makes the crate panic
@@ -147,6 +153,7 @@
 #![forbid(unsafe_code)]
 
 pub mod attribute;
+mod chunks;
 mod deep;
 mod error;
 mod frame_buffer;
@@ -157,6 +164,7 @@ mod input;
 mod output;
 mod parallel;
 mod read;
+mod read_at;
 mod report;
 
 pub use attribute::{
@@ -164,6 +172,7 @@ pub use attribute::{
     KeyCode, LevelMode, LineOrder, PixelType, Preview, Rational, RoundingMode, Storage,
     TileDescription, TimeCode, V2, V2d, V2f, V2i, V3, V3d, V3f, V3i,
 };
+pub use chunks::{ChunkFound, ChunkPlace, ChunkRanges};
 pub use deep::{DeepFrameBuffer, DeepSlice};
 pub use error::{Error, ErrorCode, Result};
 pub use frame_buffer::{FrameBuffer, Sample, SampleData, Slice};
@@ -173,4 +182,5 @@ pub use input::{InputFile, MultiPartInputFile, ReadOptions};
 pub use output::{MultiPartOutputFile, OutputFile, OutputPart, WriteOptions};
 pub use parallel::Threads;
 pub use read::InputPart;
+pub use read_at::ReadAt;
 pub use report::{ChunkOutcome, ChunkState, ReadReport};

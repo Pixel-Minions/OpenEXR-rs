@@ -21,6 +21,7 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use openexr_core::chunk_info::ChunkInfo;
 use openexr_core::decoding::DecodePipeline;
 use openexr_core::read_trouble::{self, ReadTrouble};
 
@@ -82,10 +83,10 @@ impl ReadReport {
 const MAX_CHUNKS: i64 = 1024 * 1024;
 
 /// A chunk to read: its number and level, the pixels wanted of it, and what Core finds it by.
-struct Want {
-    index: i32,
-    level: (i32, i32),
-    window: Box2i,
+pub(crate) struct Want {
+    pub(crate) index: i32,
+    pub(crate) level: (i32, i32),
+    pub(crate) window: Box2i,
     find: Find,
 }
 
@@ -115,6 +116,21 @@ impl Placed for Want {
 /// A chunk's fate, or why the whole read ends: the storage failed (`Some`), or had failed at
 /// another chunk (`None`).
 type Fate = std::result::Result<ChunkState, Option<Error>>;
+
+/// What `done`, just done on this thread for one chunk (its notes of trouble cleared before),
+/// says of it: its result, or why the chunk cannot be read, or `Err` where the storage failed.
+pub(crate) fn chunk_trouble<T>(done: Result<T>) -> Result<std::result::Result<T, ChunkState>> {
+    Ok(match (done, read_trouble::take()) {
+        // (a failed read that was made again and then succeeded is no failure)
+        (Ok(v), None | Some(ReadTrouble::Storage(_))) => Ok(v),
+        (Err(_), Some(ReadTrouble::Storage(m))) => return Err(storage_error(&m)),
+        (_, Some(ReadTrouble::PastEnd)) => Err(ChunkState::Missing),
+        (Err(e), None) if e.code() == ErrorCode::IncompleteChunkTable.code() => {
+            Err(ChunkState::Missing)
+        }
+        (Err(e), None) => Err(ChunkState::Refused(e)),
+    })
+}
 
 /// The slices of a read: all of them, and those the part lacks.
 struct Slices {
@@ -184,6 +200,11 @@ impl InputPart<'_> {
         y2: i32,
     ) -> Result<ReadReport> {
         let lacking = self.check_frame_buffer(fb, dw.min.x, dw.max.x, y1, y2)?;
+        self.units_report(fb, &lacking, self.line_units(dw, y1, y2)?)
+    }
+
+    /// The chunks of lines `y1..=y2` of a scanline part.
+    pub(crate) fn line_units(&self, dw: Box2i, y1: i32, y2: i32) -> Result<Vec<Unit<Want>>> {
         let spc = self.ctx().get_scanlines_per_chunk(self.p()).map_err(core)?;
         if spc < 1 {
             return Err(invalid("The part has no lines in its chunks"));
@@ -222,7 +243,7 @@ impl InputPart<'_> {
                 rows,
             });
         }
-        self.units_report(fb, &lacking, units)
+        Ok(units)
     }
 
     /// Lines of a tiled part's level 0: the whole part's tiles straight into `fb`; part of it,
@@ -313,6 +334,18 @@ impl InputPart<'_> {
         let lacking =
             self.check_frame_buffer(fb, first.min.x, last.max.x, first.min.y, last.max.y)?;
         no_subsampling(fb)?;
+        self.units_report(fb, &lacking, self.tile_units(dx, dy, level)?)
+    }
+
+    /// The chunks of tiles `dx` by `dy` of a level, a row of tiles a unit.
+    pub(crate) fn tile_units(
+        &self,
+        dx: (i32, i32),
+        dy: (i32, i32),
+        level: (i32, i32),
+    ) -> Result<Vec<Unit<Want>>> {
+        let first = self.data_window_for_tile(dx.0, dy.0, level)?;
+        let last = self.data_window_for_tile(dx.1, dy.1, level)?;
         let count = |d: (i32, i32)| i64::from(d.1) - i64::from(d.0) + 1;
         self.check_chunk_count(count(dx).saturating_mul(count(dy)))?;
         let mut units = Vec::with_capacity(count(dy) as usize);
@@ -337,7 +370,7 @@ impl InputPart<'_> {
                 rows: (row.min.y, row.max.y),
             });
         }
-        self.units_report(fb, &lacking, units)
+        Ok(units)
     }
 
     /// Refuses a read of more chunks than a part may have, with Core's error for such a part.
@@ -456,6 +489,16 @@ impl InputPart<'_> {
         Ok(())
     }
 
+    /// Reads a chunk's leader.
+    pub(crate) fn chunk_info(&self, w: &Want) -> Result<ChunkInfo> {
+        let (ctx, p) = (self.ctx(), self.p());
+        match w.find {
+            Find::Line { y, .. } => ctx.read_scanline_chunk_info(p, y),
+            Find::Tile { x, y } => ctx.read_tile_chunk_info(p, x, y, w.level.0, w.level.1),
+        }
+        .map_err(core)
+    }
+
     /// Reads and decodes one chunk; where that fails, fills its samples.
     fn chunk_report<'c>(
         &'c self,
@@ -468,21 +511,18 @@ impl InputPart<'_> {
         if stop.load(Ordering::Relaxed) {
             return Err(None);
         }
-        let (ctx, p) = (self.ctx(), self.p());
         read_trouble::take();
-        let (info, skip, ignore) = match w.find {
-            Find::Line { y, skip, ignore } => (ctx.read_scanline_chunk_info(p, y), skip, ignore),
-            Find::Tile { x, y } => {
-                let info = ctx.read_tile_chunk_info(p, x, y, w.level.0, w.level.1);
-                (info, 0, 0)
-            }
+        let info = self.chunk_info(w);
+        let (skip, ignore) = match w.find {
+            Find::Line { skip, ignore, .. } => (skip, ignore),
+            Find::Tile { .. } => (0, 0),
         };
         // each chunk is decoded as if alone: what a decoder that remembers others makes of a
         // damaged one would depend on them, and so on the threads
         if !slices.keep {
             *dec = None;
         }
-        let done = info.map_err(core).and_then(|cinfo| {
+        let done = info.and_then(|cinfo| {
             let job = Job {
                 cinfo,
                 at: w.at(),
@@ -495,18 +535,13 @@ impl InputPart<'_> {
         if done.is_err() {
             *dec = None;
         }
-        let state = match (done, read_trouble::take()) {
-            // (a failed read that was made again and then succeeded is no failure)
-            (Ok(()), None | Some(ReadTrouble::Storage(_))) => return Ok(ChunkState::Decoded),
-            (Err(_), Some(ReadTrouble::Storage(m))) => {
+        let state = match chunk_trouble(done) {
+            Ok(Ok(())) => return Ok(ChunkState::Decoded),
+            Ok(Err(state)) => state,
+            Err(e) => {
                 stop.store(true, Ordering::Relaxed);
-                return Err(Some(storage_error(&m)));
+                return Err(Some(e));
             }
-            (_, Some(ReadTrouble::PastEnd)) => ChunkState::Missing,
-            (Err(e), None) if e.code() == ErrorCode::IncompleteChunkTable.code() => {
-                ChunkState::Missing
-            }
-            (Err(e), None) => ChunkState::Refused(e),
         };
         let cols = (w.window.min.x, w.window.max.x);
         let rows = (w.window.min.y, w.window.max.y);

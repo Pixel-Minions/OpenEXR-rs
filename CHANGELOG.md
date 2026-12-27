@@ -22,6 +22,9 @@ reviewed the API).
   0.33.0 writes them, and deviation D-17 is upstream's own behaviour now.
 - Reads that go on past a damaged or missing chunk and say what became of each:
   `InputPart::read_pixels_report` and `read_tiles_report`.
+- Where a part's chunks are and which bytes a read takes, before it is made (`InputPart::chunks`,
+  `read_pixels_ranges`, `read_tiles_ranges`), and files read through a reader that several
+  threads call at once (`ReadAt`, `ReadOptions::open_read_at`).
 - A DWA chunk whose data for the channels stored losslessly inflates to more than its size is
   refused when all of them are read, as Core refuses it.
 - DWAA and DWAB decode straight into the caller's buffers, only the channels asked for, with an

@@ -19,6 +19,7 @@ use crate::attribute::{Attribute, Storage};
 use crate::error::{Error, Result};
 use crate::header::Header;
 use crate::parallel::{Pool, Threads};
+use crate::read_at::ReadAt;
 
 /// How a file is opened to read: Core's context flags, and where the bytes come from.
 ///
@@ -160,6 +161,29 @@ impl ReadOptions {
         MultiPartInputFile::start(name, init, self.threads)
     }
 
+    /// Opens the file `reader` holds, read by several threads at once ([`ReadAt`]); `name` is
+    /// the file name Core's messages give.
+    pub fn open_read_at<R: ReadAt + 'static>(
+        &self,
+        name: &str,
+        reader: R,
+    ) -> Result<MultiPartInputFile> {
+        let size = reader.size().map_err(|e| {
+            let message = format!("Unable to find the file's size: {e}");
+            Error::new(ErrorCode::FileAccess, message)
+        })?;
+        let size = i64::try_from(size)
+            .map_err(|_| Error::new(ErrorCode::FileAccess, "The file is too large"))?;
+        let mut init = self.initializer();
+        init.read_fn = Some(Box::new(move |errs, buf, offset| {
+            fill(errs, buf, |rest, done| {
+                reader.read_at(rest, offset.saturating_add(done))
+            })
+        }));
+        init.size_fn = Some(Box::new(move || size));
+        MultiPartInputFile::start(name, init, self.threads)
+    }
+
     /// Opens the file `bytes` holds, without copying it; `name` is the file name Core's
     /// messages give.
     pub fn open_bytes<B: AsRef<[u8]> + Send + Sync + 'static>(
@@ -186,6 +210,20 @@ impl ReadOptions {
 /// returns (the count, or -1 after reporting the error, as Core's own file stream does,
 /// src/lib/OpenEXRCore/internal_posix_file_impl.h:109-219 @ v3.5.5).
 fn read_at<R: Read + Seek>(r: &mut R, errs: &StreamErrors<'_>, buf: &mut [u8], offset: u64) -> i64 {
+    fill(errs, buf, |rest, done| {
+        if done == 0 {
+            r.seek(SeekFrom::Start(offset))?;
+        }
+        r.read(rest)
+    })
+}
+
+/// [`read_at`], by a function that reads into the rest of `buf`, given how much is done.
+fn fill(
+    errs: &StreamErrors<'_>,
+    buf: &mut [u8],
+    mut read: impl FnMut(&mut [u8], u64) -> io::Result<usize>,
+) -> i64 {
     let len = buf.len() as u64;
     let fail = |e: io::Error| {
         let msg = e.to_string();
@@ -196,12 +234,9 @@ fn read_at<R: Read + Seek>(r: &mut R, errs: &StreamErrors<'_>, buf: &mut [u8], o
         );
         -1
     };
-    if let Err(e) = r.seek(SeekFrom::Start(offset)) {
-        return fail(e);
-    }
     let mut done = 0;
     while done < buf.len() {
-        match r.read(&mut buf[done..]) {
+        match read(&mut buf[done..], done as u64) {
             Ok(0) => break,
             Ok(n) => done += n,
             Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
