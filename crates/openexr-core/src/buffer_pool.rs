@@ -167,9 +167,21 @@ pub(crate) const fn held(bound: u64) -> u64 {
 
 /// Lets the thread keep `spare` bytes in byte buffers beyond the most it had in use at once
 /// ([`take`]), until told otherwise: for a codec that uses its buffers one after another, which
-/// would otherwise free one to make the next, for each chunk.
+/// would otherwise free one to make the next, for each chunk. Buffers of other types get none.
 pub(crate) fn allow(spare: usize) {
     u8::with_pool(|p| p.spare = spare);
+    u16::with_pool(|p| p.spare = 0);
+    u32::with_pool(|p| p.spare = 0);
+    i32::with_pool(|p| p.spare = 0);
+}
+
+/// Lets the thread keep whatever its buffers were ([`give_back`]'s limits apart): for a write,
+/// whose memory nothing promises (`Context::decode_memory` is for reads).
+pub(crate) fn allow_all() {
+    u8::with_pool(|p| p.spare = usize::MAX);
+    u16::with_pool(|p| p.spare = usize::MAX);
+    u32::with_pool(|p| p.spare = usize::MAX);
+    i32::with_pool(|p| p.spare = usize::MAX);
 }
 
 /// A kept buffer for `n` elements, of those the one with the least `key`; when there is none,
