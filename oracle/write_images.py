@@ -20,9 +20,10 @@ a fixed seed. The images' pixels are what the wheel reads back (oracle/dump_pixe
 what was written.
 
 The pixels each image was written from are kept too, for the checks of the lossy encoders:
-<out-dir>/raw/<layout>_<compression>.<channel>.raw holds the full-size array handed to the
-wheel for the channel, row by row in native byte order (the wheel stores a subsampled
-channel as the array's first (h / ys) x (w / xs) values, in raster order).
+<out-dir>/raw/<layout>_<compression>.<channel>.raw holds a full-size array for the channel, row
+by row in native byte order; a subsampled channel is the array's first (h / ys) x (w / xs)
+values, in raster order, which is what the wheel is handed (since 3.5.4 it takes a subsampled
+channel only at its own size; before, it took the full array and stored those values).
 
 This script reports what the library does; it computes no expected values.
 """
@@ -68,6 +69,22 @@ def channel(rng, kind, w, h, phase=None):
         return rng.integers(0, 2**16, size=(h, w), dtype=np.uint16).view(np.float16)
     bits = rng.integers(0, 2**32, size=(h, w), dtype=np.uint32)
     return bits.view(np.float32) if kind == "float" else bits
+
+
+def stored(px, xs, ys):
+    """The array the wheel is handed for a channel: the samples it stores, the first
+    (h / ys) x (w / xs) values of the full-size array."""
+    h, w = px.shape[0] // ys, px.shape[1] // xs
+    return px.reshape(-1)[: h * w].reshape(h, w)
+
+
+def store_sampled(channels):
+    """Gives each subsampled channel the array of its own size. The binding's constructors
+    refuse channels of different shapes, and its writer refuses a subsampled channel of full
+    size, so this comes between the two."""
+    for ch in channels.values():
+        if ch.xSampling > 1 or ch.ySampling > 1:
+            ch.pixels = stored(ch.pixels, ch.xSampling, ch.ySampling)
 
 
 # name -> (storage, [(channel, kind, x sampling, y sampling)])
@@ -155,7 +172,6 @@ def main():
                 w, h = BIG_SCAN_W, BIG_SCAN_H
             channels = {}
             for i, (cname, kind, xs, ys) in enumerate(chans):
-                # the wheel takes every channel at full size and keeps the samples it stores
                 px = channel(rng, kind, w, h, float(i) if is_smooth else None)
                 px.tofile(os.path.join(raw, f"{name}_{comp_name}.{cname}.raw"))
                 channels[cname] = OpenEXR.Channel(cname, px, xs, ys)
@@ -163,6 +179,7 @@ def main():
                     channels[cname].pLinear = True
             path = os.path.join(out, f"{name}_{comp_name}.exr")
             with OpenEXR.File(header, channels) as f:
+                store_sampled(channels)
                 f.write(path)
 
 

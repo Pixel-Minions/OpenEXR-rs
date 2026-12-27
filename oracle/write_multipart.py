@@ -22,7 +22,7 @@ import numpy as np
 import OpenEXR
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from write_images import SAMPLED_H, SAMPLED_W, H, W, channel, extra_attrs  # noqa: E402
+from write_images import SAMPLED_H, SAMPLED_W, H, W, channel, extra_attrs, store_sampled  # noqa: E402
 
 # name -> [(part name, storage, line order, [(channel, kind, x sampling, y sampling)], extra)]
 LAYOUTS = {
@@ -88,6 +88,8 @@ def main():
                 channels[cname] = OpenEXR.Channel(cname, channel(rng, kind, w, h), xs, ys)
             built.append(OpenEXR.Part(header, channels, pname))
         with OpenEXR.File(built) as f:
+            for part in f.parts:
+                store_sampled(part.channels)
             f.write(os.path.join(out, f"mp_{name}.exr"))
 
 

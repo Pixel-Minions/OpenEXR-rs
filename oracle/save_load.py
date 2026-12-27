@@ -20,8 +20,7 @@ Then, as loadCPP, it reads <cpp.exr> and <core.exr> back and writes each channel
 <dir>/cpp.<name>.bin and <dir>/core.<name>.bin, as the wheel returns them (native byte order,
 row by row).
 
-The wheel stores a subsampled channel as the first (h / ys) x (w / xs) values of the array it
-is given, in raster order, so each channel is handed over full size with its samples first.
+The wheel takes a subsampled channel at its own size, (fh / ys) x (fw / xs).
 
 This script reports what the library does; it computes no expected values.
 """
@@ -70,9 +69,7 @@ def main():
     channels = {}
     for name, dtype in CHANNELS.items():
         raw = np.fromfile(os.path.join(d, f"{name}.bin"), dtype=dtype)
-        full = np.zeros(fw * fh, dtype=dtype)
-        full[: sw * sh] = raw[: sw * sh]
-        channels[name] = OpenEXR.Channel(name, full.reshape(fh, fw), xs, ys)
+        channels[name] = OpenEXR.Channel(name, raw[: sw * sh].reshape(sh, sw), xs, ys)
         if linear and dtype == np.float16:
             channels[name].pLinear = True
     with OpenEXR.File(header, channels) as f:

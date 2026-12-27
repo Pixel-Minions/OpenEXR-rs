@@ -12,14 +12,10 @@ wheel compressed. The harness rewrites the uncompressed file through Core alone
 (`core_harness recompress`, Core's default levels), and every chunk it writes, leader and data,
 must equal the chunk of the same index in the wheel's compressed file, byte for byte.
 
-Headers are not compared: the C++ library writes its attributes in its own order. Two upstream
-bugs of Core's write side keep the harness from the wheel's bytes, and are reported apart, as
-where the harness is not accepted (the port fixes both, docs/deviations.md):
-
-- I-14: Core cannot write a bytes attribute (the "attrs" layout holds one), so the harness
-  refuses the file;
-- I-23: Core's B44 and B44A keep a result of exactly the packed size, so a part without half
-  channels is stored reordered, where the wheel stores it raw.
+Headers are not compared: the C++ library writes its attributes in its own order. One upstream
+bug of Core's write side keeps the harness from the wheel's bytes, and is reported apart, as
+where the harness is not accepted (the port fixes it, docs/deviations.md): I-14, Core cannot
+write a bytes attribute (the "attrs" layout holds one), so the harness refuses the file.
 
 This script reports what the two libraries wrote; it computes no expected values.
 """
@@ -78,19 +74,6 @@ def headers(data):
         if not multipart:
             break
     return parts, multipart, flags, pos
-
-
-def has_half_channel(path):
-    """Whether the (single) part of the file has a half channel, from its chlist."""
-    data = open(path, "rb").read()
-    raw = headers(data)[0][0]["channels"][1]
-    pos = 0
-    while raw[pos] != 0:
-        pos = raw.index(b"\0", pos) + 1
-        if struct.unpack_from("<i", raw, pos)[0] == 1:  # HALF
-            return True
-        pos += 16
-    return False
 
 
 def chunks(path):
@@ -154,14 +137,14 @@ def main():
             if len(a) != len(b) or any(len(x) != len(y) for x, y in zip(a, b)):
                 failures.append(f"{layout} {comp}: chunk counts differ")
                 continue
-            i23 = comp in ("B44_COMPRESSION", "B44A_COMPRESSION") and not has_half_channel(src)
             for p, (x, y) in enumerate(zip(a, b)):
                 for i, (cx, cy) in enumerate(zip(x, y)):
                     compared += 1
                     if cx == cy:
                         continue
-                    msg = f"{layout} {comp}: part {p} chunk {i} differs ({len(cx)} vs {len(cy)} bytes)"
-                    (upstream_bugs if i23 else failures).append(msg + (" I-23 (no half channel)" if i23 else ""))
+                    failures.append(
+                        f"{layout} {comp}: part {p} chunk {i} differs ({len(cx)} vs {len(cy)} bytes)"
+                    )
             os.remove(mine)
     for f in upstream_bugs:
         print("upstream bug, not accepted:", f)
