@@ -910,6 +910,12 @@ impl Context {
         }
     }
 
+    /// The size of the file read, in bytes; 0 or less when the stream cannot say. (No upstream
+    /// counterpart: Core's own use of it is internal.)
+    pub fn file_size(&self) -> i64 {
+        self.file_size
+    }
+
     /// Port of `exr_set_longname_support` (src/lib/OpenEXRCore/context.c:573-636 @ v3.5.5):
     /// allows names of up to 255 bytes (version 2 headers), or back to 31 when every existing
     /// name fits.

@@ -20,14 +20,16 @@
 //!   decode the chunk, the pipeline goes on as upstream's does, and the error is upstream's.
 
 use crate::buffer_pool::Kept;
+use crate::chunk_info::ChunkInfo;
+use crate::coding::CodingChannelInfo;
 use crate::compression::{uncompress_buffer, uncompress_chunk};
 use crate::decoding::{Aliased, DecodeFn, DecodePipeline, EXR_DECODE_SAMPLE_DATA_ONLY};
 use crate::internal_coding::{float_to_half, half_to_float};
-use crate::internal_dwa_compressor::DwaCompressor;
+use crate::internal_dwa_compressor::{BufferSizes, DwaCompressor};
 use crate::internal_dwa_decoder::zeroed_rows;
 use crate::internal_dwa_helpers::{
     AC_COMPRESSED_SIZE, AC_COMPRESSION, AC_UNCOMPRESSED_COUNT, AcCompression, CompressorScheme,
-    DC_COMPRESSED_SIZE, DC_UNCOMPRESSED_COUNT, RLE_COMPRESSED_SIZE, RLE_RAW_SIZE,
+    DC_COMPRESSED_SIZE, DC_UNCOMPRESSED_COUNT, NUM_SIZES_SINGLE, RLE_COMPRESSED_SIZE, RLE_RAW_SIZE,
     RLE_UNCOMPRESSED_SIZE, UNKNOWN_COMPRESSED_SIZE, UNKNOWN_UNCOMPRESSED_SIZE,
 };
 use crate::internal_dwa_simd::{
@@ -220,7 +222,7 @@ fn run(decode: &DecodePipeline<'_>, outs: &mut [&mut [u8]], read: bool) -> Optio
     // the counters, rules, classes and sizes, checked as upstream checks them
     let mut packed = if read {
         // the front alone, if there may be data to leave unread
-        let some = dests.iter().any(Option::is_none) && chunk.packed_size > 16 * FRONT as u64;
+        let some = dests.iter().any(Option::is_none) && worth_parting(chunk);
         let n = if some {
             FRONT as u64
         } else {
@@ -234,41 +236,23 @@ fn run(decode: &DecodePipeline<'_>, outs: &mut [&mut [u8]], read: bool) -> Optio
         let whole = decode.packed_buffer.as_deref()?;
         Packed::Whole(whole.get(..usize::try_from(chunk.packed_size).ok()?)?)
     };
-    let front = packed.front();
-    let mut dwa = DwaCompressor::construct_decode(AcCompression::StaticHuffman, decode);
-    let (counters, data) = dwa
-        .read_counters(front, chunk.packed_size, chunk.unpacked_size)
-        .ok()?;
-    let data_at = (front.len() - data.len()) as u64;
-    let room = dwa.buffer_sizes();
-    let at = dwa
-        .chunk_sizes(counters, chunk.packed_size - data_at)
-        .ok()?;
-    let scheme = |c: usize| dwa.channel_data[c].compression;
-    let wanted =
-        |s: CompressorScheme| (0..dests.len()).any(|c| dests[c].is_some() && scheme(c) == s);
-
-    // the lossy channels, in the order their values are stored in
-    let units = units(&dwa)?;
-    let last = units
-        .iter()
-        .rposition(|u| u.channels[..u.n].iter().any(|&c| dests[c].is_some()));
-
-    // the kinds of data the wanted channels are in
-    let part_of = |at: u64, size: usize| (data_at + at, counters[size]);
-    let unknown_part = part_of(0, UNKNOWN_COMPRESSED_SIZE);
-    let ac_part = part_of(at.ac_at, AC_COMPRESSED_SIZE);
-    let dc_part = part_of(at.dc_at, DC_COMPRESSED_SIZE);
-    let rle_part = part_of(at.rle_at, RLE_COMPRESSED_SIZE);
-    let needed = [
-        (wanted(CompressorScheme::Unknown), unknown_part),
-        (last.is_some(), ac_part),
-        (last.is_some(), dc_part),
-        (wanted(CompressorScheme::Rle), rle_part),
-    ];
-    packed.read(needed.into_iter().filter(|n| n.0).map(|n| n.1), |at, to| {
+    let wanted: Vec<bool> = dests.iter().map(Option::is_some).collect();
+    let Plan {
+        dwa,
+        counters,
+        room,
+        units,
+        last,
+        parts: [unknown_part, ac_part, dc_part, rle_part],
+        needed,
+    } = plan(decode, packed.front(), &wanted)?;
+    let parts = [unknown_part, ac_part, dc_part, rle_part];
+    let read = parts.into_iter().zip(needed).filter(|n| n.1).map(|n| n.0);
+    packed.read(read, |at, to| {
         ctxt.read_chunk_bytes(decode.part_index, chunk, at, to).ok()
     })?;
+    let scheme = |c: usize| dwa.channel_data[c].compression;
+    let wanted = |s: CompressorScheme| (0..dests.len()).any(|c| wanted[c] && scheme(c) == s);
 
     let mut out = Out {
         outs,
@@ -384,6 +368,106 @@ fn run(decode: &DecodePipeline<'_>, outs: &mut [&mut [u8]], read: bool) -> Optio
 /// rules (some 200 bytes as written by the library; with more rules than fit here, the chunk
 /// is left to upstream's stages).
 const FRONT: usize = 4096;
+
+/// Whether a chunk some channels of which are not wanted is large enough to read in parts.
+fn worth_parting(chunk: &ChunkInfo) -> bool {
+    chunk.packed_size > 16 * FRONT as u64
+}
+
+/// What a chunk's front says of where its data is, and what of it the wanted channels need.
+struct Plan {
+    dwa: DwaCompressor,
+    counters: [u64; NUM_SIZES_SINGLE],
+    room: BufferSizes,
+    /// The lossy channels, in the order their values are stored in, and the last wanted.
+    units: Vec<Unit>,
+    last: Option<usize>,
+    /// Where the unknown, AC, DC and RLE data are in the chunk (start and length).
+    parts: [(u64, u64); 4],
+    /// Which of them the wanted channels need.
+    needed: [bool; 4],
+}
+
+/// The [`Plan`] of the pipeline's chunk, `front` its first bytes.
+fn plan(decode: &DecodePipeline<'_>, front: &[u8], wanted: &[bool]) -> Option<Plan> {
+    let chunk = &decode.chunk;
+    let mut dwa = DwaCompressor::construct_decode(AcCompression::StaticHuffman, decode);
+    let (counters, data) = dwa
+        .read_counters(front, chunk.packed_size, chunk.unpacked_size)
+        .ok()?;
+    let data_at = (front.len() - data.len()) as u64;
+    let room = dwa.buffer_sizes();
+    let at = dwa
+        .chunk_sizes(counters, chunk.packed_size - data_at)
+        .ok()?;
+    let units = units(&dwa)?;
+    let last = units
+        .iter()
+        .rposition(|u| u.channels[..u.n].iter().any(|&c| wanted[c]));
+    let part_of = |at: u64, size: usize| (data_at + at, counters[size]);
+    let parts = [
+        part_of(0, UNKNOWN_COMPRESSED_SIZE),
+        part_of(at.ac_at, AC_COMPRESSED_SIZE),
+        part_of(at.dc_at, DC_COMPRESSED_SIZE),
+        part_of(at.rle_at, RLE_COMPRESSED_SIZE),
+    ];
+    let of = |s| (0..wanted.len()).any(|c| wanted[c] && dwa.channel_data[c].compression == s);
+    let needed = [
+        of(CompressorScheme::Unknown),
+        last.is_some(),
+        last.is_some(),
+        of(CompressorScheme::Rle),
+    ];
+    Some(Plan {
+        dwa,
+        counters,
+        room,
+        units,
+        last,
+        parts,
+        needed,
+    })
+}
+
+/// The bytes of the pipeline's DWA chunk, from its first, that [`decode_direct`] reads for the
+/// `wanted` channels (start and end, in no order), when it reads the chunk in parts; `None`
+/// when all of it is read. Reads the chunk's front to know.
+pub(crate) fn parts_read(decode: &DecodePipeline<'_>, wanted: &[bool]) -> Option<Vec<(u64, u64)>> {
+    let chunk = &decode.chunk;
+    let sampled = |c: &CodingChannelInfo| {
+        (c.x_samples, c.y_samples, c.width, c.height) != (1, 1, chunk.width, chunk.height)
+    };
+    if !worth_parting(chunk)
+        || chunk.packed_size == chunk.unpacked_size
+        || cfg!(target_endian = "big")
+        || !wanted.contains(&true)
+        || !wanted.contains(&false)
+        || decode
+            .channels
+            .iter()
+            .zip(wanted)
+            .any(|(c, w)| *w && sampled(c))
+    {
+        return None;
+    }
+    let mut front = Kept::<u8>::reused(FRONT);
+    decode
+        .context?
+        .read_chunk_bytes(decode.part_index, chunk, 0, &mut front)
+        .ok()?;
+    let plan = plan(decode, &front, wanted)?;
+    // (no AC values: left to upstream's stages, with the whole chunk)
+    if plan.last.is_some() && plan.parts[1].1 == 0 {
+        return None;
+    }
+    let mut parts = vec![(0, FRONT as u64)];
+    for ((at, len), needed) in plan.parts.into_iter().zip(plan.needed) {
+        if needed && len > 0 {
+            parts.push((at, at + len));
+        }
+    }
+    Some(parts)
+}
 
 /// The packed chunk, or the parts of it read so far, each with where it starts.
 enum Packed<'p> {
@@ -501,11 +585,7 @@ fn unknown_end(dwa: &DwaCompressor, dests: &[Option<Dest>]) -> Option<u64> {
 }
 
 /// The RLE data's bytes, by planes.
-fn rle_planes(
-    counters: &[u64],
-    data: &[u8],
-    room: &crate::internal_dwa_compressor::BufferSizes,
-) -> Option<Kept<u8>> {
+fn rle_planes(counters: &[u64], data: &[u8], room: &BufferSizes) -> Option<Kept<u8>> {
     let (packed, raw) = (counters[RLE_UNCOMPRESSED_SIZE], counters[RLE_RAW_SIZE]);
     if packed > room.rle || raw > room.planar_unc[CompressorScheme::Rle as usize] {
         return None;

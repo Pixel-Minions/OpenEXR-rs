@@ -742,6 +742,35 @@ impl Context {
         self.decoding_update(part_index, cinfo, decode)
     }
 
+    /// The bytes of the file that decoding chunk `cinfo` of a flat part reads for the `wanted`
+    /// channels, by their place in the part's list (start and end; they may overlap, and come in
+    /// no order). No upstream counterpart: upstream reads every chunk whole. So does the port,
+    /// but for a large DWA chunk some of whose channels are not wanted (docs/improvements.md,
+    /// I-37): its first bytes, read here to know the rest, and what the wanted channels need.
+    /// That is for buffers the wanted channels' samples fit side by side in; for others, and
+    /// for a damaged chunk, all of it is read as well.
+    pub fn chunk_ranges_read(
+        &self,
+        part_index: i32,
+        cinfo: &ChunkInfo,
+        wanted: &[bool],
+    ) -> Result<Vec<(u64, u64)>, Error> {
+        let part = self.part_read_only(part_index)?;
+        let at = cinfo.data_offset;
+        if part.comp_type == Compression::DWAA || part.comp_type == Compression::DWAB {
+            let mut d = self.decoding_initialize(part_index, cinfo)?;
+            let parts = match wanted.len() == d.channels.len() {
+                true => crate::internal_dwa_direct::parts_read(&d, wanted),
+                false => None,
+            };
+            self.decoding_destroy(&mut d)?;
+            if let Some(parts) = parts {
+                return Ok(parts.iter().map(|&(a, b)| (at + a, at + b)).collect());
+            }
+        }
+        Ok(vec![(at, at.saturating_add(cinfo.packed_size))])
+    }
+
     /// Port of `exr_decoding_run` (src/lib/OpenEXRCore/decoding.c:563-711 @ v3.5.5): reads,
     /// decompresses and unpacks the chunk into `outs`, the buffers the channels name.
     pub fn decoding_run(
