@@ -572,3 +572,68 @@ images, one thread on the left, 32 on the right):
 
 The safe API is as fast as the C++ library or faster for every compression, reading and writing,
 on one thread and on 32.
+
+## PIZ and ZIPS (2026-12-27)
+
+Branch `piz-speed`: PIZ's Huffman coder, wavelet and tables (D-27, D-28), PIZ straight into the
+caller's buffers (D-29), ZIP's predictor and interleave in one pass (D-30), and DWA's shared
+deflate stream always checked to its end (I-37). Core alone, one thread, best of 9 (three rounds
+by turns, three runs each), ms summed over the three images of `scripts/bench.py`; "before" is
+`4e2cb02`, so `linux-speed`'s gains are in it too. Runs differ by 1 to 2%.
+
+**Windows, MSVC's Core:**
+
+| Compression | Decode, ms, Core | before | the port | over Core | Encode, ms, Core | before | the port | over Core |
+|---|---|---|---|---|---|---|---|---|
+| NONE | 48.8 | 49.0 | 49.3 | 1.01 | 5.3 | 1.6 | 1.6 | 0.30 |
+| RLE | 99.0 | 36.0 | 36.0 | 0.36 | 76.0 | 54.1 | 54.2 | 0.71 |
+| ZIPS | 46.0 | 38.8 | 36.5 | 0.79 | 178.3 | 178.6 | 166.9 | 0.94 |
+| ZIP | 40.5 | 32.0 | 29.8 | 0.74 | 191.1 | 186.9 | 173.1 | 0.91 |
+| PIZ | 98.3 | 79.2 | 47.1 | 0.48 | 287.9 | 238.0 | 102.6 | 0.36 |
+| PXR24 | 47.1 | 33.7 | 30.2 | 0.64 | 172.6 | 171.9 | 157.9 | 0.91 |
+| B44 | 48.8 | 16.6 | 16.4 | 0.34 | 91.3 | 63.6 | 63.4 | 0.69 |
+| B44A | 42.0 | 11.4 | 11.3 | 0.27 | 89.7 | 58.7 | 58.7 | 0.65 |
+| DWAA | 73.2 | 33.7 | 32.1 | 0.44 | 644.7 | 599.9 | 542.4 | 0.84 |
+| DWAB | 68.8 | 32.3 | 27.9 | 0.41 | 411.6 | 371.6 | 325.3 | 0.79 |
+| HTJ2K256 | 89.9 | 62.5 | 56.6 | 0.63 | 145.8 | 113.5 | 68.9 | 0.47 |
+| HTJ2K32 | 124.8 | 67.8 | 60.7 | 0.49 | 187.0 | 123.0 | 75.5 | 0.40 |
+| LJ2K | 101.6 | 75.0 | 68.9 | 0.68 | 163.0 | 133.5 | 95.0 | 0.58 |
+| ZSTD | 66.7 | 31.7 | 31.7 | 0.48 | 172.7 | 170.8 | 168.5 | 0.98 |
+
+**Rocky Linux 9, GCC's Core:**
+
+| Compression | Decode, ms, Core | before | the port | over Core | Encode, ms, Core | before | the port | over Core |
+|---|---|---|---|---|---|---|---|---|
+| NONE | 10.0 | 10.6 | 10.7 | 1.07 | 5.3 | 1.8 | 1.7 | 0.32 |
+| RLE | 40.4 | 37.1 | 37.0 | 0.92 | 58.6 | 54.8 | 54.9 | 0.94 |
+| ZIPS | 36.7 | 36.9 | 35.1 | 0.95 | 159.8 | 177.7 | 167.5 | 1.05 |
+| ZIP | 42.0 | 31.7 | 29.9 | 0.71 | 163.4 | 184.3 | 172.9 | 1.06 |
+| PIZ | 89.3 | 78.7 | 48.4 | 0.54 | 242.8 | 217.1 | 79.4 | 0.33 |
+| PXR24 | 34.3 | 33.4 | 30.0 | 0.87 | 145.5 | 169.4 | 157.3 | 1.08 |
+| B44 | 33.8 | 14.9 | 14.7 | 0.43 | 72.1 | 64.9 | 64.7 | 0.90 |
+| B44A | 28.2 | 10.2 | 10.4 | 0.37 | 69.6 | 60.2 | 60.2 | 0.86 |
+| DWAA | 41.4 | 34.9 | 33.7 | 0.81 | 562.8 | 602.8 | 547.2 | 0.97 |
+| DWAB | 36.8 | 33.4 | 29.4 | 0.80 | 348.2 | 369.1 | 321.9 | 0.92 |
+| HTJ2K256 | 54.5 | 62.1 | 56.4 | 1.04 | 111.0 | 115.8 | 72.3 | 0.65 |
+| HTJ2K32 | 56.1 | 67.6 | 60.3 | 1.07 | 114.2 | 125.4 | 78.5 | 0.69 |
+| LJ2K | 64.8 | 75.4 | 69.0 | 1.07 | 123.5 | 135.5 | 98.6 | 0.80 |
+| ZSTD | 25.4 | 29.0 | 29.0 | 1.14 | 144.1 | 175.1 | 174.0 | 1.21 |
+
+**A viewer's reads, Windows** (`viewer_bench -- 12`, 3072x1728, `4e2cb02` and `piz-speed`, best of
+two runs each, by turns):
+
+| File | Read | 1 thread, ms | 12 threads, ms | 12 readers, frames/s |
+|---|---|---|---|---|
+| RGBA, DWAB | R G B A | 42.1 to 36.3 | 7.3 to 6.3 | 247.0 to 280.6 |
+| RGBA, DWAA | R G B A | 43.5 to 37.4 | 5.1 to 4.4 | 245.5 to 291.9 |
+| RGBA, ZIP | R G B A | 37.3 to 35.8 | 3.5 to 3.8 | 292.9 to 307.1 |
+| RGBA, PIZ | R G B A | 69.4 to 41.7 | 8.4 to 5.0 | 153.3 to 258.1 |
+| RGBA, B44A | R G B A | 18.3 to 18.0 | 2.3 to 2.2 | 548.1 to 537.7 |
+| 64 channels, DWAB | R G B A | 42.6 to 36.6 | 7.3 to 6.6 | 245.6 to 284.2 |
+| 64 channels, DWAB | key00.red | 28.7 to 807.3 | 16.7 to 146.8 | 95.7 to 13.0 |
+| 21 color layers, DWAB | R G B A | 59.6 to 53.3 | 15.8 to 14.7 | 129.5 to 134.3 |
+| 21 color layers, DWAB | layer19.R layer19.G layer19.B | 455.3 to 321.7 | 76.8 to 54.8 | 17.6 to 26.7 |
+
+Slower than before is one row, `key00.red` of 64 channels: one of 60 channels that share a deflate
+stream. All of the stream is inflated and its checksum compared now, where `4e2cb02` stopped at
+the wanted channel and could return damaged pixels as good ones.

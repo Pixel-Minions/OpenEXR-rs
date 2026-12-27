@@ -63,14 +63,14 @@ fast or faster for every compression, on one thread and on 32.
 
 Against Core itself (the harness, the wheel's build settings), single-threaded: the port's time
 over Core's, decoding and encoding three corpus images rewritten into each compression. The
-numbers are in `docs/baseline.md`, "Speed on Linux".
+numbers are in `docs/baseline.md`, "PIZ and ZIPS".
 
 | | NONE | RLE | ZIPS | ZIP | PIZ | PXR24 | B44 | B44A | DWAA | DWAB | HTJ2K256 | HTJ2K32 | LJ2K | ZSTD |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Decode, Windows | 1.01 | 0.36 | 0.85 | 0.80 | 0.80 | 0.66 | 0.33 | 0.27 | 0.47 | 0.47 | 0.63 | 0.48 | 0.68 | 0.47 |
-| Encode, Windows | 0.30 | 0.71 | 0.95 | 0.92 | 0.83 | 0.93 | 0.70 | 0.66 | 0.86 | 0.84 | 0.47 | 0.40 | 0.58 | 0.98 |
-| Decode, Linux | 1.07 | 0.92 | 1.01 | 0.77 | 0.88 | 0.89 | 0.44 | 0.37 | 0.85 | 0.92 | 1.05 | 1.07 | 1.06 | 1.14 |
-| Encode, Linux | 0.32 | 0.94 | 1.05 | 1.06 | 0.90 | 1.10 | 0.90 | 0.87 | 0.98 | 0.98 | 0.66 | 0.69 | 0.81 | 1.21 |
+| Decode, Windows | 1.01 | 0.36 | 0.79 | 0.74 | 0.48 | 0.64 | 0.34 | 0.27 | 0.44 | 0.41 | 0.63 | 0.49 | 0.68 | 0.48 |
+| Encode, Windows | 0.30 | 0.71 | 0.94 | 0.91 | 0.36 | 0.91 | 0.69 | 0.65 | 0.84 | 0.79 | 0.47 | 0.40 | 0.58 | 0.98 |
+| Decode, Linux | 1.07 | 0.92 | 0.95 | 0.71 | 0.54 | 0.87 | 0.43 | 0.37 | 0.81 | 0.80 | 1.04 | 1.07 | 1.07 | 1.14 |
+| Encode, Linux | 0.32 | 0.94 | 1.05 | 1.06 | 0.33 | 1.08 | 0.90 | 0.86 | 0.97 | 0.92 | 0.65 | 0.69 | 0.80 | 1.21 |
 
 On Linux, against GCC's build, ZSTD stays the slowest: `docs/deferred.md`. The pipelines'
 buffers are reused without clearing where upstream leaves its `malloc` uninitialized
