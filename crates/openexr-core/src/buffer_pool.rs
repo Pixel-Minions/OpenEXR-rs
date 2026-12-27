@@ -189,9 +189,10 @@ pub(crate) fn allow_all() {
 ///
 /// A buffer serves a request it is large enough for and not much too large: at most twice its
 /// size, or what a request of `bound` elements (the most this one ever asks for) would get. And
-/// a new one makes room for itself: buffers idle the longest are freed until what the thread
-/// holds, in use and kept, is no more than the most it ever had in use at once, and what it is
-/// [`allow`]ed. So, with nothing allowed, it holds no
+/// a new one makes room for itself: idle buffers are freed until what the thread holds, in use
+/// and kept, is no more than the most it ever had in use at once, and what it is [`allow`]ed;
+/// first the smallest that makes room enough, or else the largest (a small one's place is not
+/// made by freeing a large one the next chunk takes again). So, with nothing allowed, it holds no
 /// more than its requests held at once may (each at most [`held`] of its bound, or twice its
 /// size), but for small buffers: the estimate of a read's memory (`memory.rs`) rests on it.
 fn take<T: Pooled, K: Ord>(
@@ -225,8 +226,15 @@ fn take<T: Pooled, K: Ord>(
             .filter(|v| large(v))
             .map(|v| bytes(v.capacity()))
             .sum();
-        while p.in_use.saturating_add(idle) > p.peak.saturating_add(p.spare)
-            && let Some(i) = p.idle.iter().position(large)
+        let most = p.peak.saturating_add(p.spare);
+        while let Some(over) = p.in_use.saturating_add(idle).checked_sub(most)
+            && over > 0
+            && let Some(i) = (0..p.idle.len())
+                .filter(|&i| large(&p.idle[i]))
+                .min_by_key(|&i| {
+                    let b = bytes(p.idle[i].capacity());
+                    (b < over, b.abs_diff(over))
+                })
         {
             idle -= bytes(p.idle.remove(i).capacity());
         }
@@ -408,6 +416,26 @@ mod tests {
             drop(encode);
             assert_eq!(in_use(), 0);
             assert_eq!(u8::with_pool(|p| p.idle.len()), Some(2));
+        })
+        .join()
+        .unwrap();
+    }
+
+    /// Room for a small buffer is made by freeing a small one, not the large one kept beside it.
+    #[test]
+    fn a_small_request_leaves_the_large_buffer() {
+        std::thread::spawn(|| {
+            let (large, small) = (
+                reused::<u8>(8 << 20).unwrap(),
+                reused::<u8>(1 << 20).unwrap(),
+            );
+            give_back(large);
+            give_back(small);
+            // (the small one kept is more than twice this)
+            let v = reused::<u8>(400 << 10).unwrap();
+            let kept = u8::with_pool(|p| p.idle.iter().map(Vec::capacity).collect::<Vec<_>>());
+            assert_eq!(kept, Some(vec![(8 << 20) + (1 << 20)]));
+            give_back(v);
         })
         .join()
         .unwrap();
