@@ -246,12 +246,14 @@ fn huf_canonical_code_table(hcode: &mut [u64]) {
 /// Port of `FHeapCompare` (src/lib/OpenEXRCore/internal_huf.c:208-212 @ v3.5.5): by frequency,
 /// then by position in the table (upstream compares the pointers), so that the heap is the same
 /// on every platform.
+#[cfg(test)]
 #[inline]
 fn f_heap_compare(frq: &[u64], a: usize, b: usize) -> bool {
     (frq[a] > frq[b]) || ((frq[a] == frq[b]) && (a > b))
 }
 
 /// Port of `intern_push_heap` (src/lib/OpenEXRCore/internal_huf.c:214-226 @ v3.5.5).
+#[cfg(test)]
 fn intern_push_heap(
     frq: &[u64],
     first: &mut [usize],
@@ -269,6 +271,7 @@ fn intern_push_heap(
 }
 
 /// Port of `adjust_heap` (src/lib/OpenEXRCore/internal_huf.c:228-251 @ v3.5.5).
+#[cfg(test)]
 fn adjust_heap(frq: &[u64], first: &mut [usize], mut hole_index: usize, len: usize, value: usize) {
     let top_index = hole_index;
     let mut second_child = hole_index;
@@ -293,6 +296,7 @@ fn adjust_heap(frq: &[u64], first: &mut [usize], mut hole_index: usize, len: usi
 
 /// Port of `push_heap` (src/lib/OpenEXRCore/internal_huf.c:253-258 @ v3.5.5): `heap`'s last
 /// element into the heap before it.
+#[cfg(test)]
 fn push_heap(frq: &[u64], heap: &mut [usize]) {
     let value = heap[heap.len() - 1];
     let hole = heap.len() - 1;
@@ -301,6 +305,7 @@ fn push_heap(frq: &[u64], heap: &mut [usize]) {
 
 /// Port of `pop_heap` and `intern_pop_heap` (src/lib/OpenEXRCore/internal_huf.c:260-276
 /// @ v3.5.5): the top of `heap` to its end, the rest a heap again.
+#[cfg(test)]
 fn pop_heap(frq: &[u64], heap: &mut [usize]) {
     if heap.len() > 1 {
         let last = heap.len() - 1;
@@ -311,6 +316,7 @@ fn pop_heap(frq: &[u64], heap: &mut [usize]) {
 }
 
 /// Port of `make_heap` (src/lib/OpenEXRCore/internal_huf.c:278-293 @ v3.5.5).
+#[cfg(test)]
 fn make_heap(frq: &[u64], first: &mut [usize]) {
     let len = first.len();
     if len < 2 {
@@ -330,7 +336,8 @@ fn make_heap(frq: &[u64], first: &mut [usize]) {
 /// Port of `hufBuildEncTable` (src/lib/OpenEXRCore/internal_huf.c:295-459 @ v3.5.5): the
 /// Huffman codes of the frequencies in `frq` (which are destroyed), stored back into `frq` as
 /// (code, length) pairs, with the range of used symbols `[im, iM]`; symbol `iM`, one past the
-/// last used, is the run-length pseudo-symbol.
+/// last used, is the run-length pseudo-symbol. (The tests' reference for [`build_enc_table`].)
+#[cfg(test)]
 fn huf_build_enc_table(frq: &mut [u64], im: &mut u32, i_m: &mut u32) {
     let mut hlink = vec![0u32; HUF_ENCSIZE];
     let mut f_heap = vec![0usize; HUF_ENCSIZE];
@@ -403,6 +410,100 @@ fn huf_build_enc_table(frq: &mut [u64], im: &mut u32, i_m: &mut u32) {
     // code length) pairs. Copy the code table from scode into frq.
     huf_canonical_code_table(&mut scode);
     frq[..HUF_ENCSIZE].copy_from_slice(&scode);
+}
+
+/// What `hufBuildEncTable` makes (src/lib/OpenEXRCore/internal_huf.c:295-459 @ v3.5.5), without
+/// its heap and its lists (docs/improvements.md, I-42).
+///
+/// Upstream takes the two smallest nodes from a heap, by frequency and then by index, and puts
+/// back their sum with the second one's index. That order is total, so any queue gives the same
+/// nodes. The sums come out in it already: a node is taken after all smaller ones, and a sum is
+/// larger than the second node it replaces (every frequency is at least 1), so sums only grow,
+/// and equal sums are of equal nodes, whose indices grow. The leaves sorted once and the sums in
+/// the order they are made are then two sorted queues, and the smallest node is at the front of
+/// one of them. A symbol's code length is its leaf's depth, what upstream counts along its lists.
+fn build_enc_table(freq: &[u32], hcode: &mut [u64], im: &mut u32, i_m: &mut u32) {
+    let used = |f: &u32| *f != 0;
+    let first = freq.iter().position(used).unwrap_or(0);
+    let last = freq.iter().rposition(used).unwrap_or(0);
+    *im = first as u32;
+    // the pseudo-symbol for runs, with a frequency count of 1
+    *i_m = last as u32 + 1;
+
+    // the leaves, by index, as (frequency, index) in one number; then sorted
+    const INDEX_BITS: u32 = 17;
+    let index = |key: u64| (key & ((1 << INDEX_BITS) - 1)) as usize;
+    let mut leaves: Vec<u64> = Vec::with_capacity(last - first + 2);
+    for (i, &f) in freq.iter().enumerate().take(last + 1).skip(first) {
+        if f != 0 {
+            leaves.push(u64::from(f) << INDEX_BITS | i as u64);
+        }
+    }
+    leaves.push(1 << INDEX_BITS | (last as u64 + 1));
+    sort_by_frequency(&mut leaves, INDEX_BITS);
+
+    // the sums, and which node each node went into (leaves first, then the sums)
+    let n = leaves.len();
+    let mut sums: Vec<u64> = Vec::with_capacity(n);
+    let mut parent = vec![0u32; 2 * n];
+    let (mut leaf, mut sum) = (0usize, 0usize);
+    for made in 0..n - 1 {
+        let mut take = || {
+            let from_leaves = match (leaves.get(leaf), sums.get(sum)) {
+                (Some(l), Some(s)) => l < s,
+                (l, _) => l.is_some(),
+            };
+            let (node, key) = if from_leaves {
+                leaf += 1;
+                (leaf - 1, leaves[leaf - 1])
+            } else {
+                sum += 1;
+                (n + sum - 1, sums[sum - 1])
+            };
+            parent[node] = (n + made) as u32;
+            key
+        };
+        let (mm, m) = (take(), take());
+        let f = (mm >> INDEX_BITS) + (m >> INDEX_BITS);
+        sums.push(f << INDEX_BITS | index(m) as u64);
+    }
+
+    // the depths, from the last sum, the root, down
+    let mut depth = vec![0u8; 2 * n];
+    for node in (0..2 * n - 2).rev() {
+        depth[node] = depth[parent[node] as usize] + 1;
+    }
+    hcode[..HUF_ENCSIZE].fill(0);
+    for (&key, &d) in leaves.iter().zip(&depth) {
+        hcode[index(key)] = u64::from(d);
+    }
+    huf_canonical_code_table(hcode);
+}
+
+/// Sorts numbers by their bits from `shift` up; those with the same ones stay in order.
+fn sort_by_frequency(keys: &mut Vec<u64>, shift: u32) {
+    const DIGIT: u32 = 11;
+    let max = keys.iter().max().map_or(0, |k| k >> shift);
+    let mut other = vec![0u64; keys.len()];
+    let mut at = 0;
+    while at < 64 - shift && max >> at != 0 {
+        let digit = |k: u64| (k >> (shift + at)) as usize & ((1 << DIGIT) - 1);
+        let mut starts = [0u32; 1 << DIGIT];
+        for &k in keys.iter() {
+            starts[digit(k)] += 1;
+        }
+        let mut next = 0;
+        for s in &mut starts {
+            next += std::mem::replace(s, next);
+        }
+        for &k in keys.iter() {
+            let s = &mut starts[digit(k)];
+            other[*s as usize] = k;
+            *s += 1;
+        }
+        std::mem::swap(keys, &mut other);
+        at += DIGIT;
+    }
 }
 
 /// Port of `hufPackEncTable` (src/lib/OpenEXRCore/internal_huf.c:476-529 @ v3.5.5): the code
@@ -579,9 +680,90 @@ fn huf_build_dec_table(
     Ok(())
 }
 
-/// Port of `hufEncode` (src/lib/OpenEXRCore/internal_huf.c:796-851 @ v3.5.5): the codes of
-/// `input` into `out`, runs of a symbol as the run code `hcode[rlc]` and a count; returns the
-/// number of bits written.
+/// The most bits a code has for [`huf_encode_words`]: with its length it fits in 32.
+const WORD_CODE_BITS: u32 = 26;
+
+/// The front of `hufEncode`'s loop (src/lib/OpenEXRCore/internal_huf.c:796-851 @ v3.5.5), `N`
+/// codes to a write of 8 bytes: the same bits, until 64 values or the end of `out` are near.
+/// Returns how many values are coded; the next one starts a run. No code of `codes` (bits above
+/// a length of 6 bits, as `hcode`'s) is longer than `56 / N`.
+fn huf_encode_words<const N: usize>(codes: &[u32], input: &[u16], b: &mut BitOut<'_>) -> usize {
+    // (`BitOut` holds up to 7 bits between codes, and so does this)
+    let (mut c, mut lc, mut pos) = (b.c, b.lc as u32, b.pos);
+    let codes: &[u32; HUF_ENCSIZE] = codes[..HUF_ENCSIZE].try_into().expect("the table's size");
+    let run_code = codes[HUF_ENCSIZE - 1];
+    macro_rules! put {
+        ($code:expr) => {
+            let code = $code;
+            c = c << (code & 63) | u64::from(code >> 6);
+            lc += code & 63;
+        };
+    }
+    macro_rules! flush {
+        () => {
+            // (0 bits: whole bytes, all written)
+            let word = if lc == 0 { 0 } else { c << (64 - lc) };
+            b.out[pos..pos + 8].copy_from_slice(&word.to_be_bytes());
+            pos += (lc >> 3) as usize;
+            lc &= 7;
+        };
+    }
+    let mut i = 0usize;
+    // (a run takes at most 11 bytes, and each write needs 8)
+    while i + 300 < input.len() && pos + 64 <= b.out.len() {
+        let four = |at: usize| -> u64 {
+            let v: &[u16; 4] = input[at..at + 4].try_into().expect("four values");
+            u64::from(v[0]) | u64::from(v[1]) << 16 | u64::from(v[2]) << 32 | u64::from(v[3]) << 48
+        };
+        // the next values each unlike the one after it?
+        let x = four(i) ^ four(i + 1);
+        let same = x.wrapping_sub(0x0001_0001_0001_0001) & !x & 0x8000_8000_8000_8000;
+        let singles = same.trailing_zeros() as usize / 16;
+        if singles >= N {
+            for &v in &input[i..i + N] {
+                put!(codes[usize::from(v)]);
+            }
+            flush!();
+            i += N;
+            continue;
+        }
+        for &v in &input[i..i + singles] {
+            put!(codes[usize::from(v)]);
+        }
+        if singles > 0 {
+            flush!();
+        }
+        i += singles;
+
+        // a run: the value and how many more of it, 255 at most (`sendCode`)
+        let v = input[i];
+        let more = input[i + 1..i + 256]
+            .iter()
+            .take_while(|&&o| o == v)
+            .count();
+        let code = codes[usize::from(v)];
+        if (code & 63) + (run_code & 63) + 8 < (code & 63) * more as u32 {
+            put!(code);
+            put!(run_code);
+            flush!();
+            put!(8 | (more as u32) << 6);
+            flush!();
+        } else {
+            // (not shorter as a run: 60 bits at most in all)
+            for _ in 0..=more {
+                put!(code);
+                flush!();
+            }
+        }
+        i += more + 1;
+    }
+    (b.c, b.lc, b.pos) = (c, lc as i32, pos);
+    i
+}
+
+/// `hufEncode` (src/lib/OpenEXRCore/internal_huf.c:796-851 @ v3.5.5): the codes of `input` into
+/// `out`, runs of a symbol as the run code `hcode[rlc]` and a count; returns the number of bits
+/// written. Most of them several at a time ([`huf_encode_words`]), the rest as upstream does.
 fn huf_encode(hcode: &[u64], input: &[u16], rlc: u32, out: &mut [u8]) -> Result<u32, Error> {
     let mut b = BitOut {
         c: 0,
@@ -589,6 +771,32 @@ fn huf_encode(hcode: &[u64], input: &[u16], rlc: u32, out: &mut [u8]) -> Result<
         out,
         pos: 0,
     };
+    let longest = hcode[..HUF_ENCSIZE].iter().map(|&h| huf_length(h) as u32);
+    let longest = longest.max().unwrap_or(0);
+    let mut done = 0;
+    if longest <= WORD_CODE_BITS && input.len() >= 1024 {
+        let mut codes = Kept::<u32>::reused(HUF_ENCSIZE);
+        for (c, &h) in codes.iter_mut().zip(hcode) {
+            *c = h as u32;
+        }
+        // (no value is the last symbol; it is the run code's place here)
+        codes[HUF_ENCSIZE - 1] = hcode[rlc as usize] as u32;
+        done = match longest {
+            0..=14 => huf_encode_words::<4>(&codes, input, &mut b),
+            15..=18 => huf_encode_words::<3>(&codes, input, &mut b),
+            _ => huf_encode_words::<2>(&codes, input, &mut b),
+        };
+    }
+    huf_encode_rest(hcode, &input[done..], rlc, b)
+}
+
+/// Port of `hufEncode` (src/lib/OpenEXRCore/internal_huf.c:796-851 @ v3.5.5), from where `b` is.
+fn huf_encode_rest(
+    hcode: &[u64],
+    input: &[u16],
+    rlc: u32,
+    mut b: BitOut<'_>,
+) -> Result<u32, Error> {
     let mut s = u32::from(input[0]);
     let mut cs: i32 = 0;
     let run_code = hcode[rlc as usize];
@@ -1504,13 +1712,22 @@ pub(crate) fn internal_huf_compress(
     }
 
     // countFrequencies (src/lib/OpenEXRCore/internal_huf.c:1015-1021 @ v3.5.5)
-    let mut freq = vec![0u64; HUF_ENCSIZE];
-    for &d in raw {
-        freq[d as usize] += 1;
+    // (two counts a symbol, for the values at even and at odd places: neighbours are often
+    // equal, and a count waits for the last one of its symbol)
+    let mut counts = vec![[0u32; 2]; HUF_ENCSIZE - 1];
+    let (pairs, odd) = raw.as_chunks::<2>();
+    for &[a, b] in pairs {
+        counts[usize::from(a)][0] += 1;
+        counts[usize::from(b)][1] += 1;
     }
+    for &d in odd {
+        counts[usize::from(d)][0] += 1;
+    }
+    let counts: Vec<u32> = counts.iter().map(|[a, b]| a + b).collect();
 
+    let mut freq = vec![0u64; HUF_ENCSIZE];
     let (mut im, mut i_m) = (0u32, 0u32);
-    huf_build_enc_table(&mut freq, &mut im, &mut i_m);
+    build_enc_table(&counts, &mut freq, &mut im, &mut i_m);
 
     let mut table_end = 20usize;
     huf_pack_enc_table(&freq, im, i_m, out, &mut table_end)?;
@@ -1645,6 +1862,118 @@ mod tests {
             let mut back = vec![0u16; input.len()];
             internal_huf_decompress(None, &out[..n], &mut back, u64::MAX).unwrap();
             assert_eq!(back, input, "{} samples", input.len());
+        }
+    }
+    /// Values with frequencies of many shapes: few or many symbols, even, steep (long codes),
+    /// in runs, at both ends of the range as wavelets give them.
+    fn values(rng: &mut openexr_testkit::probe::Rng, shape: usize, n: usize) -> Vec<u16> {
+        let mut v = Vec::with_capacity(n);
+        while v.len() < n {
+            let r = rng.next_u64();
+            let x = match shape % 8 {
+                0 => r as u16,
+                1 => (r % 5) as u16,
+                2 => 1 << (r.trailing_zeros() % 16),
+                3 => (r.trailing_zeros() as u16).wrapping_sub(8).wrapping_mul(7),
+                4 => ((r as u8 as i16 - 128) * ((r >> 8) as u8 as i16 / 40)) as u16,
+                5 => 65535 - (r % 3) as u16 * 65535 / 2,
+                6 => (r as u16) & (r >> 16) as u16 & (r >> 32) as u16,
+                _ => 9,
+            };
+            let run = match (r >> 40) % 40 {
+                0 if shape % 3 > 0 => (r >> 48) as usize % 700,
+                1..=4 if shape % 3 > 0 => (r >> 48) as usize % 6,
+                _ => 1,
+            };
+            v.extend(std::iter::repeat_n(x, run.min(n - v.len())));
+        }
+        v
+    }
+
+    /// The codes are those of upstream's heap and lists, for any frequencies: equal ones,
+    /// ones whose sums are equal, and Fibonacci's (the longest codes there can be).
+    #[test]
+    fn the_queues_build_the_heaps_codes() {
+        let mut rng = openexr_testkit::probe::Rng::new(11);
+        let mut all: Vec<Vec<u32>> = Vec::new();
+        for shape in 0..64 {
+            let n = [1, 2, 3, 40, 3000, 70_000][shape % 6];
+            let mut counts = vec![0u32; HUF_ENCSIZE - 1];
+            for v in values(&mut rng, shape, n) {
+                counts[usize::from(v)] += 1;
+            }
+            all.push(counts);
+        }
+        for most in [1, 2, 3, 9, 1 << 20] {
+            for step in [1, 3, 100] {
+                let mut counts = vec![0u32; HUF_ENCSIZE - 1];
+                for c in counts.iter_mut().step_by(step) {
+                    *c = 1 + rng.next_u32() % most;
+                }
+                all.push(counts);
+            }
+        }
+        for up in [false, true] {
+            let mut counts = vec![0u32; HUF_ENCSIZE - 1];
+            let (mut a, mut b) = (1u32, 1u32);
+            for i in 0..40 {
+                counts[if up { 100 + i } else { 200 - i }] = a;
+                (a, b) = (b, a + b);
+            }
+            all.push(counts);
+        }
+        for counts in &all {
+            let mut want: Vec<u64> = counts.iter().map(|&c| c.into()).chain([0]).collect();
+            let (mut im, mut i_m) = (0, 0);
+            huf_build_enc_table(&mut want, &mut im, &mut i_m);
+            let mut got = vec![7u64; HUF_ENCSIZE];
+            let (mut im2, mut i_m2) = (0, 0);
+            build_enc_table(counts, &mut got, &mut im2, &mut i_m2);
+            assert_eq!((im, i_m), (im2, i_m2));
+            assert!(want == got);
+        }
+    }
+
+    /// The bits are those of upstream's loop, for any codes and runs, and so is the refusal
+    /// when they do not fit.
+    #[test]
+    fn the_words_hold_upstreams_bits() {
+        let mut rng = openexr_testkit::probe::Rng::new(12);
+        for shape in 0..160 {
+            let n = [1024, 1500, 9000, 40_000][shape / 8 % 4];
+            let input = values(&mut rng, shape, n);
+            // codes from other values too, so that some of these are rare
+            let mut counts = vec![0u32; HUF_ENCSIZE - 1];
+            for v in input.iter().chain(&values(&mut rng, shape / 8, 4 * n)) {
+                counts[usize::from(*v)] += 1;
+            }
+            let mut hcode = vec![0u64; HUF_ENCSIZE];
+            let (mut im, mut i_m) = (0, 0);
+            build_enc_table(&counts, &mut hcode, &mut im, &mut i_m);
+            let code = |words: bool, room: usize| {
+                let mut out = vec![0u8; room];
+                let bits = if words {
+                    huf_encode(&hcode, &input, i_m, &mut out)
+                } else {
+                    let b = BitOut {
+                        c: 0,
+                        lc: 0,
+                        out: &mut out,
+                        pos: 0,
+                    };
+                    huf_encode_rest(&hcode, &input, i_m, b)
+                };
+                bits.map(|n| (n, out)).map_err(|e| e.code)
+            };
+            let want = code(false, 8 * n).unwrap();
+            let bytes = want.0.div_ceil(8) as usize;
+            assert!(code(true, 8 * n).unwrap() == want, "shape {shape}");
+            for room in [bytes, bytes - 1, bytes + 70, bytes / 2, 0] {
+                assert!(
+                    code(true, room) == code(false, room),
+                    "shape {shape}, {room}"
+                );
+            }
         }
     }
 }
