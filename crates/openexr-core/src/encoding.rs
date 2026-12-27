@@ -332,14 +332,13 @@ impl Context {
         }
 
         let channels = internal_coding_fill_channel_info(cinfo, part);
-        Ok(EncodePipeline {
-            channel_count: channels.len() as i16,
-            channels,
-            part_index,
-            context: self.id,
-            chunk: *cinfo,
-            ..EncodePipeline::default()
-        })
+        let mut encode = EncodePipeline::default();
+        encode.channel_count = channels.len() as i16;
+        encode.channels = channels;
+        encode.part_index = part_index;
+        encode.context = self.id;
+        encode.chunk = *cinfo;
+        Ok(encode)
     }
 
     /// Port of `exr_encoding_choose_default_routines` (src/lib/OpenEXRCore/encoding.c:144-172
@@ -564,16 +563,22 @@ impl Context {
     /// Port of `exr_encoding_destroy` (src/lib/OpenEXRCore/encoding.c:387-426 @ v3.5.5): frees
     /// the pipeline's buffers and resets it.
     pub fn encoding_destroy(&self, encode: &mut EncodePipeline) -> Result<(), Error> {
-        // the buffers go back to the thread's pool, where upstream frees them
-        let old = std::mem::take(encode);
-        recycle(old.packed_buffer);
-        recycle_aliased(old.compressed_buffer);
-        recycle_aliased(old.packed_sample_count_table);
-        recycle(old.sample_count_table);
-        recycle(old.scratch_buffer_1);
-        recycle(old.scratch_buffer_2);
-        crate::coding::recycle_channels(old.channels);
+        *encode = EncodePipeline::default();
         Ok(())
+    }
+}
+
+/// A pipeline's buffers go back to the thread's pool, where upstream frees them, whoever lets go
+/// of it and however (as `DecodePipeline`'s do).
+impl Drop for EncodePipeline {
+    fn drop(&mut self) {
+        recycle(self.packed_buffer.take());
+        recycle_aliased(std::mem::take(&mut self.compressed_buffer));
+        recycle_aliased(std::mem::take(&mut self.packed_sample_count_table));
+        recycle(self.sample_count_table.take());
+        recycle(self.scratch_buffer_1.take());
+        recycle(self.scratch_buffer_2.take());
+        crate::coding::recycle_channels(std::mem::take(&mut self.channels));
     }
 }
 

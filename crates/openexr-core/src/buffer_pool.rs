@@ -386,4 +386,30 @@ mod tests {
             live.drain(..).for_each(give_back);
         }
     }
+
+    /// A pipeline dropped without `decoding_destroy` or `encoding_destroy` gives its buffers back
+    /// too: they do not stay counted in use, and the next pipeline takes them again.
+    #[test]
+    fn a_dropped_pipelines_buffers_come_back() {
+        // (a thread of its own: its pool starts empty)
+        std::thread::spawn(|| {
+            let n = 1 << 20;
+            let in_use = || u8::with_pool(|p| p.in_use).unwrap();
+            let mut decode = crate::decoding::DecodePipeline::default();
+            decode.packed_buffer = Some(reused(n).unwrap());
+            decode.scratch_buffer_1 = Some(reused(n).unwrap());
+            assert!(in_use() >= 2 * n);
+            drop(decode);
+            assert_eq!(in_use(), 0);
+            let mut encode = crate::encoding::EncodePipeline::default();
+            encode.packed_buffer = Some(reused(n).unwrap());
+            encode.scratch_buffer_1 = Some(reused(n).unwrap());
+            assert_eq!(u8::with_pool(|p| p.idle.len()), Some(0));
+            drop(encode);
+            assert_eq!(in_use(), 0);
+            assert_eq!(u8::with_pool(|p| p.idle.len()), Some(2));
+        })
+        .join()
+        .unwrap();
+    }
 }

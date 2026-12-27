@@ -261,6 +261,7 @@ fn decode_deep_zstd_tile(
     let rv = f.decoding_run(0, &mut decoder, &mut []);
     f.decoding_destroy(&mut decoder)
         .expect("exr_decoding_destroy");
+    drop(decoder); // (it borrows the context, which upstream's only points at)
     f.finish().expect("exr_finish");
 
     let _ = std::fs::remove_file(&fn_);

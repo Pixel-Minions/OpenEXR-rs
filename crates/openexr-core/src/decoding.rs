@@ -512,14 +512,13 @@ impl Context {
         }
 
         let channels = internal_coding_fill_channel_info(cinfo, part);
-        Ok(DecodePipeline {
-            channel_count: channels.len() as i16,
-            channels,
-            part_index,
-            context: Some(self),
-            chunk: *cinfo,
-            ..DecodePipeline::default()
-        })
+        let mut decode = DecodePipeline::default();
+        decode.channel_count = channels.len() as i16;
+        decode.channels = channels;
+        decode.part_index = part_index;
+        decode.context = Some(self);
+        decode.chunk = *cinfo;
+        Ok(decode)
     }
 
     /// Whether `decode` was initialized for this context and part.
@@ -950,11 +949,19 @@ impl Context {
     /// Port of `exr_decoding_destroy` (src/lib/OpenEXRCore/decoding.c:715-783 @ v3.5.5): frees
     /// the pipeline's buffers and resets it.
     pub fn decoding_destroy(&self, decode: &mut DecodePipeline<'_>) -> Result<(), Error> {
-        // the buffers go back to the thread's pool, where upstream frees them
-        recycle_buffers(decode);
-        crate::coding::recycle_channels(std::mem::take(&mut decode.channels));
         *decode = DecodePipeline::default();
         Ok(())
+    }
+}
+
+/// A pipeline's buffers go back to the thread's pool, where upstream frees them, whoever lets go
+/// of it and however ([`Context::decoding_destroy`], an error, or the end of its owner): one the
+/// pool never saw again would stay counted among those in use, and the pool would keep no other
+/// in its place.
+impl Drop for DecodePipeline<'_> {
+    fn drop(&mut self) {
+        recycle_buffers(self);
+        crate::coding::recycle_channels(std::mem::take(&mut self.channels));
     }
 }
 
