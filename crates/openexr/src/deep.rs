@@ -422,8 +422,8 @@ impl<'f> InputPart<'f> {
     /// Decodes one deep chunk: its sample counts into `counts` (without `fb`), or its
     /// samples into `fb`, the chunk's first kept pixel at `at`. Port of
     /// `ScanLineProcess::run_decode`, `update_pointers`, `run_fill` and `copy_sample_count`
-    /// (src/lib/OpenEXR/ImfDeepScanLineInputFile.cpp:784-1058 @ v3.5.3) and of the same in
-    /// `TileProcess` (src/lib/OpenEXR/ImfDeepTiledInputFile.cpp:1006-1245 @ v3.5.3), which
+    /// (src/lib/OpenEXR/ImfDeepScanLineInputFile.cpp:784-1058 @ v3.5.5) and of the same in
+    /// `TileProcess` (src/lib/OpenEXR/ImfDeepTiledInputFile.cpp:1006-1245 @ v3.5.5), which
     /// differ only in where a chunk starts; the samples' pass checks the chunk's counts
     /// against `fb`'s where C++ copies them over its count slice.
     #[allow(clippy::too_many_arguments)]

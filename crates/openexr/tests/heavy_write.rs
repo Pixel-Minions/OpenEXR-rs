@@ -7,7 +7,7 @@
 //! `oracle/write_images.py` writes images in every compression and many layouts, and keeps
 //! the pixels each was written from (`raw/`). Each image's headers are read through the API,
 //! its pixels taken from those arrays (a subsampled channel's are the array's first values,
-//! as the binding hands them over: PyOpenEXR.cpp:891-987 @ v3.5.3), and the file written
+//! as the binding hands them over: PyOpenEXR.cpp:891-988 @ v3.5.5), and the file written
 //! through the API as the binding writes it (every line of a scanline part in one call,
 //! `writePixels (height)`; every tile of a tiled part's level 0, `writeTiles`) must be the
 //! wheel's file.

@@ -322,7 +322,7 @@ fn half_to_float_buffer_f16c(out: &mut [u8], inp: &[u8]) {
 }
 
 /// `unpack_16bit_3chan` and `unpack_16bit_4chan` (src/lib/OpenEXRCore/unpack.c:497-545,
-/// 875-929 @ v3.5.3): each channel at its own pointer with its own pixel and line strides.
+/// 888-942 @ v3.5.5): each channel at its own pointer with its own pixel and line strides.
 fn nchan16(decode: &DecodePipeline<'_>, outs: &mut [&mut [u8]], n: usize) -> Result<(), Error> {
     let src = decode.unpacked();
     {
@@ -400,7 +400,7 @@ fn nchan16(decode: &DecodePipeline<'_>, outs: &mut [&mut [u8]], n: usize) -> Res
     Ok(())
 }
 
-/// `unpack_16bit` and `unpack_32bit` (src/lib/OpenEXRCore/unpack.c:933-1077 @ v3.5.3): every
+/// `unpack_16bit` and `unpack_32bit` (src/lib/OpenEXRCore/unpack.c:946-1090 @ v3.5.5): every
 /// channel of one size `bpc`, each at its own pointer and strides; the source skips
 /// `user_line_begin_skip` lines of every channel, and the output starts at line 0.
 fn same_size(decode: &DecodePipeline<'_>, outs: &mut [&mut [u8]], bpc: usize) -> Result<(), Error> {
@@ -518,7 +518,7 @@ routine!(
     unpack_half_to_float_3chan_planar, |d, o| planar(d, o, 3, Conv::HalfToFloat)
 );
 routine!(
-    /// Port of `unpack_16bit_3chan` (src/lib/OpenEXRCore/unpack.c:497-545 @ v3.5.3).
+    /// Port of `unpack_16bit_3chan` (src/lib/OpenEXRCore/unpack.c:510-558 @ v3.5.5).
     unpack_16bit_3chan, |d, o| nchan16(d, o, 3)
 );
 routine!(
@@ -549,15 +549,15 @@ routine!(
     unpack_half_to_float_4chan_planar, |d, o| planar(d, o, 4, Conv::HalfToFloat)
 );
 routine!(
-    /// Port of `unpack_16bit_4chan` (src/lib/OpenEXRCore/unpack.c:875-929 @ v3.5.3).
+    /// Port of `unpack_16bit_4chan` (src/lib/OpenEXRCore/unpack.c:888-942 @ v3.5.5).
     unpack_16bit_4chan, |d, o| nchan16(d, o, 4)
 );
 routine!(
-    /// Port of `unpack_16bit` (src/lib/OpenEXRCore/unpack.c:933-1002 @ v3.5.3).
+    /// Port of `unpack_16bit` (src/lib/OpenEXRCore/unpack.c:946-1015 @ v3.5.5).
     unpack_16bit, |d, o| same_size(d, o, 2)
 );
 routine!(
-    /// Port of `unpack_32bit` (src/lib/OpenEXRCore/unpack.c:1007-1077 @ v3.5.3).
+    /// Port of `unpack_32bit` (src/lib/OpenEXRCore/unpack.c:1020-1090 @ v3.5.5).
     unpack_32bit, |d, o| same_size(d, o, 4)
 );
 

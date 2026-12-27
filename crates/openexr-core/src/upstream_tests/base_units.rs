@@ -11,8 +11,8 @@ use crate::*;
 /// `COMP_MAJ`, `COMP_MIN`, `COMP_PATCH`, `COMP_EXTRA`: what upstream's test build compiles in
 /// (src/test/OpenEXRCoreTest/CMakeLists.txt:31-36 @ v3.5.5), from
 /// src/lib/OpenEXRCore/openexr_version.h:11-13 and the default empty release type
-/// (CMakeLists.txt:32) @ v3.5.3.
-const COMP: (i32, i32, i32, &str) = (3, 5, 3, "");
+/// (CMakeLists.txt:32) @ v3.5.5.
+const COMP: (i32, i32, i32, &str) = (3, 5, 5, "");
 
 /// Port of `testBase` (src/test/OpenEXRCoreTest/base_units.cpp:29-70) @ v3.5.5.
 #[test]

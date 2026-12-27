@@ -8,8 +8,8 @@
 pub const OPENEXR_VERSION_MAJOR: i32 = 3;
 /// `OPENEXR_VERSION_MINOR` (src/lib/OpenEXRCore/openexr_version.h:12 @ v3.5.5).
 pub const OPENEXR_VERSION_MINOR: i32 = 5;
-/// `OPENEXR_VERSION_PATCH` (src/lib/OpenEXRCore/openexr_version.h:13 @ v3.5.3).
-pub const OPENEXR_VERSION_PATCH: i32 = 3;
+/// `OPENEXR_VERSION_PATCH` (src/lib/OpenEXRCore/openexr_version.h:13 @ v3.5.5).
+pub const OPENEXR_VERSION_PATCH: i32 = 5;
 
 /// `OPENEXR_VERSION_EXTRA` (cmake/OpenEXRConfig.h.in:76-78 @ v3.5.5): the CMake cache variable
 /// `OPENEXR_VERSION_RELEASE_TYPE`, empty by default (CMakeLists.txt:32 @ v3.5.5) and in the

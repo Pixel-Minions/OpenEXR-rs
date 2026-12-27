@@ -121,7 +121,7 @@ impl Image {
     }
 
     /// Writes the image to `writer` with `options`, as the wheel's `OpenEXR.File.write`
-    /// writes it (PyOpenEXR.cpp:891-987, 1121-1200 @ v3.5.3): a scanline part's lines in one
+    /// writes it (PyOpenEXR.cpp:891-988, 1136-1215 @ v3.5.5): a scanline part's lines in one
     /// call, a tiled part's level 0 tiles in one call, a deep part's lines in one call or
     /// its tiles one at a time, row by row; and gives the writer back. `name` is the file
     /// name Core's messages give. An image holds level 0 alone: a part of several levels
