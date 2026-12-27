@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = "==3.13.*"
 
 [[package]]
@@ -14,7 +14,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "numpy", specifier = "==2.3.5" },
-    { name = "openexr", specifier = "==3.5.3" },
+    { name = "openexr", specifier = "==3.5.5" },
 ]
 
 [[package]]
@@ -49,20 +49,20 @@ wheels = [
 
 [[package]]
 name = "openexr"
-version = "3.5.3"
+version = "3.5.5"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "numpy" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/1a/a2/6d5c5041298623ed80240e064c1894386ae7d2f63c2475d6352aad39757d/openexr-3.5.3.tar.gz", hash = "sha256:5645cc5493802832860a715ceb621139b44ee867084cec1501a2b8685e40d88a", size = 26285773, upload-time = "2026-10-31T15:17:16.548Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/fb/45/cdb862fc0ef17b4157bf7875bd3da254e0917afed5cd23a1590954b60039/openexr-3.5.5.tar.gz", hash = "sha256:af45cfbd6aedfbceedcbcb1bd5f1dd238750abbed7b648dfeab87328e8792105", size = 26316487, upload-time = "2026-11-23T01:16:03.429Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/4a/b6/5e2671f35b9351e61905d32928071b6c7bdf4978768eead3494cef0dc764/openexr-3.5.3-cp313-cp313-macosx_10_15_universal2.whl", hash = "sha256:f5dab8c6b45532db5aa55181c48a93ef16501d64de3fd1d12c73f93792c70db8", size = 2877165, upload-time = "2026-10-31T15:16:33.329Z" },
-    { url = "https://files.pythonhosted.org/packages/0f/48/cd4ba5349ff05cb4fb8cc294b286fc194ff3ac86c0160aca7c4a594ce01c/openexr-3.5.3-cp313-cp313-macosx_10_15_x86_64.whl", hash = "sha256:ce52f9ab9f0a9503cc329ecfc2d1e348e393d9410d07145229b5514f6b06a621", size = 1551127, upload-time = "2026-10-31T15:16:35.384Z" },
-    { url = "https://files.pythonhosted.org/packages/fd/69/18a5afc150a4bd7c0d1d8d1e2fff43f932a2aac14796f672901091086a80/openexr-3.5.3-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:2dde224419817fc7b8ca58fbff8b89cadb63ef0782b59a828730e8fa64d08d6a", size = 1352921, upload-time = "2026-10-31T15:16:36.861Z" },
-    { url = "https://files.pythonhosted.org/packages/0a/2f/c4401c81e98cc9da9ad56bc08f69354b67e264b151c81aef3bc163e638a8/openexr-3.5.3-cp313-cp313-manylinux_2_28_aarch64.whl", hash = "sha256:783659c89bb84679c290919213b5ac36b9dfbd058caff6306c9afae9fea571ea", size = 1583227, upload-time = "2026-10-31T15:16:38.543Z" },
-    { url = "https://files.pythonhosted.org/packages/77/4b/eb83c64c3fd1d4e6c938735d336727b35b6699d3aa23109f3272e0f3f3e3/openexr-3.5.3-cp313-cp313-manylinux_2_28_x86_64.whl", hash = "sha256:0f1c9790e2b57dbbcde9f74d1788e18cb627333066101d63bbfc6be091ff24fa", size = 1773632, upload-time = "2026-10-31T15:16:40.124Z" },
-    { url = "https://files.pythonhosted.org/packages/23/f4/5df8ab625ef90bc95ce56dc24d31a569e914c2f481bfc64290b157cc8703/openexr-3.5.3-cp313-cp313-musllinux_1_2_aarch64.whl", hash = "sha256:1d479fd1c8b572a40dcc2ec32f4b46d841bfd3092e61ddfc245bfbe5aa5ffd50", size = 2600540, upload-time = "2026-10-31T15:16:41.683Z" },
-    { url = "https://files.pythonhosted.org/packages/99/47/ab79807ebbdd17e4c4df4a63be3e62d8bf12bbe3e31126eca12c051154cd/openexr-3.5.3-cp313-cp313-musllinux_1_2_x86_64.whl", hash = "sha256:1ad870f1bb3d3ed885174c7b853d65a05ff1883b62ff35109a6a534e9c4aa9bb", size = 2812365, upload-time = "2026-10-31T15:16:43.401Z" },
-    { url = "https://files.pythonhosted.org/packages/27/5c/dd093e8a7263465741213200d8e5218d0427ad0ce6294292b2a6c296daca/openexr-3.5.3-cp313-cp313-win_amd64.whl", hash = "sha256:885609f0329669336b24a22d9124d3cd3659dfdcafdc36d79a5ed8239c5f447c", size = 1178968, upload-time = "2026-10-31T15:16:45Z" },
-    { url = "https://files.pythonhosted.org/packages/19/fd/eb8a5647fc8ce42dbb56a3b45367dcefd9694e28bd94334e2128e5adf4c2/openexr-3.5.3-cp313-cp313-win_arm64.whl", hash = "sha256:69dac12c6413417a562d81279e920d7d798f018c555d166fbaecef38913e67bb", size = 1263852, upload-time = "2026-10-31T15:16:46.65Z" },
+    { url = "https://files.pythonhosted.org/packages/53/c3/4d8eb3259bfd792cc42b987e0f2dfdacb6b6b0e70b2c70baf8ac8d394f42/openexr-3.5.5-cp313-cp313-macosx_10_15_universal2.whl", hash = "sha256:8367fd4a56e604708d0de45feeacaaafb99932729c2d217942446a049fa0ebd3", size = 2883453, upload-time = "2026-11-23T01:15:25.693Z" },
+    { url = "https://files.pythonhosted.org/packages/45/62/d3472d194e62016586cb988305a89d2f4a06ce60ec61c24456a4501ca83e/openexr-3.5.5-cp313-cp313-macosx_10_15_x86_64.whl", hash = "sha256:0c16257e66b9795ab849ab2978a66e1631c034665b617b6270b828ab6dac2b65", size = 1558111, upload-time = "2026-11-23T01:15:27.47Z" },
+    { url = "https://files.pythonhosted.org/packages/e2/23/3f71e0aa73da4481b7983d49923b6e4594b275359c1f39aa4350fd9005b5/openexr-3.5.5-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:917a3058a8bceeaf7fbc41f7316829fd6cdd81d34144a9334e76436a0524f608", size = 1354497, upload-time = "2026-11-23T01:15:28.83Z" },
+    { url = "https://files.pythonhosted.org/packages/38/c4/a18a6d242389a331949769963be35e56a0e195ef373f9dd9b58967c996cc/openexr-3.5.5-cp313-cp313-manylinux_2_28_aarch64.whl", hash = "sha256:d9878e5d3e474a5d40db199daceff88577d4c7ea8bad8f17be3903fabfa76c05", size = 1593078, upload-time = "2026-11-23T01:15:30.049Z" },
+    { url = "https://files.pythonhosted.org/packages/96/34/b7b4315706846861767f3e4551d374b548adc9629a24712143bac028c9c1/openexr-3.5.5-cp313-cp313-manylinux_2_28_x86_64.whl", hash = "sha256:a3b3d14960efd59188a0a6226f871753faa75ddd139a806a3e2bf9192f985d90", size = 1786887, upload-time = "2026-11-23T01:15:31.462Z" },
+    { url = "https://files.pythonhosted.org/packages/1b/23/3fe6dc97938f82d136ab60b8956b99905cc67072362518c5490ddc862eaf/openexr-3.5.5-cp313-cp313-musllinux_1_2_aarch64.whl", hash = "sha256:75ed808cad1a79cd0386086b8d8d2f4639e423e7c04e9cc2471f826f1cb39d3a", size = 2607986, upload-time = "2026-11-23T01:15:32.919Z" },
+    { url = "https://files.pythonhosted.org/packages/eb/0c/f56305f5355ab0b442480bc9b31c98e4f388cecdc143028451a0e2f713e5/openexr-3.5.5-cp313-cp313-musllinux_1_2_x86_64.whl", hash = "sha256:775da506f55a7b962916b84bca6e5d0441b75df754398faecfc7a9758f720bb9", size = 2826234, upload-time = "2026-11-23T01:15:34.381Z" },
+    { url = "https://files.pythonhosted.org/packages/a9/2a/be8672080b9d4ade440d90c143bc0d81de83b5a9941de47de24fbaac6a90/openexr-3.5.5-cp313-cp313-win_amd64.whl", hash = "sha256:40117ef696ee337d7d370822fc2ab7f056374f781332f873654a56881df93dd5", size = 1174000, upload-time = "2026-11-23T01:15:35.719Z" },
+    { url = "https://files.pythonhosted.org/packages/81/87/7959fd0f4eebb808e352e43dc7ff0befa2aa804f0292bd1a7de0844e6008/openexr-3.5.5-cp313-cp313-win_arm64.whl", hash = "sha256:d2af6c89e0cfd56d650cab629eae0f275fc9a65aa8ee0bdf38cab53a150182a2", size = 1257756, upload-time = "2026-11-23T01:15:37.115Z" },
 ]

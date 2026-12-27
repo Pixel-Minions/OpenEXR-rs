@@ -282,10 +282,16 @@ fn contains_word(s: &str, word: &str) -> bool {
     })
 }
 
-/// Upstream's 73 Core tests: the `define_openexrcore_tests` list.
+/// Upstream's Core tests: the `define_openexrcore_tests` list, and the `TEST` entries of the
+/// test program's `main.cpp`, which can hold a test the list leaves out (3.5.5's
+/// `testDeepScanlineZeroSampleCountLeader`: ctest never runs it).
 fn upstream_test_names(root: &Path) -> Result<BTreeSet<String>, String> {
-    let path = root.join("upstream/openexr/src/test/OpenEXRCoreTest/CMakeLists.txt");
-    let text = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let dir = root.join("upstream/openexr/src/test/OpenEXRCoreTest");
+    let read = |name: &str| {
+        let path = dir.join(name);
+        fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))
+    };
+    let text = read("CMakeLists.txt")?;
     let start = text
         .find("define_openexrcore_tests(")
         .ok_or("no define_openexrcore_tests list in OpenEXRCoreTest/CMakeLists.txt")?;
@@ -293,7 +299,17 @@ fn upstream_test_names(root: &Path) -> Result<BTreeSet<String>, String> {
     let end = body
         .find(')')
         .ok_or("unterminated define_openexrcore_tests list")?;
-    Ok(body[..end].split_whitespace().map(str::to_owned).collect())
+    let mut names: BTreeSet<String> = body[..end].split_whitespace().map(str::to_owned).collect();
+    for line in read("main.cpp")?.lines() {
+        if let Some((name, _)) = line
+            .trim()
+            .strip_prefix("TEST (")
+            .and_then(|l| l.split_once(','))
+        {
+            names.insert(name.to_owned());
+        }
+    }
+    Ok(names)
 }
 
 /// Checks each `Port of `name` (path:a-b ... @ tag)` in the file. A marker in front of a

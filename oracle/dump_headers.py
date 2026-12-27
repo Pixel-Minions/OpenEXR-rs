@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: BSD-3-Clause
 # Copyright Contributors to the OpenEXR Project.
-"""Dumps every part's header, as the official openexr==3.5.3 wheel's `OpenEXR.File` reads it.
+"""Dumps every part's header, as the official openexr==3.5.5 wheel's `OpenEXR.File` reads it.
 
   uv run --project oracle python -I oracle/dump_headers.py <image> <out.tsv>
   uv run --project oracle python -I oracle/dump_headers.py --many <list.txt> <out dir>

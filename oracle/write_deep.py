@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: BSD-3-Clause
 # Copyright Contributors to the OpenEXR Project.
-"""Deep files written by the official openexr==3.5.3 wheel, standing in for the C++ generators
+"""Deep files written by the official openexr==3.5.5 wheel, standing in for the C++ generators
 of upstream's deep tests (src/test/OpenEXRCoreTest/deep.cpp, generateRandomScanFile and
 generateRandomTileFile @ v3.5.3).
 

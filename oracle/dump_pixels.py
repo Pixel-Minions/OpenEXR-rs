@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: BSD-3-Clause
 # Copyright Contributors to the OpenEXR Project.
-"""Dumps every channel of every part of an image, as the official openexr==3.5.3 wheel reads it.
+"""Dumps every channel of every part of an image, as the official openexr==3.5.5 wheel reads it.
 
   uv run --project oracle python -I oracle/dump_pixels.py <image> <out-dir>
   uv run --project oracle python -I oracle/dump_pixels.py --many <list.txt> <out-dir>

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: BSD-3-Clause
 # Copyright Contributors to the OpenEXR Project.
-"""Writes small images with the official openexr==3.5.3 wheel, in many channel layouts, for
+"""Writes small images with the official openexr==3.5.5 wheel, in many channel layouts, for
 the heavy-tier decode checks.
 
   uv run --project oracle python -I oracle/write_images.py <out-dir> <compression> ...

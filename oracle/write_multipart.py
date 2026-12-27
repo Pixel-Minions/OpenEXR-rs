@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: BSD-3-Clause
 # Copyright Contributors to the OpenEXR Project.
-"""Writes multipart images with the official openexr==3.5.3 wheel, uncompressed, for the heavy
+"""Writes multipart images with the official openexr==3.5.5 wheel, uncompressed, for the heavy
 tier's comparison of the multipart headers Core writes alone with Core's own (the source-built
 harness, PLAN.md O1).
 

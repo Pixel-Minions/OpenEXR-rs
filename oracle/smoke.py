@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: BSD-3-Clause
 # Copyright Contributors to the OpenEXR Project.
-"""Smoke check of the oracle: the official openexr==3.5.3 wheel reads and writes files here, and
+"""Smoke check of the oracle: the official openexr==3.5.5 wheel reads and writes files here, and
 pixels come back bit for bit where the format is lossless.
 
   uv run --project oracle python -I oracle/smoke.py <out-dir> [<image> ...]

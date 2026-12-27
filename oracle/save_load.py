@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: BSD-3-Clause
 # Copyright Contributors to the OpenEXR Project.
 """The C++ half of upstream's compression tests (src/test/OpenEXRCoreTest/compression.cpp,
-saveCPP and loadCPP @ v3.5.3), done by the official openexr==3.5.3 wheel.
+saveCPP and loadCPP @ v3.5.3), done by the official openexr==3.5.5 wheel.
 
   uv run --project oracle python -I oracle/save_load.py <dir> <cpp.exr> <core.exr> \\
       <tiled 0|1> <xs> <ys> <compression> <fw> <fh> <dwx> <dwy> [linear]

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: BSD-3-Clause
 # Copyright Contributors to the OpenEXR Project.
 """The source-built Core harness's acceptance (PLAN.md O1): it is used only where it reproduces
-the official openexr==3.5.3 wheel, and this check is what shows that it does.
+the official openexr==3.5.5 wheel, and this check is what shows that it does.
 
   uv run --project oracle python -I oracle/native_accept.py <core_harness> <work-dir> [<compression> ...]
 

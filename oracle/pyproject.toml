@@ -5,7 +5,7 @@ description = "Reference outputs from the official OpenEXR wheel, for OpenEXR-rs
 # Python 3.13, as in OpenColorIO-rs's oracle (VFX Reference Platform CY2027).
 requires-python = "==3.13.*"
 dependencies = [
-    "openexr==3.5.3",
+    "openexr==3.5.5",
     "numpy==2.3.5",
 ]
 

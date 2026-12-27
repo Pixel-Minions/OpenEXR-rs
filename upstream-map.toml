@@ -7,8 +7,8 @@
 # Scope today: OpenEXRCore, its tests, and the libraries vendored into it (PLAN.md §4).
 
 [upstream]
-tag = "v3.5.3"
-commit = "3950290530c4fd4776667d0dc4d65a9d003eb936"
+tag = "v3.5.5"
+commit = "486e238dd28ba6fed22528005b05f9f15bef0cc0"
 
 [[file]]
 path = "external/OpenJPH/CMakeLists.txt"
@@ -2174,3 +2174,9 @@ kind = "test-data"
 status = "done"
 target = "crates/openexr-core/src/upstream_tests/read.rs"
 note = "read by the ported tests (read.cpp's), and by the heavy tier"
+
+[[file]]
+path = "src/test/OpenEXRCoreTest/check_vendored_symbols.cmake"
+kind = "build"
+status = "n/a"
+note = "build system"

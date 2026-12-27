@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: BSD-3-Clause
 # Copyright Contributors to the OpenEXR Project.
 """The source-built Core harness's acceptance for messages (PLAN.md O1): Core's own error text,
-as the official openexr==3.5.3 wheel prints it, must be printed the same by the harness.
+as the official openexr==3.5.5 wheel prints it, must be printed the same by the harness.
 
   uv run --project oracle python -I oracle/native_accept_messages.py <core_harness> [--damage <dir>] <file-or-dir> ...
 

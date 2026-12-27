@@ -4,7 +4,7 @@
 */
 
 /*
- * The source-built Core harness (PLAN.md O1, owner 2026-11-07): OpenEXRCore 3.5.3 itself,
+ * The source-built Core harness (PLAN.md O1, owner 2026-11-07): OpenEXRCore 3.5.5 itself,
  * built from the pinned submodule with the wheel's settings (oracle/native/CMakeLists.txt),
  * driven through its public C API only. It reports what Core does and computes nothing.
  * The wheel stays the authority: the harness is used only for what the wheel can't reach,
