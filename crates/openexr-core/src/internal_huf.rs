@@ -16,6 +16,7 @@ use crate::buffer_pool::Kept;
 use crate::cfmt::Arg;
 use crate::context::{Context, Error};
 use crate::errors::ErrorCode;
+use crate::internal_huf_quick::QuickHuf;
 
 /// Port of `HUF_ENCBITS` (src/lib/OpenEXRCore/internal_huf.c:18 @ v3.5.5): literal (value) bit
 /// length.
@@ -38,7 +39,7 @@ const LONGEST_LONG_RUN: u64 = 255 + SHORTEST_LONG_RUN;
 
 /// Port of `MAX_CODE_LEN` (src/lib/OpenEXRCore/internal_huf.c:1043 @ v3.5.5): the longest
 /// compressed code length that ImfHuf supports (58 bits).
-const MAX_CODE_LEN: usize = 58;
+pub(crate) const MAX_CODE_LEN: usize = 58;
 /// Port of `TABLE_LOOKUP_BITS` (src/lib/OpenEXRCore/internal_huf.c:1050 @ v3.5.5): the number of
 /// bits in the fast decoder's acceleration table.
 const TABLE_LOOKUP_BITS: usize = 12;
@@ -99,26 +100,26 @@ struct FastHufDecoderLayout {
 }
 
 /// Port of `FastHufDecoder` (src/lib/OpenEXRCore/internal_huf.c:1084-1130 @ v3.5.5).
-struct FastHufDecoder {
+pub(crate) struct FastHufDecoder {
     /// RLE symbol written by the encoder. This could be 65536, so beware when you use shorts
     /// to hold things.
-    rle_symbol: i32,
+    pub(crate) rle_symbol: i32,
     /// Number of symbols in the codebook.
-    num_symbols: u32,
+    pub(crate) num_symbols: u32,
     /// Minimum code length, in bits.
     min_code_length: u8,
     /// Maximum code length, in bits.
-    max_code_length: u8,
+    pub(crate) max_code_length: u8,
     /// Maps Ids to symbols. Ids are a symbol ordering sorted first in terms of code length,
     /// and by code within the same length. Ids run from 0 to mNumSymbols-1.
-    id_to_symbol: Kept<u32>,
+    pub(crate) id_to_symbol: Kept<u32>,
     /// The 'left justified base' table, with a sentinel terminator.
-    lj_base: [u64; MAX_CODE_LEN + 1 + 1],
+    pub(crate) lj_base: [u64; MAX_CODE_LEN + 1 + 1],
     /// The 'left justified' offset constants, by code length.
-    lj_offset: [u64; MAX_CODE_LEN + 1],
-    table_symbol: Kept<i32>,
-    table_code_len: Kept<u8>,
-    table_min: u64,
+    pub(crate) lj_offset: [u64; MAX_CODE_LEN + 1],
+    pub(crate) table_symbol: Kept<i32>,
+    pub(crate) table_code_len: Kept<u8>,
+    pub(crate) table_min: u64,
 }
 
 /// Port of `internal_exr_huf_compress_spare_bytes` (src/lib/OpenEXRCore/internal_huf.c:1823-1832
@@ -1313,10 +1314,37 @@ impl FastHufDecoder {
         num_src_bits: u64,
         dst: &mut [u16],
     ) -> Result<(), Error> {
-        let mut at = FastHufPosition::new(input, src, num_src_bits);
         let all = dst.len();
+        // the same values sooner, unless there is anything wrong (docs/improvements.md, I-42)
+        if let Some(mut quick) = QuickHuf::new(self, src, num_src_bits)
+            && quick.decode_until(self, input, dst, all).is_some()
+        {
+            return Ok(());
+        }
+        let mut at = FastHufPosition::new(input, src, num_src_bits);
         self.decode_until(ctxt, input, &mut at, dst, all)?;
         at.finish(ctxt)
+    }
+
+    /// The symbol and the length of the code at the front of `buffer`, found as
+    /// [`Self::decode_until`] finds it; `None` when there is none.
+    #[inline]
+    pub(crate) fn code_at(&self, buffer: u64) -> Option<(u32, usize)> {
+        if self.table_min <= buffer {
+            let i = (buffer >> INDEX_BIT_SHIFT) as usize;
+            let len = usize::from(self.table_code_len[i]);
+            return (len > 0).then_some((self.table_symbol[i] as u32, len));
+        }
+        let mut cl = TABLE_LOOKUP_BITS + 1;
+        // sentinel zero can never be greater than buffer
+        while self.lj_base[cl] > buffer {
+            cl += 1;
+        }
+        if cl > usize::from(self.max_code_length) {
+            return None;
+        }
+        let id = self.lj_offset[cl].wrapping_add(buffer >> (64 - cl));
+        (id < u64::from(self.num_symbols)).then(|| (self.id_to_symbol[id as usize], cl))
     }
 
     /// The loop of `fasthuf_decode`, from `at` until `dst` holds at least `until` values (a run
@@ -1531,6 +1559,8 @@ pub(crate) struct HufValues<'a> {
     input: &'a [u8],
     /// The fast decoder and its place in the stream; `None` once every value is decoded.
     fast: Option<(FastHufDecoder, FastHufPosition)>,
+    /// The decoder for a stream with nothing wrong so far, ahead of that one.
+    quick: Option<QuickHuf>,
     values: Kept<u16>,
     have: usize,
 }
@@ -1546,6 +1576,7 @@ impl<'a> HufValues<'a> {
         let mut all = HufValues {
             input: compressed,
             fast: None,
+            quick: None,
             values: Kept::reused_of(n, bound),
             have: n,
         };
@@ -1566,6 +1597,7 @@ impl<'a> HufValues<'a> {
             if ptr as u64 + bytes > compressed.len() as u64 {
                 return Err(bare(ErrorCode::OutOfMemory));
             }
+            all.quick = QuickHuf::new(&fhd, ptr, n_bits);
             all.fast = Some((fhd, FastHufPosition::new(compressed, ptr, n_bits)));
             all.have = 0;
         } else {
@@ -1580,6 +1612,7 @@ impl<'a> HufValues<'a> {
         HufValues {
             input: &[],
             fast: None,
+            quick: None,
             have: values.len(),
             values,
         }
@@ -1590,6 +1623,17 @@ impl<'a> HufValues<'a> {
         if n > self.have
             && let Some((fhd, at)) = &mut self.fast
         {
+            if let Some(quick) = &mut self.quick {
+                if let Some(()) = quick.decode_until(fhd, self.input, &mut self.values, n) {
+                    self.have = quick.have;
+                    if self.have == self.values.len() {
+                        self.fast = None;
+                    }
+                    return Ok(&self.values[..self.have]);
+                }
+                // (`at` is at the start: the same values again, up to what is wrong)
+                self.quick = None;
+            }
             fhd.decode_until(None, self.input, at, &mut self.values, n)?;
             self.have = at.dst_idx as usize;
             if self.have == self.values.len() {
@@ -1864,6 +1908,7 @@ mod tests {
             assert_eq!(back, input, "{} samples", input.len());
         }
     }
+
     /// Values with frequencies of many shapes: few or many symbols, even, steep (long codes),
     /// in runs, at both ends of the range as wavelets give them.
     fn values(rng: &mut openexr_testkit::probe::Rng, shape: usize, n: usize) -> Vec<u16> {
@@ -1876,7 +1921,7 @@ mod tests {
                 2 => 1 << (r.trailing_zeros() % 16),
                 3 => (r.trailing_zeros() as u16).wrapping_sub(8).wrapping_mul(7),
                 4 => ((r as u8 as i16 - 128) * ((r >> 8) as u8 as i16 / 40)) as u16,
-                5 => 65535 - (r % 3) as u16 * 65535 / 2,
+                5 => [0, 32768, 65535][r as usize % 3],
                 6 => (r as u16) & (r >> 16) as u16 & (r >> 32) as u16,
                 _ => 9,
             };
@@ -1975,5 +2020,96 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// The quick decoder gives what the port of upstream's gives, all at once and in parts: for
+    /// streams as they should be, which it never gives up, and for damaged ones.
+    #[test]
+    fn the_quick_decoder_gives_upstreams_values() {
+        let mut rng = openexr_testkit::probe::Rng::new(13);
+        let (mut good, mut refused, mut other) = (0, 0, 0);
+        for shape in 0..160 {
+            let n = [300, 1500, 9000, 40_000][shape / 8 % 4];
+            let input = values(&mut rng, shape, n);
+            let mut out = vec![0u8; n * 4 + 65536 * 2];
+            let size = internal_huf_compress(&mut out, &input, u64::MAX).unwrap() as usize;
+            let stream = &out[..size];
+            if read_uint(&stream[12..]) <= 128 {
+                continue;
+            }
+            for damage in 0..12 {
+                let mut stream = stream.to_vec();
+                let mut n = n;
+                let bits = read_uint(&stream[12..]);
+                let at = 20 + rng.next_u64() as usize % (size - 20);
+                match damage {
+                    0..=2 => {}
+                    3 => write_uint(&mut stream[12..], bits - 1 - rng.next_u32() % 40),
+                    4 => n -= 1 + rng.next_u64() as usize % 40,
+                    5 => n += 1 + rng.next_u64() as usize % 40,
+                    6 => stream[size - 1 - at % 9] ^= 1 << (at % 8),
+                    _ => stream[at] ^= 1 << (rng.next_u32() % 8),
+                }
+                let bits = read_uint(&stream[12..]);
+                let (im, i_m) = (read_uint(&stream), read_uint(&stream[4..]));
+                let mut fhd = FastHufDecoder::new();
+                let (mut ptr, left) = (20, size as u64 - 20);
+                let read = fhd.initialize(None, &stream, &mut ptr, left, im, i_m, i_m as i32);
+                let bytes = u64::from(bits.div_ceil(8));
+                if read.is_err() || bits <= 128 || ptr as u64 + bytes > size as u64 {
+                    continue;
+                }
+
+                let mut want = vec![0u16; n];
+                let mut at = FastHufPosition::new(&stream, ptr, bits.into());
+                let ported = fhd
+                    .decode_until(None, &stream, &mut at, &mut want, n)
+                    .and_then(|()| at.finish(None))
+                    .map_err(|e| e.code);
+                let mut got = vec![0u16; n];
+                let quick = QuickHuf::new(&fhd, ptr, bits.into())
+                    .and_then(|mut q| q.decode_until(&fhd, &stream, &mut got, n));
+                match (&ported, quick) {
+                    (Ok(()), Some(())) => assert!(got == want, "shape {shape}, {damage}"),
+                    (Err(_), None) => refused += 1,
+                    (Err(e), Some(())) => panic!("shape {shape}, {damage}: {e:?} not seen"),
+                    (Ok(()), None) => other += 1,
+                }
+                if damage < 3 {
+                    assert!(ported.is_ok() && quick.is_some(), "shape {shape}");
+                    good += 1;
+                }
+                let mut got = vec![0u16; n];
+                let all = internal_huf_decompress(None, &stream, &mut got, u64::MAX);
+                assert_eq!(all.map_err(|e| e.code), ported);
+
+                // in parts, as far as each is decoded
+                let mut at = FastHufPosition::new(&stream, ptr, bits.into());
+                let mut parts = HufValues::new(&stream, n, n).unwrap();
+                let mut to = 0;
+                while to < n {
+                    to = (to + 1 + rng.next_u64() as usize % (n / 3)).min(n);
+                    let ported = fhd
+                        .decode_until(None, &stream, &mut at, &mut want, to)
+                        .and_then(|()| if to == n { at.finish(None) } else { Ok(()) })
+                        .map_err(|e| e.code);
+                    match parts.first(to).map_err(|e| e.code) {
+                        Ok(got) => {
+                            assert_eq!(ported, Ok(()), "shape {shape}, {damage}");
+                            assert!(got[..to] == want[..to], "shape {shape}, {damage}");
+                        }
+                        Err(e) => {
+                            assert_eq!(ported, Err(e), "shape {shape}, {damage}");
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        // (how often each case came up, so that a change to the test can't empty it)
+        assert!(
+            good > 400 && refused > 200 && other > 200,
+            "{good} {refused} {other}"
+        );
     }
 }

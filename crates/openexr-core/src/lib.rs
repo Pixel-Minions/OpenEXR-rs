@@ -50,6 +50,7 @@ mod internal_ht;
 mod internal_ht_common;
 mod internal_ht_quality;
 mod internal_huf;
+mod internal_huf_quick;
 mod internal_piz;
 mod internal_pxr24;
 mod internal_rle;
