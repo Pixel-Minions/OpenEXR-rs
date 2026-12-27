@@ -637,3 +637,33 @@ two runs each, by turns):
 Slower than before is one row, `key00.red` of 64 channels: one of 60 channels that share a deflate
 stream. All of the stream is inflated and its checksum compared now, where `4e2cb02` stopped at
 the wanted channel and could return damaged pixels as good ones.
+
+**The safe API and the C++ library, Windows** (`scripts/bench_api.py 3`, ms summed over the three
+images, one thread on the left, 32 on the right):
+
+| Compression | Read C++ | Read API | Write C++ | Write API | Read C++ | Read API | Write C++ | Write API |
+|---|---|---|---|---|---|---|---|---|
+| NONE | 63.1 | 9.1 | 44.6 | 22.0 | 142.7 | 9.3 | 30.7 | 20.8 |
+| RLE | 110.7 | 41.5 | 101.6 | 67.5 | 20.6 | 10.7 | 28.7 | 13.2 |
+| ZIPS | 48.8 | 42.1 | 212.4 | 182.0 | 16.2 | 10.7 | 51.0 | 17.2 |
+| ZIP | 40.0 | 36.5 | 190.2 | 187.7 | 12.7 | 9.3 | 31.8 | 17.4 |
+| PIZ | 91.0 | 53.5 | 267.4 | 116.5 | 18.2 | 11.2 | 43.7 | 30.5 |
+| PXR24 | 42.3 | 35.4 | 165.5 | 165.7 | 10.0 | 9.9 | 23.9 | 16.2 |
+| B44 | 27.7 | 20.8 | 91.2 | 73.6 | 11.7 | 8.6 | 23.2 | 15.4 |
+| B44A | 23.7 | 16.1 | 89.7 | 67.3 | 10.4 | 8.1 | 21.0 | 14.1 |
+| DWAA | 64.0 | 38.5 | 649.9 | 564.6 | 13.2 | 10.8 | 53.4 | 43.8 |
+| DWAB | 66.5 | 33.5 | 411.6 | 337.1 | 19.8 | 14.1 | 124.7 | 104.5 |
+| HTJ2K256 | 69.5 | 62.0 | 153.6 | 78.3 | 32.1 | 24.3 | 52.2 | 30.7 |
+| HTJ2K32 | 70.3 | 66.3 | 203.2 | 84.0 | 40.4 | 20.1 | 39.3 | 26.6 |
+| LJ2K | 79.2 | 74.1 | 172.3 | 105.3 | 35.3 | 27.6 | 54.0 | 36.9 |
+| ZSTD | 64.2 | 35.6 | 207.8 | 177.3 | 15.7 | 9.8 | 24.2 | 17.6 |
+
+**Checks**, on `21064ea` (the documentation apart, the last commit):
+
+| Check | Windows | Rocky Linux 9 |
+|---|---|---|
+| `cargo xtask gate --full` | 457 tests pass, none ignored | the same |
+| `scripts/sde.sh`: Core's unit tests, `dwa_direct` (5 tests) and `heavy_decode` (4) | nhm: pass (127 unit tests; the 5 that compare an emulation with the CPU's own AVX or F16C instruction were left out, as Nehalem has neither) | hsw: pass (132) |
+
+snb and ivb were not run, nor each of nhm and hsw on the other platform: the new kernels ask only
+for AVX2, which nhm lacks and hsw has.
