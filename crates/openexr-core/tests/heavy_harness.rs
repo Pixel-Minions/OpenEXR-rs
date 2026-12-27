@@ -30,6 +30,7 @@ use openexr_core::context::{
     Context, DefaultWriteMode, EXR_CONTEXT_FLAG_SILENT_HEADER_PARSE, Error, ErrorReport,
     Initializer, default_error_line,
 };
+use openexr_core::decoding::Aliased;
 use openexr_core::openexr_attr::{Compression, LineOrder, PixelType, Storage, TileLevelMode};
 
 fn root() -> PathBuf {
@@ -688,6 +689,33 @@ fn port_recompress(
     dst.finish()
 }
 
+/// Whether Core's PXR24 stream `core` for a tile came out at exactly the tile's raw size, and
+/// `port`'s chunk is those raw bytes, `src`'s own tile's (D-18, W-17: upstream's stream reads
+/// back as raw data).
+fn raw_in_place_of_pxr24(src: &Context, p: i32, core: &[u8], port: &[u8], multi: bool) -> bool {
+    if src.get_storage(p).ok() != Some(Storage::TILED) {
+        return false;
+    }
+    let o = if multi { 4 } else { 0 };
+    let lead = o + 20;
+    if core.len() != port.len() || core[..lead] != port[..lead] {
+        return false;
+    }
+    let at = |k: usize| i32::from_le_bytes(core[o + 4 * k..o + 4 * k + 4].try_into().unwrap());
+    let ci = src
+        .read_tile_chunk_info(p, at(0), at(1), at(2), at(3))
+        .unwrap();
+    let mut d = src.decoding_initialize(p, &ci).unwrap();
+    src.decoding_choose_default_routines(p, &mut d).unwrap();
+    src.decoding_run(p, &mut d, &mut []).unwrap();
+    let raw = match &d.unpacked_buffer {
+        Aliased::Own(b) => &b[..],
+        Aliased::Packed => d.packed_buffer.as_deref().unwrap(),
+        Aliased::None => panic!("the tile was not decoded"),
+    };
+    port[lead..] == raw[..ci.unpacked_size as usize]
+}
+
 /// Whether the port opens `path` without a message, and it holds no deep part: a source both
 /// can rewrite.
 fn clean_source(path: &Path) -> bool {
@@ -867,8 +895,20 @@ fn files_written_by_core_alone_as_core_writes_them() {
                     if x == y {
                         continue;
                     }
-                    let bad: Vec<usize> = (0..x.len()).filter(|&i| x[i] != y[i]).collect();
-                    differing.push(format!("{what}: part {p}: chunks differ: {bad:?}"));
+                    let multi = src.get_count() > 1;
+                    let mut bad = Vec::new();
+                    for i in (0..x.len()).filter(|&i| x[i] != y[i]) {
+                        if comp == Compression::PXR24
+                            && raw_in_place_of_pxr24(&src, p as i32, &x[i], &y[i], multi)
+                        {
+                            deviations += 1; // D-18 (I-23): the port keeps the packed bytes
+                        } else {
+                            bad.push(i);
+                        }
+                    }
+                    if !bad.is_empty() {
+                        differing.push(format!("{what}: part {p}: chunks differ: {bad:?}"));
+                    }
                 }
             } else if a != b && !decreasing {
                 // only a decreasing-Y part may store the same chunks in another order (D-14)
