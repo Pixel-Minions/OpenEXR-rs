@@ -829,16 +829,22 @@ impl Context {
             Compression::DWAA | Compression::DWAB => chunk_bound(decode),
             _ => 0,
         });
-        // DWA straight into the caller's buffers where it can be (docs/improvements.md, I-37),
-        // reading only what the channels wanted need when the reading is not the caller's
+        // DWA and PIZ straight into the caller's buffers where they can be
+        // (docs/improvements.md, I-37 and I-44), reading only what the channels wanted need
+        // when the reading is not the caller's
+        let direct = match part.comp_type {
+            Compression::DWAA | Compression::DWAB => crate::internal_dwa_direct::decode_direct,
+            Compression::PIZ => crate::internal_piz_direct::decode_direct,
+            _ => |_: &mut DecodePipeline<'_>, _: &mut [&mut [u8]], _: bool| false,
+        };
         let reads = std::ptr::fn_addr_eq(read_fn, default_read_chunk as DecodeFn);
-        if reads && crate::internal_dwa_direct::decode_direct(decode, outs, true) {
+        if reads && direct(decode, outs, true) {
             return Ok(());
         }
         if let Err(e) = read_fn(decode, outs) {
             return Err(self.report_error(e.code, b"Unable to read pixel data block from context"));
         }
-        if !reads && crate::internal_dwa_direct::decode_direct(decode, outs, false) {
+        if !reads && direct(decode, outs, false) {
             return Ok(());
         }
 

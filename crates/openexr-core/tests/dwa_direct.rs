@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! DWA decoded straight into the caller's buffers (docs/improvements.md, I-37) against the port
-//! of upstream's stages, which a pipeline whose decompress stage is not the default one takes:
+//! DWA and PIZ decoded straight into the caller's buffers (docs/improvements.md, I-37 and I-44)
+//! against the port of upstream's stages, which a pipeline whose decompress stage is not the default one takes:
 //! the same bytes for any channels, types, layouts and lines, and the same refusals.
 
 use std::sync::{Arc, Mutex};
@@ -100,8 +100,11 @@ fn memory_writer(dwa_quality: f32) -> (Memory, Initializer) {
     (mem, init)
 }
 
-/// A DWA file of random size, window, channels and pixels.
-fn random_file(rng: &mut Rng) -> Vec<u8> {
+const DWA: [Compression; 2] = [Compression::DWAA, Compression::DWAB];
+const PIZ: [Compression; 2] = [Compression::PIZ; 2];
+
+/// A file of one of two compressions, of random size, window, channels and pixels.
+fn random_file(rng: &mut Rng, comps: [Compression; 2]) -> Vec<u8> {
     let (mem, init) = memory_writer([45.0, 0.0, 300.0][below(rng, 3)]);
     let mut f = Context::start_write(
         Some("memory"),
@@ -116,7 +119,7 @@ fn random_file(rng: &mut Rng) -> Vec<u8> {
         Storage::SCANLINE
     };
     f.add_part(Some("p"), storage).unwrap();
-    let comp = [Compression::DWAA, Compression::DWAB][below(rng, 2)];
+    let comp = comps[below(rng, 2)];
     let (w, h) = (1 + below(rng, 90) as i32, 1 + below(rng, 90) as i32);
     f.initialize_required_attr_simple(0, w, h, comp).unwrap();
     let sampled = !tiled && below(rng, 4) == 0;
@@ -380,12 +383,11 @@ fn decode(
 
 /// Every chunk of random files, in random layouts: the bytes of upstream's stages, and most of
 /// them straight to the buffers.
-#[test]
-fn any_layout_decodes_as_the_stages_do() {
-    let mut rng = Rng::new(0x6477_6120_0001);
+fn any_layout(comps: [Compression; 2], seed: u64, files: usize) {
+    let mut rng = Rng::new(seed);
     let (mut direct, mut all) = (0, 0);
-    for n in 0..150 {
-        let f = open(random_file(&mut rng)).unwrap();
+    for n in 0..files {
+        let f = open(random_file(&mut rng, comps)).unwrap();
         for cinfo in chunks(&f) {
             let chans = f.decoding_initialize(0, &cinfo).unwrap().channels.clone();
             for _ in 0..6 {
@@ -404,13 +406,14 @@ fn any_layout_decodes_as_the_stages_do() {
                 };
                 assert!(!want.unwrap(), "{}", what());
                 assert!(bytes == staged, "{}", what());
-                // sampled channels, one place for two and chunks stored raw take the stages
+                // sampled channels (any in the file, for PIZ), one place for two and chunks
+                // stored raw take the stages
                 let ours = cinfo.packed_size != cinfo.unpacked_size
                     && !l.clash
                     && chans
                         .iter()
                         .zip(&l.channels)
-                        .all(|(c, to)| to.is_none() || c.x_samples == 1);
+                        .all(|(c, to)| (to.is_none() && comps == DWA) || c.x_samples == 1);
                 assert_eq!(got.unwrap(), ours, "{}", what());
                 all += 1;
                 direct += u32::from(ours);
@@ -423,15 +426,24 @@ fn any_layout_decodes_as_the_stages_do() {
     );
 }
 
-/// Damaged chunks: the error of upstream's stages, or their bytes; the same always when every
-/// channel is wanted. Without it, damage only unwanted channels have goes unseen
-/// (docs/deviations.md, D-24).
 #[test]
-fn damage_is_refused_as_the_stages_refuse_it() {
-    let mut rng = Rng::new(0x6477_6120_0002);
+fn any_layout_decodes_as_the_stages_do() {
+    any_layout(DWA, 0x6477_6120_0001, 150);
+}
+
+#[test]
+fn any_layout_of_piz_decodes_as_the_stages_do() {
+    // (more files: small noisy chunks are stored raw)
+    any_layout(PIZ, 0x7069_7a20_0001, 300);
+}
+
+/// Damaged chunks: the error of upstream's stages, or their bytes; how many were refused, and
+/// how many refusals went unseen because no wanted channel needs what is damaged.
+fn damage(comps: [Compression; 2], seed: u64, files: usize) -> (u32, u32) {
+    let mut rng = Rng::new(seed);
     let (mut refused, mut unseen) = (0, 0);
-    for _ in 0..60 {
-        let file = random_file(&mut rng);
+    for _ in 0..files {
+        let file = random_file(&mut rng, comps);
         let whole = open(file.clone()).unwrap();
         for cinfo in chunks(&whole) {
             for _ in 0..12 {
@@ -455,6 +467,7 @@ fn damage_is_refused_as_the_stages_refuse_it() {
                     (Ok(_), Ok(_)) => assert!(bytes == staged, "{cinfo:?} {l:?}"),
                     (Err(a), Err(b)) => {
                         assert_eq!((a.code, a.message), (b.code, b.message));
+                        assert!(comps == DWA || bytes == staged, "{cinfo:?} {l:?}");
                         refused += 1;
                     }
                     (Err(e), Ok(_)) => {
@@ -466,7 +479,25 @@ fn damage_is_refused_as_the_stages_refuse_it() {
             }
         }
     }
+    (refused, unseen)
+}
+
+/// The same refusals always when every channel is wanted. Without it, damage only unwanted
+/// channels have goes unseen (docs/deviations.md, D-24).
+#[test]
+fn damage_is_refused_as_the_stages_refuse_it() {
+    let (refused, unseen) = damage(DWA, 0x6477_6120_0002, 60);
     assert!(refused > 100, "{refused} refused, {unseen} unseen");
+}
+
+/// Whichever channels are wanted, and with nothing written to the caller's buffers.
+#[test]
+fn damage_to_piz_is_refused_as_the_stages_refuse_it() {
+    let (refused, unseen) = damage(PIZ, 0x7069_7a20_0002, 200);
+    assert!(
+        refused > 100 && unseen == 0,
+        "{refused} refused, {unseen} unseen"
+    );
 }
 
 /// A DWAB file of `n` channels no rule names, noise in each, and a color set.

@@ -10,7 +10,7 @@
 //! of its own (an allocation detail), as large as upstream's. Pointers into them are indices.
 
 use crate::buffer_pool::Kept;
-use crate::context::Error;
+use crate::context::{Context, Error};
 use crate::decoding::DecodePipeline;
 use crate::encoding::{
     EXR_TRANSCODE_BUFFER_SCRATCH1, EncodePipeline, internal_encode_alloc_buffer,
@@ -29,6 +29,8 @@ const BITMAP_SIZE: usize = USHORT_RANGE >> 3;
 
 /// Port of `bitmapFromData` (src/lib/OpenEXRCore/internal_piz.c:21-52 @ v3.5.5): which values
 /// the data uses (zero is assumed), and the first and last non-zero bytes of the bitmap.
+/// (Marked a byte a value first: upstream sets bits, each waiting for the one before when they
+/// are neighbours; docs/improvements.md, I-43.)
 fn bitmap_from_data(
     data: &[u16],
     bitmap: &mut [u8],
@@ -38,69 +40,71 @@ fn bitmap_from_data(
     let mut mnnz = (BITMAP_SIZE - 1) as u16;
     let mut mxnz = 0u16;
 
-    bitmap[..BITMAP_SIZE].fill(0);
-
+    let mut used = Kept::<u8>::zeroed(USHORT_RANGE);
+    let marks: &mut [u8; USHORT_RANGE] = (&mut used[..]).try_into().expect("a byte a value");
     for &d in data {
-        bitmap[usize::from(d >> 3)] |= 1 << (d & 7);
+        marks[usize::from(d)] = 1;
     }
 
     // zero is not explicitly stored in the bitmap; we assume that the data always contain
     // zeroes
-    bitmap[0] &= !1;
+    marks[0] = 0;
 
-    for i in 0..BITMAP_SIZE as u16 {
-        if bitmap[usize::from(i)] != 0 {
-            if mnnz > i {
-                mnnz = i;
-            }
-            if mxnz < i {
-                mxnz = i;
-            }
+    for (i, (byte, of)) in bitmap.iter_mut().zip(marks.as_chunks::<8>().0).enumerate() {
+        // (the low bits of the eight bytes, gathered in the top one)
+        *byte = (u64::from_le_bytes(*of).wrapping_mul(0x0102_0408_1020_4080) >> 56) as u8;
+        if *byte != 0 {
+            mnnz = mnnz.min(i as u16);
+            mxnz = i as u16;
         }
     }
     *min_non_zero = mnnz;
     *max_non_zero = mxnz;
 }
 
-/// Port of `forwardLutFromBitmap` (src/lib/OpenEXRCore/internal_piz.c:54-68 @ v3.5.5): each
-/// used value's rank; returns the largest.
-fn forward_lut_from_bitmap(bitmap: &[u8], lut: &mut [u16]) -> u16 {
-    let mut k: u16 = 0;
-    for i in 0..USHORT_RANGE {
-        if i == 0 || (bitmap[i >> 3] & (1 << (i & 7))) != 0 {
-            lut[i] = k;
-            k = k.wrapping_add(1);
-        } else {
-            lut[i] = 0;
-        }
-    }
-    k.wrapping_sub(1)
-}
-
-/// Port of `reverseLutFromBitmap` (src/lib/OpenEXRCore/internal_piz.c:80-97 @ v3.5.5): the
-/// used values in order; returns the largest rank. (The bits of the bitmap that are set, 64 at a
-/// time, where upstream tests each: docs/improvements.md, I-43.)
-fn reverse_lut_from_bitmap(bitmap: &[u8], lut: &mut [u16]) -> u16 {
-    // zero is always there
-    lut[0] = 0;
-    let mut k = 1usize;
-    for (i, b) in bitmap[..BITMAP_SIZE].as_chunks::<8>().0.iter().enumerate() {
+/// The bits set in a bitmap of values, in order, without zero's.
+fn values_of(bitmap: &[u8]) -> impl Iterator<Item = u16> + '_ {
+    let words = bitmap[..BITMAP_SIZE].as_chunks::<8>().0;
+    words.iter().enumerate().flat_map(|(i, b)| {
         let mut bits = u64::from_le_bytes(*b);
         if i == 0 {
             bits &= !1;
         }
-        while bits != 0 {
-            lut[k] = (64 * i) as u16 + bits.trailing_zeros() as u16;
-            k += 1;
-            bits &= bits - 1;
-        }
+        std::iter::from_fn(move || {
+            let bit = bits.trailing_zeros();
+            bits &= bits.wrapping_sub(1);
+            (bit < 64).then_some((64 * i as u32 + bit) as u16)
+        })
+    })
+}
+
+/// Port of `forwardLutFromBitmap` (src/lib/OpenEXRCore/internal_piz.c:54-68 @ v3.5.5): each
+/// used value's rank; returns the largest. (Zero's is 0, and the values not used have none.)
+fn forward_lut_from_bitmap(bitmap: &[u8], lut: &mut [u16]) -> u16 {
+    lut[..USHORT_RANGE].fill(0);
+    let mut k: u16 = 0;
+    for v in values_of(bitmap) {
+        k += 1;
+        lut[usize::from(v)] = k;
     }
-    lut[k..USHORT_RANGE].fill(0);
-    (k - 1) as u16
+    k
+}
+
+/// Port of `reverseLutFromBitmap` (src/lib/OpenEXRCore/internal_piz.c:80-97 @ v3.5.5): the
+/// used values in order, zero always the first; returns the largest rank.
+fn reverse_lut_from_bitmap(bitmap: &[u8], lut: &mut [u16]) -> u16 {
+    lut[0] = 0;
+    let mut k: u16 = 0;
+    for v in values_of(bitmap) {
+        k += 1;
+        lut[usize::from(k)] = v;
+    }
+    lut[usize::from(k) + 1..USHORT_RANGE].fill(0);
+    k
 }
 
 /// Port of `applyLut` (src/lib/OpenEXRCore/internal_piz.c:99-116 @ v3.5.5).
-fn apply_lut(lut: &[u16], data: &mut [u16]) {
+fn apply_lut(lut: &[u16; USHORT_RANGE], data: &mut [u16]) {
     for d in data {
         *d = lut[usize::from(*d)];
     }
@@ -431,7 +435,7 @@ fn words(b: &[u8]) -> impl Iterator<Item = u16> + '_ {
 /// stored as it is.
 pub(crate) fn internal_exr_apply_piz(
     encode: &mut EncodePipeline,
-    ctxt: &crate::context::Context,
+    ctxt: &Context,
 ) -> Result<(), Error> {
     let huf_spare_bytes = internal_exr_huf_compress_spare_bytes();
     let packedbytes = encode.packed_bytes;
@@ -449,7 +453,7 @@ pub(crate) fn internal_exr_apply_piz(
     // zeroed, as new ones, from the thread's pool (speed only: docs/baseline.md)
     let mut scratch1 = Kept::<u16>::zeroed(unpacked / 2);
     let mut bitmap = Kept::<u8>::zeroed(BITMAP_SIZE);
-    let mut lut = Kept::<u16>::zeroed(USHORT_RANGE);
+    let mut lut = Kept::<u16>::reused(USHORT_RANGE);
 
     let bad = || Error::bare(ErrorCode::InvalidArgument);
     let packed = encode
@@ -504,7 +508,7 @@ pub(crate) fn internal_exr_apply_piz(
 
     let max_value = forward_lut_from_bitmap(&bitmap, &mut lut);
 
-    apply_lut(&lut, data);
+    apply_lut((&lut[..]).try_into().map_err(|_| bad())?, data);
 
     let crate::decoding::Aliased::Own(out) = &mut encode.compressed_buffer else {
         return Err(bad());
@@ -573,21 +577,25 @@ pub(crate) fn internal_exr_apply_piz(
     Ok(())
 }
 
-/// Port of `internal_exr_undo_piz` (src/lib/OpenEXRCore/internal_piz.c:625-786 @ v3.5.5): the
-/// PIZ decompressor of the decode pipeline, `src` into all of `out`.
-pub(crate) fn internal_exr_undo_piz(
-    decode: &mut DecodePipeline<'_>,
-    src: &[u8],
-    out: &mut [u8],
-) -> Result<(), Error> {
+/// A PIZ chunk's values as the Huffman decoder gives them: each channel's, one after another,
+/// before the wavelet and the table.
+pub(crate) struct Values {
+    pub(crate) words: Kept<u16>,
+    pub(crate) lut: Kept<u16>,
+    /// The largest rank in the table.
+    max_value: u16,
+}
+
+/// The first half of `internal_exr_undo_piz` (src/lib/OpenEXRCore/internal_piz.c:625-731
+/// @ v3.5.5): the `outsz / 2` values of `src`.
+pub(crate) fn read_values(ctxt: Option<&Context>, src: &[u8], outsz: u64) -> Result<Values, Error> {
     let packsz = src.len() as u64;
-    let outsz = out.len() as u64;
     let huf_spare_bytes = internal_exr_huf_decompress_spare_bytes();
     let corrupt = || Error::bare(ErrorCode::CorruptChunk);
 
-    // upstream's scratch buffer 1 holds outsz + hufSpareBytes bytes of words
-    // (what is read of it is written first, by the Huffman decoder or not at all)
-    let mut scratch1 = Kept::<u16>::reused(((outsz + huf_spare_bytes) / 2) as usize);
+    // (upstream's scratch buffer 1 holds the Huffman decoder's spare bytes as well; what is read
+    // of these is written first)
+    let mut words = Kept::<u16>::reused((outsz / 2) as usize);
     let mut bitmap = Kept::<u8>::zeroed(BITMAP_SIZE);
     let mut lut = Kept::<u16>::reused(USHORT_RANGE);
 
@@ -631,13 +639,44 @@ pub(crate) fn internal_exr_undo_piz(
         return Err(corrupt());
     }
 
-    let ctxt = decode.context;
     internal_huf_decompress(
         ctxt,
         &src[n_bytes as usize..(n_bytes + u64::from(hufbytes)) as usize],
-        &mut scratch1[..(outsz / 2) as usize],
+        &mut words,
         huf_spare_bytes,
     )?;
+
+    Ok(Values {
+        words,
+        lut,
+        max_value,
+    })
+}
+
+impl Values {
+    /// The values of the channel at `at`, `ny` lines of `nx` pixels of `wcount` values, as they
+    /// were before the wavelet; `None` when there are not as many.
+    pub(crate) fn undo_wavelet(&mut self, at: usize, nx: i32, ny: i32, wcount: i32) -> Option<()> {
+        decode_channel(self.words.get_mut(at..)?, nx, ny, wcount, self.max_value);
+        Some(())
+    }
+
+    /// The table, by rank.
+    pub(crate) fn table(&self) -> &[u16; USHORT_RANGE] {
+        self.lut[..].try_into().expect("a value a rank")
+    }
+}
+
+/// Port of `internal_exr_undo_piz` (src/lib/OpenEXRCore/internal_piz.c:625-786 @ v3.5.5): the
+/// PIZ decompressor of the decode pipeline, `src` into all of `out`.
+pub(crate) fn internal_exr_undo_piz(
+    decode: &mut DecodePipeline<'_>,
+    src: &[u8],
+    out: &mut [u8],
+) -> Result<(), Error> {
+    let outsz = out.len() as u64;
+    let corrupt = || Error::bare(ErrorCode::CorruptChunk);
+    let mut values = read_values(decode.context, src, outsz)?;
 
     // Wavelet decoding
     let mut wavbuf = 0usize;
@@ -648,13 +687,15 @@ pub(crate) fn internal_exr_undo_piz(
         if wcount > 0 && nx > i32::MAX / wcount {
             return Err(corrupt());
         }
-        decode_channel(&mut scratch1[wavbuf..], nx, ny, wcount, max_value);
+        values
+            .undo_wavelet(wavbuf, nx, ny, wcount)
+            .ok_or_else(corrupt)?;
         wavbuf += (nx as u64 * ny as u64 * wcount as u64) as usize;
     }
 
     // Expand the pixel data to their original range, and rearrange it into the format expected
     // by the caller. (upstream does the first for all of the data, then the second)
-    let lut: &[u16; USHORT_RANGE] = lut[..].try_into().map_err(|_| corrupt())?;
+    let lut = values.table();
     let mut n_out: u64 = 0;
     for y in 0..decode.chunk.height {
         let cury = y.wrapping_add(decode.chunk.start_y);
@@ -685,7 +726,8 @@ pub(crate) fn internal_exr_undo_piz(
             let dst = out
                 .get_mut(n_out as usize..(n_out + nb) as usize)
                 .ok_or_else(corrupt)?;
-            let words = scratch1
+            let words = values
+                .words
                 .get(tmp / 2..(tmp + nb as usize) / 2)
                 .ok_or_else(corrupt)?;
             for (d, w) in dst.as_chunks_mut::<2>().0.iter_mut().zip(words) {

@@ -23,6 +23,7 @@ use crate::buffer_pool::Kept;
 use crate::chunk_info::ChunkInfo;
 use crate::coding::CodingChannelInfo;
 use crate::compression::{uncompress_buffer, uncompress_chunk};
+use crate::context::Context;
 use crate::decoding::{
     Aliased, DecodeFn, DecodePipeline, EXR_DECODE_SAMPLE_DATA_ONLY, chunk_bound,
 };
@@ -66,17 +67,17 @@ const NATURAL: [u8; 64] = {
 /// Where a wanted channel's samples go: line `y` of the chunk starts at byte `start + y * line`
 /// of buffer `buffer`.
 #[derive(Debug, Clone, Copy)]
-struct Dest {
-    buffer: usize,
-    start: i64,
-    step: i64,
-    line: i64,
-    user_type: u16,
+pub(crate) struct Dest {
+    pub(crate) buffer: usize,
+    pub(crate) start: i64,
+    pub(crate) step: i64,
+    pub(crate) line: i64,
+    pub(crate) user_type: u16,
     elem: i64,
 }
 
 impl Dest {
-    fn at(&self, y: usize) -> i64 {
+    pub(crate) fn at(&self, y: usize) -> i64 {
         self.start + y as i64 * self.line
     }
 
@@ -188,17 +189,31 @@ fn dests(
     Some(dests)
 }
 
-/// [`decode_direct`]'s work: `None` as soon as anything is not as it expects.
-fn run(decode: &DecodePipeline<'_>, outs: &mut [&mut [u8]], read: bool) -> Option<()> {
+/// What a pipeline whose chunk can go straight to the caller's buffers says of them.
+pub(crate) struct Places<'c> {
+    pub(crate) ctxt: &'c Context,
+    /// The chunk's width, and the lines kept: the first, and the one past the last.
+    pub(crate) w: usize,
+    pub(crate) rows: (usize, usize),
+    /// The wanted channels' places, by channel.
+    pub(crate) dests: Vec<Option<Dest>>,
+}
+
+/// The [`Places`] of a pipeline all of whose stages are Core's own, for a chunk of a flat part
+/// of one of the compressions `of` that was compressed; `None` for any other.
+pub(crate) fn places<'c>(
+    decode: &DecodePipeline<'c>,
+    outs: &[&mut [u8]],
+    of: &[Compression],
+) -> Option<Places<'c>> {
     let ctxt = decode.context?;
     let part = ctxt.parts.get(usize::try_from(decode.part_index).ok()?)?;
     let chunk = &decode.chunk;
-    let unpack = decode.unpack_and_convert_fn?;
-    if !(part.comp_type == Compression::DWAA || part.comp_type == Compression::DWAB)
+    if !of.contains(&part.comp_type)
         || part.storage_mode == Storage::DEEP_SCANLINE
         || part.storage_mode == Storage::DEEP_TILED
         || !std::ptr::fn_addr_eq(decode.decompress_fn?, uncompress_chunk as DecodeFn)
-        || !is_default_unpack(unpack)
+        || !is_default_unpack(decode.unpack_and_convert_fn?)
         || decode.realloc_nonimage_data_fn.is_some()
         || decode.packed_sample_count_table.is_some()
         || decode.decode_flags & EXR_DECODE_SAMPLE_DATA_ONLY != 0
@@ -220,6 +235,23 @@ fn run(decode: &DecodePipeline<'_>, outs: &mut [&mut [u8]], read: bool) -> Optio
     if dests.iter().all(Option::is_none) {
         return None;
     }
+    Some(Places {
+        ctxt,
+        w,
+        rows,
+        dests,
+    })
+}
+
+/// [`decode_direct`]'s work: `None` as soon as anything is not as it expects.
+fn run(decode: &DecodePipeline<'_>, outs: &mut [&mut [u8]], read: bool) -> Option<()> {
+    let Places {
+        ctxt,
+        w,
+        rows,
+        dests,
+    } = places(decode, outs, &[Compression::DWAA, Compression::DWAB])?;
+    let chunk = &decode.chunk;
 
     // the counters, rules, classes and sizes, checked as upstream checks them
     let mut packed = if read {
@@ -255,13 +287,7 @@ fn run(decode: &DecodePipeline<'_>, outs: &mut [&mut [u8]], read: bool) -> Optio
     let scheme = |c: usize| dwa.channel_data[c].compression;
     let wanted = |s: CompressorScheme| (0..dests.len()).any(|c| wanted[c] && scheme(c) == s);
 
-    let mut out = Out {
-        outs,
-        w,
-        rows,
-        planar_half_to_float: is_planar_half_to_float(unpack),
-        line: Kept::reused(4 * w),
-    };
+    let mut out = Out::new(decode, outs, w, rows)?;
 
     let mut at = planes(&dwa);
     let planar = Planar {
@@ -761,8 +787,8 @@ impl Planar {
 }
 
 /// The caller's buffers.
-struct Out<'o, 'b> {
-    outs: &'o mut [&'b mut [u8]],
+pub(crate) struct Out<'o, 'b> {
+    pub(crate) outs: &'o mut [&'b mut [u8]],
     w: usize,
     /// The lines kept, first and past the last.
     rows: (usize, usize),
@@ -771,10 +797,31 @@ struct Out<'o, 'b> {
     line: Kept<u8>,
 }
 
-impl Out<'_, '_> {
+impl<'o, 'b> Out<'o, 'b> {
+    pub(crate) fn new(
+        decode: &DecodePipeline<'_>,
+        outs: &'o mut [&'b mut [u8]],
+        w: usize,
+        rows: (usize, usize),
+    ) -> Option<Out<'o, 'b>> {
+        Some(Out {
+            outs,
+            w,
+            rows,
+            planar_half_to_float: is_planar_half_to_float(decode.unpack_and_convert_fn?),
+            line: Kept::reused(4 * w),
+        })
+    }
+
     /// Stores line `y` of a channel, `bytes` as the unpacked buffer holds it, converted as the
     /// unpack routines convert it.
-    fn store(&mut self, to: &Dest, y: usize, data_type: u16, bytes: &[u8]) -> Option<()> {
+    pub(crate) fn store(
+        &mut self,
+        to: &Dest,
+        y: usize,
+        data_type: u16,
+        bytes: &[u8],
+    ) -> Option<()> {
         if self.planar_half_to_float && data_type == HALF && to.user_type == FLOAT {
             let at = usize::try_from(to.at(y)).ok()?;
             half_to_float_buffer(
@@ -1110,7 +1157,7 @@ fn store_rgba(px: &mut [u8], [r, g, b]: [&[u16]; 3], a: &[u8], t: &[u16; 65536])
 
 /// A line of halves, `S` bytes a pixel, through the table; the bytes past the blue one are the
 /// caller's.
-fn store_rgb<const S: usize>(px: &mut [u8], [r, g, b]: [&[u16]; 3], t: &[u16; 65536]) {
+pub(crate) fn store_rgb<const S: usize>(px: &mut [u8], [r, g, b]: [&[u16]; 3], t: &[u16; 65536]) {
     for (((o, &r), &g), &b) in px.chunks_mut(S).zip(r).zip(g).zip(b) {
         let v = u64::from(t[usize::from(r)])
             | u64::from(t[usize::from(g)]) << 16

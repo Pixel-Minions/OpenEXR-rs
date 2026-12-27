@@ -184,7 +184,12 @@ fn codec(c: Compression, planes: &[Plane], width: u64, packed: u64, unpacked: u6
 
 /// The Huffman decoder's tables.
 fn huffman_tables() -> u64 {
-    pooled(&[4 * 65537]).saturating_add(pooled(&[4 << 12]))
+    // (and the quick decoder's: steps by 12 and by 16 bits, and pairs)
+    sum([
+        pooled(&[4 * 65537]),
+        pooled(&[4 << 12]),
+        (4 << 10) + (64 << 10) + (16 << 10),
+    ])
 }
 
 /// What OpenJPH's decoder holds for a stream of blocks of 128 by 32 samples, the wavelet's
