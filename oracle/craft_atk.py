@@ -5,6 +5,7 @@ reversible kernel (an ATK marker segment, JPEG 2000 Part 2), for the heavy-tier 
 of OpenJPH's reversible lifting with any ATK-Eatk, ATK-Batk and ATK-Aatk.
 
   uv run --project oracle python -I oracle/craft_atk.py <in.exr> <out.exr> <e,b,a>...
+  uv run --project oracle python -I oracle/craft_atk.py <in.exr> <out.exr> nlt0
 
 Each <e,b,a> is one lifting step: ATK-Eatk (0 to 255), ATK-Batk and ATK-Aatk (-32768 to
 32767), in the order of the segment's steps (OpenJPH's `lifting_step` d[0], d[1], ...; its
@@ -15,6 +16,10 @@ and COD's (and any COC's) wavelet kernel set to it. The chunk's size grows by th
 length and the offset table is rewritten; a chunk stored raw (no codestream) is copied as it
 is. Nothing else changes: the image decodes with the given kernel instead of the one its
 coefficients were coded with, which is what the checks need.
+
+`nlt0` instead gives each unsigned component an NLT segment of type 0, "no nonlinearity"
+(JPEG 2000 Part 2, A.3.10), before the first tile, and SIZ the capabilities that go with it
+(Rsiz bits 15 and 9): the same image, said another way (upstream's issue #2931).
 
 This script writes inputs; it reports nothing and computes no expected values.
 """
@@ -88,23 +93,48 @@ def recode(cs, steps):
     return bytes(out)
 
 
+def disable_nlt(cs):
+    """The codestream `cs` with an NLT segment of type 0 for each unsigned component."""
+    if cs[:4] != b"\xff\x4f\xff\x51":
+        raise ValueError("no SOC and SIZ")
+    out = bytearray(cs)
+    # SIZ at 2: its Rsiz at 6, Csiz at 40, then 3 bytes a component (Ssiz XRsiz YRsiz)
+    struct.pack_into(">H", out, 6, struct.unpack_from(">H", cs, 6)[0] | 0x8200)
+    csiz = struct.unpack_from(">H", cs, 40)[0]
+    depths = [cs[42 + 3 * c] for c in range(csiz)]
+    segments = b"".join(
+        struct.pack(">HHHBB", 0xFF76, 6, c, ssiz, 0) for c, ssiz in enumerate(depths) if ssiz < 0x80
+    )
+    pos = 2
+    while struct.unpack_from(">H", cs, pos)[0] != 0xFF90:  # SOT: the main header ends
+        pos += 2 + struct.unpack_from(">H", cs, pos + 2)[0]
+    return bytes(out[:pos]) + segments + cs[pos:] if segments else None
+
+
 def recode_chunk(payload, steps):
-    """A chunk's HTJ2K payload with the ATK segment, or None when it holds no codestream."""
+    """A chunk's HTJ2K payload with the segments added, or None when none are to be."""
     if len(payload) < 6:
         return None
     payload_sz = struct.unpack_from(">I", payload, 2)[0]
     header_sz = 6 + payload_sz
     if payload[header_sz : header_sz + 2] != b"\xff\x4f":
         return None
-    return payload[:header_sz] + recode(payload[header_sz:], steps)
+    if steps is None:
+        cs = disable_nlt(payload[header_sz:])
+    else:
+        cs = recode(payload[header_sz:], steps)
+    return cs and payload[:header_sz] + cs
 
 
 def main():
     if len(sys.argv) < 4:
         sys.exit(__doc__)
     src, dst = sys.argv[1], sys.argv[2]
-    steps = [tuple(int(v) for v in s.split(",")) for s in sys.argv[3:]]
-    for e, b, a in steps:
+    if sys.argv[3:] == ["nlt0"]:
+        steps = None
+    else:
+        steps = [tuple(int(v) for v in s.split(",")) for s in sys.argv[3:]]
+    for e, b, a in steps or []:
         if not (0 <= e <= 255 and -32768 <= b <= 32767 and -32768 <= a <= 32767):
             sys.exit(f"step out of range: {e},{b},{a}")
     data = open(src, "rb").read()
@@ -124,7 +154,7 @@ def main():
             recoded += 1
         chunks.append(data[off : off + lead - 4] + struct.pack("<i", len(payload)) + payload)
     if recoded == 0:
-        sys.exit("no chunk holds a codestream")
+        sys.exit("no chunk holds a codestream to change")
     out = bytearray(data[:table])
     pos = first
     new_offsets = []
