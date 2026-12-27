@@ -298,3 +298,45 @@ fn test_deep_zstd_valid_sample_counts() {
         decode_deep_zstd_tile(&tempdir, counts, EXR_DECODE_SAMPLE_COUNTS_AS_INDIVIDUAL).is_ok()
     );
 }
+
+/// Port of `testDeepScanlineZeroSampleCountLeader` (src/test/OpenEXRCoreTest/deep.cpp:641-690) @ v3.5.5.
+/// The file is written by the wheel.
+///
+/// A compressed deep *scanline* chunk must not declare a zero-length sample count table
+/// (`ddata[0] == 0`) together with a non-zero packed/unpacked size, as the tiled leader's
+/// reader already checks.
+#[cfg(feature = "heavy")]
+#[test]
+fn test_deep_scanline_zero_sample_count_leader() {
+    let tempdir = make_temp_dir();
+    let fn_ = format!("{tempdir}deepscanzerotable.exr");
+    generate(&fn_, false, 3, "ZIPS_COMPRESSION", 1);
+
+    // Every generated scanline carries at least one sample per pixel, so the middle chunk's
+    // leader has non-zero sample-count-table / packed / unpacked sizes. Record the file
+    // position of its ddata[0] field, which the leader stores as the first of three int64
+    // values immediately before sample_count_data_offset.
+    let target_y = MIN_Y + HEIGHT / 2;
+    let f = Context::start_read(Some(&fn_), cinit()).expect("exr_start_read");
+    let cinfo = f.read_scanline_chunk_info(0, target_y).expect("chunk info");
+    assert!(cinfo.sample_count_table_size > 0);
+    assert!(cinfo.unpacked_size > 0);
+    let leader_pos = (cinfo.sample_count_data_offset - 3 * 8) as usize;
+    f.finish().expect("exr_finish");
+
+    // Overwrite ddata[0] with zero, leaving the packed/unpacked sizes intact.
+    let mut bytes = std::fs::read(&fn_).expect("the file");
+    bytes[leader_pos..leader_pos + 8].fill(0);
+    std::fs::write(&fn_, &bytes).expect("the damaged file");
+
+    // The corrupt leader must be rejected at parse time.
+    let f = Context::start_read(Some(&fn_), cinit()).expect("exr_start_read");
+    let rv = f.read_scanline_chunk_info(0, target_y);
+    f.finish().expect("exr_finish");
+    let _ = std::fs::remove_file(&fn_);
+
+    assert_eq!(
+        rv.expect_err("the leader is refused").code,
+        ErrorCode::BadChunkLeader
+    );
+}

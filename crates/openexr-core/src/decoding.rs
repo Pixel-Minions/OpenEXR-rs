@@ -698,7 +698,7 @@ impl Context {
         rv
     }
 
-    /// Port of `exr_decoding_run` (src/lib/OpenEXRCore/decoding.c:563-711 @ v3.5.3): reads,
+    /// Port of `exr_decoding_run` (src/lib/OpenEXRCore/decoding.c:563-711 @ v3.5.5): reads,
     /// decompresses and unpacks the chunk into `outs`, the buffers the channels name.
     pub fn decoding_run(
         &self,
@@ -752,15 +752,14 @@ impl Context {
 
         if part.storage_mode == Storage::DEEP_SCANLINE || part.storage_mode == Storage::DEEP_TILED {
             if part.comp_type != Compression::NONE
-                && decode.packed_sample_count_table.is_none()
+                && decode.chunk.sample_count_table_size == 0
                 && decode.sample_count_table != Aliased::None
             {
-                // A compressed deep chunk declared a zero-length (absent) packed sample-count
-                // table, so decompress_data() above was never invoked and
-                // decode->sample_count_table, which was allocated to hold the full
-                // decompressed table, was left uninitialized. Treat an absent table as
-                // all-zero sample counts instead of reading uninitialized heap memory in
-                // unpack_sample_table().
+                // A compressed deep chunk declared a zero-length packed sample-count table, so
+                // decompress_data() above was a no-op and decode->sample_count_table was left
+                // holding whatever the buffer contained: either freshly-allocated memory or the
+                // previous chunk's counts, because decode->packed_sample_count_table still points
+                // at the prior chunk's table. Treat an absent table as all-zero sample counts.
                 decode.sample_counts_mut().fill(0);
             } else if part.comp_type == Compression::NONE
                 && matches!(decode.sample_count_table, Aliased::Own(_))

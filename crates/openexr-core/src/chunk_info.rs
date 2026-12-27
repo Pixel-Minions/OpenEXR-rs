@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! The chunk info half of `chunk.c` (src/lib/OpenEXRCore/chunk.c:676-1514 @ v3.5.3):
+//! The chunk info half of `chunk.c` (src/lib/OpenEXRCore/chunk.c:676-1517 @ v3.5.5):
 //! `exr_chunk_info_t`, `exr_read_scanline_chunk_info` and `exr_read_tile_chunk_info`.
 //!
 //! C's `exr_chunk_info_t*` out-argument becomes the return value. Upstream fills it as it
@@ -87,8 +87,8 @@ impl Context {
         self.part_ref(part_index)
     }
 
-    /// Port of `exr_read_scanline_chunk_info` (src/lib/OpenEXRCore/chunk.c:853-1137
-    /// @ v3.5.3): the chunk holding scanline `y`, from the chunk table and the chunk's leader.
+    /// Port of `exr_read_scanline_chunk_info` (src/lib/OpenEXRCore/chunk.c:853-1138
+    /// @ v3.5.5): the chunk holding scanline `y`, from the chunk table and the chunk's leader.
     pub fn read_scanline_chunk_info(&self, part_index: i32, y: i32) -> Result<ChunkInfo, Error> {
         let part = self.part_read_only(part_index)?;
         let mut cinfo = ChunkInfo::default();
@@ -199,21 +199,24 @@ impl Context {
                 *d = i64::from_le_bytes(*b);
             }
 
-            if ddata[0] < 0 || ddata[0] > i64::from(i32::MAX) {
+            if ddata[0] < 0
+                || ddata[0] > i64::from(i32::MAX)
+                || (ddata[0] == 0 && (ddata[1] != 0 || ddata[2] != 0))
+            {
                 return Err(self.print_error(
                     ErrorCode::BadChunkLeader,
                     "Preparing to read scanline %d (chunk %d), found corrupt leader: invalid sample table size %lld",
                     &[y.into(), cidx.into(), Arg::I64(ddata[0])],
                 ));
             }
-            if ddata[1] < 0 || ddata[1] > i64::from(i32::MAX) {
+            if ddata[1] < 0 || ddata[1] > i64::from(i32::MAX) || (ddata[1] == 0 && ddata[2] != 0) {
                 return Err(self.print_error(
                     ErrorCode::BadChunkLeader,
                     "Preparing to read scanline %d (chunk %d), found corrupt leader: invalid packed data size %lld",
                     &[y.into(), cidx.into(), Arg::I64(ddata[1])],
                 ));
             }
-            if ddata[2] < 0 || ddata[2] > i64::from(i32::MAX) {
+            if ddata[2] < 0 || ddata[2] > i64::from(i32::MAX) || (ddata[2] == 0 && ddata[1] != 0) {
                 return Err(self.print_error(
                     ErrorCode::BadChunkLeader,
                     "Preparing to read scanline %d (chunk %d), found corrupt leader: unsupported unpacked data size %lld",

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! The write half of `chunk.c` (src/lib/OpenEXRCore/chunk.c:639-675, 704-849, 1676-2428
-//! @ v3.5.3): `alloc_chunk_table`, `exr_chunk_default_initialize`, the chunk info and chunk
+//! The write half of `chunk.c` (src/lib/OpenEXRCore/chunk.c:639-675, 704-849, 1679-2427
+//! @ v3.5.5): `alloc_chunk_table`, `exr_chunk_default_initialize`, the chunk info and chunk
 //! writes, and `internal_validate_next_chunk`.
 //!
 //! A chunk's bytes are slices; `None` stands for upstream's NULL pointer. The messages that
@@ -337,9 +337,7 @@ impl Context {
         Ok(cinfo)
     }
 
-    /// Port of `exr_write_tile_chunk_info` (src/lib/OpenEXRCore/chunk.c:1960-2064 @ v3.5.3): a
-    /// tile of a level above 0 is clipped to the level, as the read side does
-    /// (docs/improvements.md, I-21).
+    /// Port of `exr_write_tile_chunk_info` (src/lib/OpenEXRCore/chunk.c:1963-2062 @ v3.5.5).
     pub fn write_tile_chunk_info(
         &self,
         part_index: i32,
@@ -359,28 +357,24 @@ impl Context {
             unreachable!("checked by validate_and_compute_tile_chunk_off")
         };
 
-        // Upstream clips the last tiles of a level against the data window, the size of level 0,
-        // so a tile of a smaller level keeps the whole tile size; the port clips against the
-        // level's size, as exr_read_tile_chunk_info does (chunk.c:1180-1196 @ v3.5.5), a
-        // deviation (docs/improvements.md, I-21). Level 0 gives the same sizes both ways.
-        let mut tilew = tiledesc.x_size as i32;
-        let dend = i64::from(part.tile_level_tile_size_x[levelx as usize]);
-        let mut tend = i64::from(tilew) * i64::from(tilex + 1);
-        if tend > dend {
-            tend -= dend;
-            if tend < i64::from(tilew) {
-                tilew -= tend as i32;
-            }
+        let level_w = part.tile_level_tile_size_x[levelx as usize];
+        let level_h = part.tile_level_tile_size_y[levely as usize];
+        let mut tilew = level_w;
+        if tiledesc.x_size < tilew as u32 {
+            tilew = tiledesc.x_size as i32;
+        }
+        let mut tileh = level_h;
+        if tiledesc.y_size < tileh as u32 {
+            tileh = tiledesc.y_size as i32;
         }
 
-        let mut tileh = tiledesc.y_size as i32;
-        let dend = i64::from(part.tile_level_tile_size_y[levely as usize]);
-        let mut tend = i64::from(tileh) * i64::from(tiley + 1);
-        if tend > dend {
-            tend -= dend;
-            if tend < i64::from(tileh) {
-                tileh -= tend as i32;
-            }
+        let left = i64::from(tilex) * i64::from(tilew);
+        if left + i64::from(tilew) > i64::from(level_w) {
+            tilew = (i64::from(level_w) - left) as i32;
+        }
+        let top = i64::from(tiley) * i64::from(tileh);
+        if top + i64::from(tileh) > i64::from(level_h) {
+            tileh = (i64::from(level_h) - top) as i32;
         }
 
         let mut cinfo = ChunkInfo {

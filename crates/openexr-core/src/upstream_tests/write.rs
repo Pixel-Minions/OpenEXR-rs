@@ -502,9 +502,89 @@ fn test_update_meta() {}
 #[test]
 fn test_write_scans() {}
 
-/// Port of `testWriteTiles` (src/test/OpenEXRCoreTest/write.cpp:1467-1554) @ v3.5.3.
+/// Port of `testWriteTileChunkInfo` (src/test/OpenEXRCoreTest/write.cpp:1468-1524 @ v3.5.5):
+/// edge tiles must be clipped to the requested level, including levels smaller than the
+/// nominal tile size. Tile coordinates are independent of the data window origin.
+fn check_write_tile_chunk_info(mode: TileLevelMode, rounding: TileRoundMode, offset: i32) {
+    let tempdir = make_temp_dir();
+    let fn_ = format!("{tempdir}tile_chunk_info.exr");
+    let round_down = rounding == TileRoundMode::ROUND_DOWN;
+    let sizes = [6, 3, if round_down { 1 } else { 2 }, 1];
+    let levels = if mode == TileLevelMode::ONE_LEVEL {
+        1
+    } else if round_down {
+        3
+    } else {
+        4
+    };
+    let dw = Box2i {
+        min: V2i {
+            x: -offset,
+            y: offset,
+        },
+        max: V2i {
+            x: 5 - offset,
+            y: 5 + offset,
+        },
+    };
+
+    let mut f = start_write(&fn_);
+    let partidx = f.add_part(Some("tiles"), Storage::TILED).unwrap();
+    f.initialize_required_attr_simple(partidx, 6, 6, Compression::ZIP)
+        .unwrap();
+    f.set_data_window(partidx, Some(&dw)).unwrap();
+    f.add_channel(
+        partidx,
+        Some("U"),
+        PixelType::UINT,
+        PerceptualTreatment::LOGARITHMIC,
+        1,
+        1,
+    )
+    .unwrap();
+    f.set_tile_descriptor(partidx, 2, 2, mode, rounding)
+        .unwrap();
+    f.write_header().unwrap();
+
+    for ly in 0..levels {
+        for lx in 0..levels {
+            if mode == TileLevelMode::MIPMAP_LEVELS && lx != ly {
+                continue;
+            }
+            let (width, height): (i32, i32) = (sizes[lx], sizes[ly]);
+            for ty in 0..(height + 1) / 2 {
+                for tx in 0..(width + 1) / 2 {
+                    let w = if width - tx * 2 > 1 { 2 } else { 1 };
+                    let h = if height - ty * 2 > 1 { 2 } else { 1 };
+                    let cinfo = f
+                        .write_tile_chunk_info(partidx, tx, ty, lx as i32, ly as i32)
+                        .unwrap();
+                    assert_eq!(cinfo.width, w);
+                    assert_eq!(cinfo.height, h);
+                    assert_eq!(cinfo.unpacked_size, (w * h * 4) as u64);
+                }
+            }
+        }
+    }
+    f.finish().unwrap();
+    let _ = std::fs::remove_file(&fn_);
+}
+
+/// Port of `testWriteTiles` (src/test/OpenEXRCoreTest/write.cpp:1526-1622) @ v3.5.5.
 #[test]
 fn test_write_tiles() {
+    for mode in [
+        TileLevelMode::ONE_LEVEL,
+        TileLevelMode::MIPMAP_LEVELS,
+        TileLevelMode::RIPMAP_LEVELS,
+    ] {
+        for round in [TileRoundMode::ROUND_DOWN, TileRoundMode::ROUND_UP] {
+            for offset in [0, 10] {
+                check_write_tile_chunk_info(mode, round, offset);
+            }
+        }
+    }
+
     let tempdir = make_temp_dir();
     let fn_ = format!("{}v1.7.test.tiled.exr", test_image_dir());
     let f = Context::start_read(Some(&fn_), Some(cinit())).expect("exr_start_read");
