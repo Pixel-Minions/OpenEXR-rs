@@ -1631,8 +1631,8 @@ target = "crates/openexr-core/src/internal_ht_quality.rs"
 path = "src/lib/OpenEXRCore/internal_huf.c"
 kind = "src"
 status = "done"
-target = "crates/openexr-core/src/internal_huf.rs"
-note = "ported whole: the coder, the classic and the fast decoder (testHUF; the bytes checked against the wheel with PIZ (heavy tier, gate --full))"
+target = "crates/openexr-core/src/internal_huf.rs, crates/openexr-core/src/internal_huf_quick.rs"
+note = "ported whole, with a quicker decoder beside the ported one (I-42): the coder, the classic and the fast decoder (testHUF; the bytes checked against the wheel with PIZ (heavy tier, gate --full))"
 
 [[file]]
 path = "src/lib/OpenEXRCore/internal_huf.h"
@@ -1663,8 +1663,8 @@ target = "crates/openexr-core/src/opaque.rs"
 path = "src/lib/OpenEXRCore/internal_piz.c"
 kind = "src"
 status = "done"
-target = "crates/openexr-core/src/internal_piz.rs"
-note = "ported whole; decodes as the wheel does and encodes the wheel's files byte for byte, with testPIZCompression's C++ half (heavy tier, gate --full)"
+target = "crates/openexr-core/src/internal_piz.rs, crates/openexr-core/src/internal_piz_simd.rs, crates/openexr-core/src/internal_piz_direct.rs"
+note = "ported whole, with AVX2 wavelets (I-43) and a path straight to the caller's buffers (I-44); decodes as the wheel does and encodes the wheel's files byte for byte, with testPIZCompression's C++ half (heavy tier, gate --full)"
 
 [[file]]
 path = "src/lib/OpenEXRCore/internal_posix_file_impl.h"

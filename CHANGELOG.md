@@ -38,6 +38,9 @@ reviewed the API).
 - Faster on both platforms, the same bytes and pixels: HTJ2K and LJ2K write in 0.61 to 0.73 of
   the time they took and read in 0.9; ZIPS, ZIP, PXR24, DWAA and DWAB write in 0.92 to 0.95; PXR24
   reads in 0.91 (`docs/baseline.md`, "Speed on Linux"; `docs/deviations.md` D-25 and D-26).
+- PIZ on both platforms, the same bytes and pixels: reads in 0.6 of the time they took, writes in
+  0.45, and decodes straight into the caller's buffers (`docs/improvements.md` I-42 to I-44,
+  `docs/deviations.md` D-27 to D-29). ZIPS and ZIP read in 0.95 (I-45, D-30).
 - Fixed: a DWA chunk's channels that no rule names (one deflate stream for all of them) were read
   without comparing its checksum when only some of them were asked for, so damage could come back
   as good pixels. It is now always refused, as Core refuses it. Reading one such channel of many

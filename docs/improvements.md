@@ -647,6 +647,78 @@ section. An entry says:
   (`internal_pxr24.rs`), and the pixels against the wheel's (`heavy_decode`).
 - **Status:** fixed in the port as deviation D-26 (speed only).
 
+### I-42. PIZ's Huffman coder takes a value, a bit or a byte at a time
+
+- **Upstream:** `hufBuildEncTable` finds the code lengths with a heap and linked lists walked
+  once a merge; `hufEncode` puts each code out byte by byte; `fasthuf_decode` looks up one value
+  at a time, branching on whether its code is longer than 12 bits, which nothing foretells; and
+  `fasthuf_initialize` reads the code lengths a byte at a time and searches for the length of
+  each of 4096 table entries (src/lib/OpenEXRCore/internal_huf.c:295-459, 776-851, 1132-1551,
+  1597-1819 @ v3.5.5).
+- **Who notices:** no output differs; PIZ takes up to twice the time it need, and DWA with it
+  for its AC values.
+- **The port:**
+  - the code lengths come from two sorted queues (`build_enc_table`, which says why they are
+    the heap's), and the codes go out in 64-bit words;
+  - a stream is read by `internal_huf_quick.rs`: up to two values a table lookup, and no branch
+    on a code's length, as the next code's place follows from lengths in one small table. As soon
+    as anything is not as it should be (a bit left at the end included), the port of upstream's
+    decoder starts the stream again, so what is refused, and the error, are upstream's;
+  - the tables are filled by ranges, and the code lengths read four bytes at a time.
+- **How it is checked:** the codes against the ported heap, the bits against the ported loop, and
+  the values and refusals against the ported decoder, whole and in parts, for good and damaged
+  streams (`internal_huf.rs`' unit tests); the files against the wheel's, and damaged ones, in the
+  heavy tier.
+- **Status:** fixed in the port as deviation D-27 (speed only).
+
+### I-43. PIZ's wavelet takes one block of four values at a time
+
+- **Upstream:** `wav_2D_encode` and `wav_2D_decode` transform a block of 2 x 2 values at a time, one
+  component of a pixel after another, at every level (src/lib/OpenEXRCore/internal_piz.c:233-461
+  @ v3.5.5); `bitmapFromData` sets a bit for each value, waiting for the bit before when it is in
+  the same byte, and the tables test each of the 65,536 bits.
+- **Who notices:** no output differs; the wavelet is a third of the time PIZ takes.
+- **The port:** the levels whose blocks lie within 128 bits, all but a sixteenth of the work, go
+  two lines at a time with AVX2, both components together (`internal_piz_simd.rs`); the port of
+  upstream's loop does the rest, and everything on a CPU without AVX2. Upstream's decoder for
+  14-bit data keeps 32-bit intermediates: where one would not fit 16 bits (damaged data only) the
+  block goes through the ported arithmetic. The values used are marked a byte each, and the
+  tables visit the bits that are set.
+- **How it is checked:** against the ported loops, for channels of every size up to 39 by 8 and some
+  large ones, both bases, one and two components, and any values (`internal_piz.rs`' unit test);
+  the files and pixels against the wheel's in the heavy tier.
+- **Status:** fixed in the port as deviation D-28 (speed only).
+
+### I-44. PIZ decodes every channel of a chunk to read any of them
+
+- **Upstream:** `internal_exr_undo_piz` undoes the wavelets of all channels, puts all values through
+  the table, and copies them to the chunk's unpacked buffer (src/lib/OpenEXRCore/internal_piz.c:625-786
+  @ v3.5.5); then the unpack stage copies the channels the caller gave a buffer for.
+- **Who notices:** whoever reads some of the channels, or into pixels side by side.
+- **The port:** the wanted channels' wavelets alone, their values through the table on their way
+  to the caller's buffers (`internal_piz_direct.rs`), when the chunk's channels are unsampled, the
+  stages are Core's own and the caller's layout fits. The Huffman data is one stream for the
+  chunk, decoded whole, and all a chunk can have wrong shows there or before: nothing is written
+  to the caller's buffers for a damaged chunk, whichever channels are wanted, and the ported
+  stages give upstream's error.
+- **How it is checked:** `tests/dwa_direct.rs` compares it with the ported stages on random files,
+  layouts and damage (the same bytes, the same refusals, none unseen, the buffers as the stages
+  leave them); the pixels against the wheel's in the heavy tier.
+- **Status:** in the port as deviation D-29.
+
+### I-45. ZIP undoes its predictor and its reordering one after the other
+
+- **Upstream:** `internal_zip_reconstruct_bytes` sums a chunk's differences in place, 16 bytes at a
+  time or (GCC's builds) one, then goes over it again to interleave its halves
+  (src/lib/OpenEXRCore/internal_zip.c:49-253 @ v3.5.5).
+- **Who notices:** no output differs; ZIP and ZIPS reads are up to a tenth slower than they need
+  be.
+- **The port:** one pass with AVX2, both halves at once, the second from the sum of the first
+  (`internal_zip_simd.rs`, `reconstruct_interleaved`); the ported kernels elsewhere.
+- **How it is checked:** against the scalar versions for every length up to 400 and some larger
+  (`internal_zip.rs`' unit test); the pixels against the wheel's in the heavy tier.
+- **Status:** fixed in the port as deviation D-30 (speed only).
+
 ## Undefined behaviour the port does not copy
 
 ### U-1. A string created from no data has an unset terminator
