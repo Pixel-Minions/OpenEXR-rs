@@ -3,6 +3,12 @@
 An exact Rust port of [OpenEXR](https://github.com/AcademySoftwareFoundation/openexr) **3.5.5**,
 beginning with OpenEXRCore, accepted only on byte-by-byte parity with the official build.
 
+```sh
+cargo add openexr-rs      # https://crates.io/crates/openexr-rs, the library `openexr`
+```
+
+It compiles on x86-64 Windows (MSVC) and x86-64 Linux (glibc), with Rust 1.99.1 or newer.
+
 ## Status
 
 **OpenEXRCore 3.5.5 is ported** (milestone M3, 2026-11-08), with the three libraries it
@@ -10,12 +16,12 @@ bundles:
 
 | Crate | What it is | Rust lines |
 |---|---|---|
-| `openexr-rs-core` (`crates/openexr-core`) | OpenEXRCore: contexts and streams, every attribute type, header parsing and writing, chunk tables, decoding and encoding pipelines, deep data, `exr_print_*`, and every codec: NONE, RLE, ZIPS, ZIP, PIZ, PXR24, B44, B44A, DWAA, DWAB, HTJ2K256, HTJ2K32, LJ2K, ZSTD | 38,000 |
-| `openexr-rs-deflate` (`crates/openexr-deflate`) | libdeflate 1.26: the decompressor and the compressor at every level, 0 to 12 | 6,200 |
-| `openexr-rs-zstd` (`crates/openexr-zstd`) | zstd 1.5.7: the decompressor and the compressor at every level, 1 to 22, every strategy, the block splitter, long distance matching and index overflow correction | 13,500 |
-| `openexr-rs-openjph` (`crates/openexr-openjph`) | OpenJPH 0.33.0: the HTJ2K decoder and encoder, the wavelets, colour transforms and codestream | 22,600 |
-| `openexr-testkit` (`crates/openexr-testkit`) | Test-only: the platform C runtime and the CPU as references | 450 |
-| `openexr-rs` (`crates/openexr`, library `openexr`) | **M4, done:** a safe Rust API over the Core port, with the C++ library's names, no `unsafe`: opening files (a path, a `Read + Seek`, bytes), every part's `Header` and `Attribute`s, reading every part's pixels into the caller's buffers (`FrameBuffer`, `Slice`, `InputPart`: scanlines, tiles, levels, line ranges, interleaved and subsampled channels, conversions, fill values; deep parts' sample counts and samples through `DeepFrameBuffer`), and `Image::read` for a whole file, as the wheel and Core read them; writing files (`MultiPartOutputFile`, `OutputFile`, `OutputPart`: scanlines, tiles and every level, deep parts, every compression; `Image::write`), the wheel's files byte for byte; threads through `rayon` on request | 5,200 |
+| `openexr-rs-core` (`crates/openexr-core`) | OpenEXRCore: contexts and streams, every attribute type, header parsing and writing, chunk tables, decoding and encoding pipelines, deep data, `exr_print_*`, and every codec: NONE, RLE, ZIPS, ZIP, PIZ, PXR24, B44, B44A, DWAA, DWAB, HTJ2K256, HTJ2K32, LJ2K, ZSTD | 42,900 |
+| `openexr-rs-deflate` (`crates/openexr-deflate`) | libdeflate 1.26: the decompressor and the compressor at every level, 0 to 12 | 6,400 |
+| `openexr-rs-zstd` (`crates/openexr-zstd`) | zstd 1.5.7: the decompressor and the compressor at every level, 1 to 22, every strategy, the block splitter, long distance matching and index overflow correction | 13,800 |
+| `openexr-rs-openjph` (`crates/openexr-openjph`) | OpenJPH 0.33.0: the HTJ2K decoder and encoder, the wavelets, colour transforms and codestream | 24,700 |
+| `openexr-testkit` (`crates/openexr-testkit`) | Test-only: the platform C runtime and the CPU as references | 530 |
+| `openexr-rs` (`crates/openexr`, library `openexr`) | **M4, done:** a safe Rust API over the Core port, with the C++ library's names, no `unsafe`: opening files (a path, a `Read + Seek`, bytes), every part's `Header` and `Attribute`s, reading every part's pixels into the caller's buffers (`FrameBuffer`, `Slice`, `InputPart`: scanlines, tiles, levels, line ranges, interleaved and subsampled channels, conversions, fill values; deep parts' sample counts and samples through `DeepFrameBuffer`), and `Image::read` for a whole file, as the wheel and Core read them; writing files (`MultiPartOutputFile`, `OutputFile`, `OutputPart`: scanlines, tiles and every level, deep parts, every compression; `Image::write`), the wheel's files byte for byte; threads through `rayon` on request | 6,700 |
 
 Every SIMD path upstream has is ported (ZIP's SSE2/SSE4.1, DWA's SSE2/AVX/F16C, libdeflate's
 BMI2 decoder and vector Adler-32, zstd's BMI2 builds and SSE2 row search, OpenJPH's SSSE3, AVX2
@@ -50,11 +56,12 @@ files and chunks byte for byte, messages character for character.
   `docs/baseline.md`); and, under Intel SDE, Nehalem, Sandy Bridge, Ivy Bridge, Haswell and
   Skylake-SP on both platforms.
 
-Where upstream has a bug that changes outputs, the port copies it and logs it
-(`docs/improvements.md`: 33 `I-` entries for behaviour copied, 22 `U-` entries for undefined
-behaviour the port refuses instead). The owner approved 21 deviations (`docs/deviations.md`),
-mostly corrected error text and writer bugs, with 17 waivers for the outputs they change
-(`docs/waivers.md`); pixels and file bytes stay bit-exact.
+Where upstream has a bug that changes outputs, the port copies it and logs it, unless the owner
+approved a deviation (`docs/improvements.md`: 45 `I-` entries for upstream's bugs and slow paths,
+22 `U-` entries for its undefined behaviour). The 30 deviations (`docs/deviations.md`, one closed
+since) are mostly corrected error text, writer bugs and faster code, with 18 waivers for the
+outputs they change (`docs/waivers.md`, one closed since). Pixels stay bit-exact, and so do files,
+except where Core's own writer has a bug: there the port writes the C++ library's file.
 
 ## Speed
 
@@ -105,7 +112,7 @@ harness (`scripts/oracle-native-build.cmd` on Windows, in the MSVC rez environme
 - `docs/deferred.md`: what is left for later.
 - `docs/m3.md`: the Core parity milestone, what it covers and how it was checked.
 - `docs/m4.md`: the safe API milestone.
-- `CHANGELOG.md`: releases (0.1.0 prepared, not yet published: `PLAN.md` O13).
+- `CHANGELOG.md`: releases.
 - `upstream/`: OpenEXR v3.5.5 and Imath v3.2.3 as submodules.
 
 ## License

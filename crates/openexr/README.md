@@ -34,6 +34,7 @@ image.write("out.exr")?;
 Reading into your own buffers (`FrameBuffer`, any strides and layouts), tiles and levels, deep
 data and writing part by part are in the [crate documentation](https://docs.rs/openexr-rs).
 
+Platforms: x86-64 Windows (MSVC) and x86-64 Linux (glibc); it does not compile on others yet.
 Minimum Rust version: 1.99.1. How the port is checked: the
 [repository](https://github.com/Pixel-Minions/OpenEXR-rs).
 

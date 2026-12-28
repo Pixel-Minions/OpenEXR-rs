@@ -11,6 +11,7 @@ for bit, files and chunks byte for byte, messages character for character, on Wi
 Linux. Its API is OpenEXRCore's C API in Rust form; for an ordinary Rust API, use
 [`openexr-rs`](https://crates.io/crates/openexr-rs).
 
+Platforms: x86-64 Windows (MSVC) and x86-64 Linux (glibc); it does not compile on others yet.
 Minimum Rust version: 1.99.1. How the port is checked: the
 [repository](https://github.com/Pixel-Minions/OpenEXR-rs).
 

@@ -9,8 +9,8 @@ It exists for [`openexr-rs-core`](https://crates.io/crates/openexr-rs-core): por
 line, and accepted only where its frames are the ones the official OpenEXR 3.5.5 build writes,
 byte for byte. Its API is the part of zstd's that OpenEXR calls.
 
-Minimum Rust version: 1.99.1. How the port is checked: the
-[repository](https://github.com/Pixel-Minions/OpenEXR-rs).
+Built and checked on x86-64 Windows (MSVC) and x86-64 Linux (glibc). Minimum Rust version:
+1.99.1. How the port is checked: the [repository](https://github.com/Pixel-Minions/OpenEXR-rs).
 
 ## License
 

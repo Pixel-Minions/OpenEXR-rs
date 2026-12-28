@@ -4,45 +4,47 @@ Every crate's version is our own semver; its build metadata names the upstream r
 exact port of (`+openexr.3.5.5`, `+libdeflate.1.26`, `+zstd.1.5.7`, `+openjph.0.33.0`). The five
 crates are one port and are released together, each requiring the others' exact versions.
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-27)
 
-The first release, prepared and not yet published (`PLAN.md` O13: published once the owner has
-reviewed the API).
+Matches **OpenEXR 3.5.5**.
 
-- `openexr-rs-core` 0.1.0+openexr.3.5.5: OpenEXRCore 3.5.5, every codec and SIMD path, at
-  parity with the official build on Windows and Linux (`docs/m3.md`).
-- `openexr-rs-deflate` 0.1.0+libdeflate.1.26, `openexr-rs-zstd` 0.1.0+zstd.1.5.7,
-  `openexr-rs-openjph` 0.1.0+openjph.0.33.0: the libraries OpenEXR 3.5.5 bundles, as it uses
-  them.
-- `openexr-rs` 0.1.0+openexr.3.5.5 (library `openexr`): the safe API, reading and writing every
-  kind of OpenEXR file, the C++ library's files byte for byte, threads on request
-  (`docs/m4.md`).
-- Moved from OpenEXR 3.5.3 to 3.5.5 before the first release: a header attribute of a wrong
-  size no longer spoils the chunk table (upstream's #2868), LJ2K files are written as OpenJPH
-  0.33.0 writes them, and deviation D-17 is upstream's own behaviour now.
-- Reads that go on past a damaged or missing chunk and say what became of each:
-  `InputPart::read_pixels_report` and `read_tiles_report`.
-- Where a part's chunks are and which bytes a read takes, before it is made (`InputPart::chunks`,
-  `read_pixels_ranges`, `read_tiles_ranges`), and files read through a reader that several
-  threads call at once (`ReadAt`, `ReadOptions::open_read_at`).
-- The most memory a read will hold, by the header alone, for the channels, lines and threads
-  asked about: `InputPart::read_pixels_memory` and `read_tiles_memory`. What a thread keeps of a
-  read's buffers is bounded by what the reads used at once, and HTJ2K and LJ2K decode in less.
-- Reads and writes on several threads are up to 4 times faster: a pipeline dropped at the end of a
-  run of chunks gives its buffers back to its thread, which made them anew for each chunk or two.
-- A DWA chunk whose data for the channels stored losslessly inflates to more than its size is
-  refused when all of them are read, as Core refuses it.
-- DWAA and DWAB decode straight into the caller's buffers, only the channels asked for, with an
-  AVX2 kernel: the same pixels, 2 to 3 times faster on one thread for RGBA, 20 times for RGBA out
-  of a 64-channel file (`docs/improvements.md` I-37, `docs/deviations.md` D-24).
-- Faster on both platforms, the same bytes and pixels: HTJ2K and LJ2K write in 0.61 to 0.73 of
-  the time they took and read in 0.9; ZIPS, ZIP, PXR24, DWAA and DWAB write in 0.92 to 0.95; PXR24
-  reads in 0.91 (`docs/baseline.md`, "Speed on Linux"; `docs/deviations.md` D-25 and D-26).
-- PIZ on both platforms, the same bytes and pixels: reads in 0.6 of the time they took, writes in
-  0.4, and decodes straight into the caller's buffers (`docs/improvements.md` I-42 to I-44,
-  `docs/deviations.md` D-27 to D-29). ZIPS and ZIP read in 0.95 (I-45, D-30).
-- Fixed: a DWA chunk's channels that no rule names (one deflate stream for all of them) were read
-  without comparing its checksum when only some of them were asked for, so damage could come back
-  as good pixels. It is now always refused, as Core refuses it. Reading one such channel of
-  many takes longer for it (one of 60 at 3072x1728: 0.8 s on one thread, not 0.03); RGBA reads do
-  not.
+The first release: OpenEXRCore 3.5.5 and a safe API over it, in Rust, checked byte by byte
+against the official `openexr==3.5.5` wheel on the same OS and CPU.
+
+- **The crates.**
+  - `openexr-rs` 0.1.0+openexr.3.5.5 (library `openexr`): the safe API, without `unsafe`. This is
+    the one to use.
+  - `openexr-rs-core` 0.1.0+openexr.3.5.5: OpenEXRCore, every codec and SIMD path, its C API in
+    Rust form (`docs/m3.md`).
+  - `openexr-rs-deflate` 0.1.0+libdeflate.1.26, `openexr-rs-zstd` 0.1.0+zstd.1.5.7 and
+    `openexr-rs-openjph` 0.1.0+openjph.0.33.0: the libraries OpenEXR 3.5.5 bundles, as it uses
+    them.
+- **Platforms.** x86-64 Windows (MSVC) and x86-64 Linux (glibc); the crates do not compile on
+  others yet. Rust 1.99.1 or newer.
+- **Reading and writing.** Scanline, tiled, multi-part and deep files, every level and all 14
+  compressions, the C++ library's files byte for byte; into and out of the caller's buffers in any
+  layout; on several threads on request (`docs/m4.md`).
+- **For viewers and files still being written.**
+  - Reads that go on past a damaged or missing chunk and say what became of each:
+    `InputPart::read_pixels_report` and `read_tiles_report`.
+  - Where a part's chunks are and which bytes a read takes, before it is made (`InputPart::chunks`,
+    `read_pixels_ranges`, `read_tiles_ranges`), and files read through a reader that several
+    threads call at once (`ReadAt`, `ReadOptions::open_read_at`).
+  - The most memory a read will hold, by the header alone: `InputPart::read_pixels_memory` and
+    `read_tiles_memory`.
+- **Speed.** On Windows the safe API reads and writes every compression as fast as the C++ library
+  or faster, on one thread and on 32: PIZ reads in 0.59 of its time and writes in 0.44. PIZ, DWAA,
+  DWAB and B44 decode straight into the caller's buffers, PIZ, DWAA and DWAB only the channels
+  asked for. Every table is in `docs/baseline.md`.
+- **Where it differs from OpenEXR 3.5.5.** Every pixel read is the same. Where OpenEXRCore's own
+  writer has a bug, the port writes the file the C++ library writes. Those cases, and the corrected
+  error text and refusals, are in `docs/deviations.md`, each with its reason.
+- **Known limits.**
+  - On Linux, OpenEXRCore built with GCC is still faster in ZSTD (the port takes 1.14 of its time
+    to read and 1.21 to write), in writing ZIPS, ZIP and PXR24 (1.05 to 1.08) and in reading
+    HTJ2K, LJ2K and uncompressed files (1.04 to 1.07).
+  - Reading one channel that DWAA or DWAB stores by deflate, out of many, takes as long as checking
+    all of them: one of 60 at 3072x1728 takes 0.8 s on one thread. RGBA reads do not.
+  - When only some of a DWAA or DWAB file's lossy channels are read, damage past the last one
+    wanted is not seen: that data has no checksum (D-24).
+  - Deep reads and writes run on one thread.

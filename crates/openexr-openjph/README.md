@@ -10,8 +10,8 @@ line, and accepted only where its codestreams are the ones the official OpenEXR 
 writes, byte for byte, and decode to its pixels. Its API is the part of OpenJPH's that OpenEXR
 calls.
 
-Minimum Rust version: 1.99.1. How the port is checked: the
-[repository](https://github.com/Pixel-Minions/OpenEXR-rs).
+Built and checked on x86-64 Windows (MSVC) and x86-64 Linux (glibc). Minimum Rust version:
+1.99.1. How the port is checked: the [repository](https://github.com/Pixel-Minions/OpenEXR-rs).
 
 ## License
 
