@@ -667,3 +667,18 @@ images, one thread on the left, 32 on the right):
 
 snb and ivb were not run, nor each of nhm and hsw on the other platform: the new kernels ask only
 for AVX2, which nhm lacks and hsw has.
+
+## Release 0.1.0 (2026-12-28)
+
+On `74d77ac`, the release commit; the tag adds only this record and the date. Its code is that of
+`21064ea`, whose `cargo xtask gate --full` is in the table above.
+
+| Check | Windows | Rocky Linux 9 |
+|---|---|---|
+| `cargo xtask gate` | pass | |
+| `cargo package` of the five crates, each compiled from its package | pass | pass |
+| `scripts/sde.sh` at nhm, snb, ivb, hsw and skx: `dwa_direct` (5 tests) and `heavy_decode` (4) | pass, all five | pass, all five |
+| The same, Core's unit tests | pass: nhm 127, snb 128, ivb, hsw and skx 132 | the same |
+
+Left out of the unit tests, as before, are those that compare an emulation with an instruction the
+CPU lacks: the 4 for F16C at nhm and snb, and the one for AVX at nhm. None ignored.

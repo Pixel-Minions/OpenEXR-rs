@@ -596,7 +596,7 @@ many threads, and the crates prepared for publishing (O13).
 **2026-12-26: moved to OpenEXR 3.5.5** (OpenJPH 0.33.0) from 3.5.3: `docs/baseline.md`, "The move
 to 3.5.5".
 
-**2026-12-27: 0.1.0**, the first release (O13; `CHANGELOG.md`).
+**2026-12-28: 0.1.0**, the first release (O13; `CHANGELOG.md`).
 
 **Now:** the owner's next decision: M5 (the C++ library, as far as wanted).
 

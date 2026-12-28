@@ -4,7 +4,7 @@ Every crate's version is our own semver; its build metadata names the upstream r
 exact port of (`+openexr.3.5.5`, `+libdeflate.1.26`, `+zstd.1.5.7`, `+openjph.0.33.0`). The five
 crates are one port and are released together, each requiring the others' exact versions.
 
-## 0.1.0 (2026-12-27)
+## 0.1.0 (2026-12-28)
 
 Matches **OpenEXR 3.5.5**.
 
