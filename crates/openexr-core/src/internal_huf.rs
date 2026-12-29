@@ -434,7 +434,9 @@ fn build_enc_table(freq: &[u32], hcode: &mut [u64], im: &mut u32, i_m: &mut u32)
     // the leaves, by index, as (frequency, index) in one number; then sorted
     const INDEX_BITS: u32 = 17;
     let index = |key: u64| (key & ((1 << INDEX_BITS) - 1)) as usize;
-    let mut leaves: Vec<u64> = Vec::with_capacity(last - first + 2);
+    // (these tables are the thread's, kept from chunk to chunk: docs/improvements.md, I-48)
+    let mut leaves = Kept::<u64>::reused_of(last - first + 2, HUF_ENCSIZE);
+    leaves.clear();
     for (i, &f) in freq.iter().enumerate().take(last + 1).skip(first) {
         if f != 0 {
             leaves.push(u64::from(f) << INDEX_BITS | i as u64);
@@ -445,8 +447,9 @@ fn build_enc_table(freq: &[u32], hcode: &mut [u64], im: &mut u32, i_m: &mut u32)
 
     // the sums, and which node each node went into (leaves first, then the sums)
     let n = leaves.len();
-    let mut sums: Vec<u64> = Vec::with_capacity(n);
-    let mut parent = vec![0u32; 2 * n];
+    let mut sums = Kept::<u64>::reused_of(n, HUF_ENCSIZE);
+    sums.clear();
+    let mut parent = Kept::<u32>::reused_of(2 * n, 2 * HUF_ENCSIZE);
     let (mut leaf, mut sum) = (0usize, 0usize);
     for made in 0..n - 1 {
         let mut take = || {
@@ -470,12 +473,12 @@ fn build_enc_table(freq: &[u32], hcode: &mut [u64], im: &mut u32, i_m: &mut u32)
     }
 
     // the depths, from the last sum, the root, down
-    let mut depth = vec![0u8; 2 * n];
+    let mut depth = Kept::<u8>::zeroed(2 * n);
     for node in (0..2 * n - 2).rev() {
         depth[node] = depth[parent[node] as usize] + 1;
     }
     hcode[..HUF_ENCSIZE].fill(0);
-    for (&key, &d) in leaves.iter().zip(&depth) {
+    for (&key, &d) in leaves.iter().zip(depth.iter()) {
         hcode[index(key)] = u64::from(d);
     }
     huf_canonical_code_table(hcode);
@@ -485,7 +488,7 @@ fn build_enc_table(freq: &[u32], hcode: &mut [u64], im: &mut u32, i_m: &mut u32)
 fn sort_by_frequency(keys: &mut Vec<u64>, shift: u32) {
     const DIGIT: u32 = 11;
     let max = keys.iter().max().map_or(0, |k| k >> shift);
-    let mut other = vec![0u64; keys.len()];
+    let mut other = Kept::<u64>::reused_of(keys.len(), HUF_ENCSIZE);
     let mut at = 0;
     while at < 64 - shift && max >> at != 0 {
         let digit = |k: u64| (k >> (shift + at)) as usize & ((1 << DIGIT) - 1);
@@ -502,7 +505,7 @@ fn sort_by_frequency(keys: &mut Vec<u64>, shift: u32) {
             other[*s as usize] = k;
             *s += 1;
         }
-        std::mem::swap(keys, &mut other);
+        std::mem::swap(keys, &mut *other);
         at += DIGIT;
     }
 }
@@ -1764,18 +1767,24 @@ pub(crate) fn internal_huf_compress(
     // countFrequencies (src/lib/OpenEXRCore/internal_huf.c:1015-1021 @ v3.5.5)
     // (two counts a symbol, for the values at even and at odd places: neighbours are often
     // equal, and a count waits for the last one of its symbol)
-    let mut counts = vec![[0u32; 2]; HUF_ENCSIZE - 1];
+    let mut both = Kept::<u32>::zeroed(2 * (HUF_ENCSIZE - 1));
+    let both: &mut [[u32; 2]; HUF_ENCSIZE - 1] = (both.as_chunks_mut().0)
+        .try_into()
+        .expect("two counts a symbol");
     let (pairs, odd) = raw.as_chunks::<2>();
     for &[a, b] in pairs {
-        counts[usize::from(a)][0] += 1;
-        counts[usize::from(b)][1] += 1;
+        both[usize::from(a)][0] += 1;
+        both[usize::from(b)][1] += 1;
     }
     for &d in odd {
-        counts[usize::from(d)][0] += 1;
+        both[usize::from(d)][0] += 1;
     }
-    let counts: Vec<u32> = counts.iter().map(|[a, b]| a + b).collect();
+    let mut counts = Kept::<u32>::reused(HUF_ENCSIZE - 1);
+    for (c, [a, b]) in counts.iter_mut().zip(both.iter()) {
+        *c = a + b;
+    }
 
-    let mut freq = vec![0u64; HUF_ENCSIZE];
+    let mut freq = Kept::<u64>::reused(HUF_ENCSIZE);
     let (mut im, mut i_m) = (0u32, 0u32);
     build_enc_table(&counts, &mut freq, &mut im, &mut i_m);
 

@@ -62,6 +62,7 @@ thread_local! {
     static POOL_U8: RefCell<Pool<u8>> = const { RefCell::new(Pool::new()) };
     static POOL_U16: RefCell<Pool<u16>> = const { RefCell::new(Pool::new()) };
     static POOL_U32: RefCell<Pool<u32>> = const { RefCell::new(Pool::new()) };
+    static POOL_U64: RefCell<Pool<u64>> = const { RefCell::new(Pool::new()) };
     static POOL_I32: RefCell<Pool<i32>> = const { RefCell::new(Pool::new()) };
 }
 
@@ -84,6 +85,13 @@ impl Pooled for u32 {
     const PATTERN: u32 = 0xA5A5_A5A5;
     fn with_pool<R>(f: impl FnOnce(&mut Pool<u32>) -> R) -> Option<R> {
         POOL_U32.try_with(|p| f(&mut p.borrow_mut())).ok()
+    }
+}
+
+impl Pooled for u64 {
+    const PATTERN: u64 = 0xA5A5_A5A5_A5A5_A5A5;
+    fn with_pool<R>(f: impl FnOnce(&mut Pool<u64>) -> R) -> Option<R> {
+        POOL_U64.try_with(|p| f(&mut p.borrow_mut())).ok()
     }
 }
 
@@ -172,6 +180,7 @@ pub(crate) fn allow(spare: usize) {
     u8::with_pool(|p| p.spare = spare);
     u16::with_pool(|p| p.spare = 0);
     u32::with_pool(|p| p.spare = 0);
+    u64::with_pool(|p| p.spare = 0);
     i32::with_pool(|p| p.spare = 0);
 }
 
@@ -181,6 +190,7 @@ pub(crate) fn allow_all() {
     u8::with_pool(|p| p.spare = usize::MAX);
     u16::with_pool(|p| p.spare = usize::MAX);
     u32::with_pool(|p| p.spare = usize::MAX);
+    u64::with_pool(|p| p.spare = usize::MAX);
     i32::with_pool(|p| p.spare = usize::MAX);
 }
 
