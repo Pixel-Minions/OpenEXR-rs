@@ -13,9 +13,9 @@ Matches **OpenEXR 3.5.5**.
   without compression.
 - **`Image::read_from`** reads into an image already there and reuses its memory.
 - **Faster PIZ writes** (D-33), the same bytes.
-- **`WriteOptions::fast_zip`**, off by default: ZIP and ZIPS parts compressed about five times as
-  fast, into files a few percent larger. Any EXR reader takes them, with the same pixels, but
-  their bytes are not the ones the official library writes (D-34).
+- **`WriteOptions::fast_zip`**, off by default: ZIP and ZIPS parts written about 3 times as fast on
+  one thread, into files a few percent larger. Any EXR reader takes them, with the same pixels,
+  but their bytes are not the ones the official library writes (D-34).
 
 ## 0.1.0 (2026-12-28)
 

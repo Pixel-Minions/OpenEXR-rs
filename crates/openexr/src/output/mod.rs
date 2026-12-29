@@ -76,9 +76,10 @@ impl WriteOptions {
         self
     }
 
-    /// Whether ZIP and ZIPS parts are compressed the fast way: about five times as fast as the
-    /// default level, into files a few percent larger (2 to 13% in our measurements). Any EXR
-    /// reader takes them, with the same pixels, but the files' bytes are not those the C++
+    /// Whether ZIP and ZIPS parts are compressed the fast way: 4 to 6 times as fast as the
+    /// default level in our measurements, which makes a whole write about 3 times as fast on one
+    /// thread and less on many, into files a few percent larger (2 to 13%). Any EXR reader
+    /// takes them, with the same pixels, but the files' bytes are not those the C++
     /// library writes at any level, so this is off by default. It takes the place of
     /// [`zip_level`](Self::zip_level); parts of other compressions ignore it.
     pub fn fast_zip(mut self, fast: bool) -> WriteOptions {

@@ -91,9 +91,9 @@
 //!
 //! - To read one file after another, keep an [`Image`] and call [`Image::read_from`]: it reuses
 //!   the image's memory.
-//! - [`WriteOptions::fast_zip`] compresses ZIP and ZIPS parts about five times as fast, into
-//!   files a few percent larger. Any EXR reader takes them, but their bytes are not the C++
-//!   library's.
+//! - [`WriteOptions::fast_zip`] writes ZIP and ZIPS parts about 3 times as fast on one thread,
+//!   into files a few percent larger. Any EXR reader takes them, but their bytes are not the
+//!   C++ library's.
 //!
 //! # Threads
 //!
