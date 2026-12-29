@@ -682,3 +682,105 @@ On `74d77ac`, the release commit; the tag adds only this record and the date. It
 
 Left out of the unit tests, as before, are those that compare an emulation with an instruction the
 CPU lacks: the 4 for F16C at nhm and snb, and the one for AVX at nhm. None ignored.
+
+## Reads from files, PIZ writes and fast ZIP (2026-12-29)
+
+What `docs/speed-research.md` ranked first (D-31 to D-34). Windows, Ryzen 9 9950X3D, the three
+images of `scripts/bench.py`, against `75b6db9`, both builds run in turn; ms, the best run.
+
+**Whole-file reads by path** (`Image::read`, the file in the page cache), time after over before:
+
+| | 1 thread | 8 | 32 |
+|---|---|---|---|
+| NONE, singlepart.0001 (20 channels) | 0.18 | 0.09 | 0.10 |
+| ZIPS, singlepart.0001 | 0.90 | 0.59 | 0.41 |
+| ZSTD, singlepart.0001 | 0.92 | 0.70 | 0.44 |
+
+The other compressions, whose decoding takes far longer than their reading, are within 0.96 to 1.03.
+
+**Every codec**, summed over the images: Core alone (the `bench` example, one thread) and the API
+in memory (`api_bench`), before and after:
+
+| | Decode | Encode | API write, 1 thread | API write, 32 |
+|---|---|---|---|---|
+| NONE | 48.3 to 6.7 | 1.7 to 1.6 | 20.7 to 20.8 | 19.6 to 18.4 |
+| PIZ | 47.2 to 47.4 | 101.9 to 74.8 | 112.5 to 81.3 | 29.0 to 15.6 |
+
+The other twelve are within 0.99 to 1.02 in Core, but for RLE's and DWAB's encoding (0.89 and
+0.97); the API's reads of all 14 are within 0.97 to 1.04, which is the noise between runs.
+
+**`WriteOptions::fast_zip`** (D-34). The compressor alone, on the ZIP chunks of each image, against
+level 4, the default, and the C code it translates (built with clang for this CPU's instructions):
+
+| | Level 4 | Fast | C | Size, fast over level 4 |
+|---|---|---|---|---|
+| Blobbies | 55.1 | 12.6 | 9.5 | 1.018 |
+| Ocean | 47.1 | 8.0 | 6.6 | 1.064 |
+| singlepart.0001 | 61.4 | 13.8 | 10.7 | 1.127 |
+
+A whole write through the API (`api_bench ... fast`), summed over the images, default to fast:
+
+| | 1 thread | 8 | 32 |
+|---|---|---|---|
+| ZIP | 178.1 to 54.4 | 30.4 to 14.0 | 17.4 to 13.4 |
+| ZIPS | 172.9 to 61.2 | 29.4 to 15.1 | 16.1 to 12.7 |
+
+On many threads what is left is mostly not compression. The streams were compared with the C
+program's on 60 more sets of `tests/fast_streams.rs`' inputs (other seeds, 80,700 streams): the same.
+
+**Against Core, one thread** (`scripts/bench.py 4 3`, ms summed over the three images; on Linux the files
+lay on the container's own disk):
+
+| | Decode, Windows | | Encode, Windows | | Decode, Linux | | Encode, Linux | |
+|---|---|---|---|---|---|---|---|---|
+| NONE | 47.6 to 6.7 | 0.14 | 5.3 to 1.6 | 0.29 | 8.5 to 3.4 | 0.40 | 5.3 to 1.5 | 0.29 |
+| RLE | 95.4 to 36.3 | 0.38 | 75.9 to 48.2 | 0.64 | 40.3 to 37.0 | 0.92 | 59.0 to 48.8 | 0.83 |
+| ZIPS | 43.6 to 36.4 | 0.84 | 178.5 to 168.8 | 0.95 | 36.5 to 34.5 | 0.95 | 160.2 to 169.1 | 1.06 |
+| ZIP | 40.3 to 29.8 | 0.74 | 194.9 to 176.0 | 0.90 | 41.8 to 29.8 | 0.71 | 164.1 to 175.4 | 1.07 |
+| PIZ | 98.2 to 47.4 | 0.48 | 287.3 to 75.0 | 0.26 | 90.2 to 48.7 | 0.54 | 242.6 to 76.5 | 0.32 |
+| PXR24 | 46.3 to 30.2 | 0.65 | 172.8 to 160.2 | 0.93 | 34.6 to 30.0 | 0.87 | 146.9 to 160.2 | 1.09 |
+| B44 | 49.4 to 16.2 | 0.33 | 91.5 to 63.5 | 0.69 | 34.1 to 15.4 | 0.45 | 71.9 to 65.3 | 0.91 |
+| B44A | 41.8 to 11.4 | 0.27 | 89.1 to 58.6 | 0.66 | 28.3 to 10.7 | 0.38 | 69.8 to 60.2 | 0.86 |
+| DWAA | 71.8 to 32.5 | 0.45 | 641.4 to 541.0 | 0.84 | 41.2 to 33.6 | 0.82 | 565.0 to 545.0 | 0.96 |
+| DWAB | 68.5 to 28.2 | 0.41 | 412.2 to 316.0 | 0.77 | 36.6 to 29.6 | 0.81 | 349.9 to 320.2 | 0.91 |
+| HTJ2K256 | 89.2 to 56.9 | 0.64 | 145.8 to 70.5 | 0.48 | 54.6 to 56.7 | 1.04 | 111.4 to 74.3 | 0.67 |
+| HTJ2K32 | 125.1 to 60.9 | 0.49 | 187.5 to 76.6 | 0.41 | 56.6 to 60.4 | 1.07 | 114.4 to 80.1 | 0.70 |
+| LJ2K | 101.3 to 68.8 | 0.68 | 163.1 to 96.6 | 0.59 | 64.5 to 68.8 | 1.07 | 124.5 to 99.8 | 0.80 |
+| ZSTD | 64.4 to 31.7 | 0.49 | 171.8 to 169.8 | 0.99 | 25.1 to 29.3 | 1.17 | 145.3 to 177.8 | 1.22 |
+
+**The C++ library (the wheel) and the safe API, Windows** (`scripts/bench_api.py 5`, ms summed over the
+three images; the wheel reads a cached file, the API its bytes in memory):
+
+| | Read, 1 thread | Write, 1 thread | Read, 32 | Write, 32 |
+|---|---|---|---|---|
+| NONE | 59.6 to 8.5 | 44.5 to 21.2 | 125.7 to 8.6 | 30.9 to 19.3 |
+| RLE | 104.1 to 39.3 | 94.6 to 64.3 | 19.6 to 9.9 | 27.6 to 12.6 |
+| ZIPS | 45.7 to 39.8 | 199.1 to 174.4 | 15.3 to 10.0 | 42.7 to 16.5 |
+| ZIP | 37.8 to 34.9 | 180.8 to 179.8 | 9.9 to 9.1 | 25.4 to 17.4 |
+| PIZ | 87.2 to 51.6 | 259.0 to 81.8 | 14.8 to 10.0 | 39.5 to 15.9 |
+| PXR24 | 42.2 to 35.3 | 163.2 to 164.0 | 10.1 to 8.8 | 22.2 to 16.0 |
+| B44 | 27.7 to 20.6 | 90.0 to 74.4 | 10.7 to 8.3 | 22.5 to 14.5 |
+| B44A | 23.5 to 16.0 | 88.4 to 67.0 | 10.2 to 7.6 | 20.0 to 14.5 |
+| DWAA | 64.0 to 37.3 | 653.9 to 545.8 | 14.4 to 9.4 | 51.2 to 39.6 |
+| DWAB | 67.1 to 33.2 | 409.1 to 320.8 | 19.6 to 13.6 | 123.9 to 96.8 |
+| HTJ2K256 | 69.5 to 62.0 | 154.4 to 77.6 | 32.2 to 23.4 | 51.9 to 29.9 |
+| HTJ2K32 | 70.6 to 66.4 | 199.3 to 84.4 | 40.0 to 17.3 | 39.5 to 25.6 |
+| LJ2K | 79.6 to 74.0 | 170.3 to 104.3 | 35.5 to 27.0 | 53.9 to 35.7 |
+| ZSTD | 64.0 to 35.1 | 203.9 to 177.2 | 15.4 to 9.5 | 24.6 to 16.8 |
+
+**Linux, before and after** (`api_bench`, in memory): every codec within the noise between runs. A
+copy of the old binary differs from it by up to 3% on the sum for NONE, as the new one does. PIZ's
+writes gain nothing there: glibc's allocator already gave the tables' memory back from chunk to chunk.
+An in-memory read of NONE on one thread was 1.12 at `dea2617`, from a second copy of each chunk and a
+search for read-ahead at each line; a file in memory now has neither.
+
+**Checks**, on the commit that adds this section:
+
+| Check | Windows | Rocky Linux 9 |
+|---|---|---|
+| `cargo xtask gate`, and clippy with the heavy features | pass | pass |
+| The heavy tier, in parts | 260 tests pass, none ignored | the same |
+
+`scripts/sde.sh` ran at nhm and hsw on Windows on `dea2617`: Core's DWA unit tests, `dwa_direct`,
+`heavy_decode`, `fast_streams`, `compress_round_trip`, and the API's `files` and `heavy_fast_zip` all
+pass. What changed since has no SIMD.

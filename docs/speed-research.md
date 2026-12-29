@@ -5,6 +5,10 @@ outside it, on this machine (Ryzen 9 9950X3D, Windows 11), at `75b6db9`, on the 
 `scripts/bench.py`. Each number is marked **measured** (here, today), **published** (by someone
 else, on their data) or **estimate** (arithmetic from the first two, not a result).
 
+**Since (2026-12-29):** items 1 to 4 are in the port (D-31 to D-33 and `Image::read_from`), and so
+is the fast ZIP write mode, off unless asked for (D-34). Their results are in `docs/baseline.md`,
+"Reads from files, PIZ writes and fast ZIP". The text below is the research as it was.
+
 ## The answer in short
 
 The codecs are close to what is known to be possible with today's algorithms. The largest
