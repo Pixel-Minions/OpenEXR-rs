@@ -3,23 +3,54 @@
 
 //! How fast a viewer gets a frame: a few channels of a file in memory, as halves side by side,
 //! read by one thread, by all of them, and by many readers at once (a player filling its
-//! cache). The files are made here, so the numbers of two versions of the library compare.
+//! cache), each with its own copy of the file and one thread. The files are made here, so the
+//! numbers of two versions of the library compare.
 //!
-//!   cargo run --release -p openexr-rs --example viewer_bench -- [threads] [width] [height] [only]
+//!   cargo run --release -p openexr-rs --example viewer_bench -- \
+//!       [threads] [width] [height] [only] [readers] [routes]
+//!
+//! `only` is a part of a file's name, to measure those alone; `readers` is how many read at
+//! once, `1,16,24` say; `routes` is how the library gets the bytes: `at` (`open_read_at`, with a
+//! `ReadAt` of the caller's over memory it holds), `bytes` (`open_bytes`), or `at,bytes`.
 
 use std::hint::black_box;
-use std::io::Cursor;
+use std::io::{self, Cursor};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
 use openexr::{
-    Box2i, Channel, Compression, FrameBuffer, Header, PixelType, ReadOptions, Result, Threads, V2,
-    WriteOptions,
+    Box2i, Channel, Compression, FrameBuffer, Header, PixelType, ReadAt, ReadOptions, Result,
+    Threads, V2, WriteOptions,
 };
 
-/// A plane like a render's: soft shapes, grain in half of it, black in a corner.
-fn plane(w: usize, h: usize, seed: usize) -> Vec<u16> {
+/// A viewer's own store of files: the library asks it for the bytes.
+struct Frame(Arc<[u8]>);
+
+impl ReadAt for Frame {
+    fn read_at(&self, buf: &mut [u8], offset: u64) -> io::Result<usize> {
+        let from = usize::try_from(offset).map_or(self.0.len(), |o| o.min(self.0.len()));
+        let n = buf.len().min(self.0.len() - from);
+        buf[..n].copy_from_slice(&self.0[from..from + n]);
+        Ok(n)
+    }
+
+    fn size(&self) -> io::Result<u64> {
+        Ok(self.0.len() as u64)
+    }
+}
+
+/// How the library gets a file's bytes.
+#[derive(Clone, Copy, PartialEq)]
+enum Route {
+    At,
+    Bytes,
+}
+
+/// A plane like a render's: soft shapes, grain in half of it, black in a corner; or, `grainy`,
+/// like a plate from a fast film stock: heavy grain in all of it, dark and light, so that nearly
+/// every value differs from the last, and a chunk has tens of thousands of them.
+fn plane(w: usize, h: usize, seed: usize, grainy: bool) -> Vec<u16> {
     let mut noise = 0x9E37_79B9u32.wrapping_mul(seed as u32 + 1) | 1;
     let mut out = Vec::with_capacity(w * h);
     for y in 0..h {
@@ -34,7 +65,12 @@ fn plane(w: usize, h: usize, seed: usize) -> Vec<u16> {
                 0.0
             };
             let black = x * 4 < w && y * 3 < h;
-            let p = if black {
+            let p = if grainy {
+                // (from nine stops under to three over; the grain of its light, and the sensor's)
+                let light = (6.0 * (u * 0.31).sin() * (v * 0.23).cos() - 3.0).exp2();
+                let (a, b) = (noise as u16 as f32, (noise >> 16) as f32);
+                light * (0.6 + a / 8.2e4) + (b / 65535.0 - 0.5) * 0.02
+            } else if black {
                 0.0
             } else {
                 0.4 + 0.3 * (u.sin() * v.cos()) + grain
@@ -45,9 +81,9 @@ fn plane(w: usize, h: usize, seed: usize) -> Vec<u16> {
     out
 }
 
-fn file(names: &[String], comp: Compression, window: Box2i) -> Result<Arc<[u8]>> {
+fn file(names: &[String], comp: Compression, window: Box2i, grainy: bool) -> Result<Arc<[u8]>> {
     let (w, h) = (window.width() as usize, window.height() as usize);
-    let planes: Vec<Vec<u16>> = (0..8).map(|s| plane(w, h, s)).collect();
+    let planes: Vec<Vec<u16>> = (0..8).map(|s| plane(w, h, s, grainy)).collect();
     let mut header = Header::new(window);
     header.set_compression(comp);
     let mut fb = FrameBuffer::new();
@@ -64,9 +100,18 @@ fn file(names: &[String], comp: Compression, window: Box2i) -> Result<Arc<[u8]>>
     Ok(out.finish()?.into_inner().into())
 }
 
-fn read(bytes: &Arc<[u8]>, names: &[&str], out: &mut [u16], threads: Threads) -> Result<()> {
+fn read(
+    bytes: &Arc<[u8]>,
+    route: Route,
+    names: &[&str],
+    out: &mut [u16],
+    threads: Threads,
+) -> Result<()> {
     let options = ReadOptions::new().threads(threads);
-    let file = options.open_bytes("m", bytes.clone())?;
+    let file = match route {
+        Route::At => options.open_read_at("m", Frame(bytes.clone()))?,
+        Route::Bytes => options.open_bytes("m", bytes.clone())?,
+    };
     let window = file.part(0)?.header().data_window();
     let mut fb = FrameBuffer::new();
     fb.insert_interleaved(names, out, window)?;
@@ -109,64 +154,114 @@ fn main() -> Result<()> {
     let mut layers = rgba("");
     layers.extend((0..20).flat_map(|i| ["R", "G", "B"].map(|c| format!("layer{i:02}.{c}"))));
 
+    let list = |i: usize, or: &str| std::env::args().nth(i).unwrap_or_else(|| or.to_string());
+    let only = list(4, "");
+    let readers: Vec<usize> = (list(5, "1,8,12,16,24").split(','))
+        .filter_map(|n| n.parse().ok())
+        .collect();
+    let routes: Vec<Route> = (list(6, "at,bytes").split(','))
+        .map(|r| if r == "at" { Route::At } else { Route::Bytes })
+        .collect();
+
     let main = ["R", "G", "B", "A"];
     let last = ["layer19.R", "layer19.G", "layer19.B"];
-    println!("{w}x{h}, {n} threads");
-    println!("| file | read | MB | 1 thread, ms | {n} threads, ms | {n} readers, frames/s |");
-    println!("|---|---|---:|---:|---:|---:|");
+    println!("{w}x{h}");
+    print!("| file | read | route | MB | 1 thread, ms | {n} threads, ms |");
+    for r in &readers {
+        print!(" {r} readers, frames/s |");
+    }
+    println!(
+        "\n|---|---|---|---:|---:|---:|{}",
+        "---:|".repeat(readers.len())
+    );
     let show = |name: &str, bytes: &Arc<[u8]>, wanted: &[&str]| -> Result<()> {
         let len = w * h * wanted.len();
-        let mut out = vec![0u16; len];
-        let one = time(5, || read(bytes, wanted, &mut out, Threads::Serial))?;
-        let all = time(9, || read(bytes, wanted, &mut out, Threads::Count(n)))?;
-        black_box(&out);
-        // about a second and a half of frames
-        let frames = ((1.5e3 * n as f64 / one / 1.5) as usize).max(2 * n);
-        let next = AtomicUsize::new(0);
-        let gate = std::sync::Barrier::new(n + 1);
-        let fps = std::thread::scope(|s| {
-            for _ in 0..n {
-                s.spawn(|| {
-                    let mut out = vec![1u16; len];
-                    gate.wait();
-                    while next.fetch_add(1, Ordering::Relaxed) < frames {
-                        read(bytes, wanted, &mut out, Threads::Serial).expect("a frame");
-                    }
-                    gate.wait();
-                });
+        let most = readers.iter().copied().max().unwrap_or(0);
+        // (every reader's own: a player's readers do not share a file, or what the caches hold)
+        let own: Vec<Arc<[u8]>> = (0..most).map(|_| Arc::from(&bytes[..])).collect();
+        for &route in &routes {
+            let mut out = vec![0u16; len];
+            let one = time(7, || read(bytes, route, wanted, &mut out, Threads::Serial))?;
+            let all = time(9, || {
+                read(bytes, route, wanted, &mut out, Threads::Count(n))
+            })?;
+            black_box(&out);
+            let mb = bytes.len() as f64 / 1e6;
+            print!(
+                "| {name} | {} | {} | {mb:.0} | {one:.1} | {all:.1} |",
+                wanted.join(" "),
+                if route == Route::At {
+                    "read_at"
+                } else {
+                    "bytes"
+                }
+            );
+            for &r in &readers {
+                print!(
+                    " {:.1} |",
+                    many(r, one, len, |i, out| {
+                        read(&own[i], route, wanted, out, Threads::Serial).expect("a frame");
+                    })
+                );
             }
-            gate.wait();
-            let start = Instant::now();
-            gate.wait();
-            frames as f64 / start.elapsed().as_secs_f64()
-        });
-        let mb = bytes.len() as f64 / 1e6;
-        println!(
-            "| {name} | {} | {mb:.0} | {one:.1} | {all:.1} | {fps:.1} |",
-            wanted.join(" ")
-        );
+            println!();
+        }
         Ok(())
     };
-    // `only`: a part of a name, to measure those files alone
-    let only = std::env::args().nth(4).unwrap_or_default();
-    for (name, comp) in [
-        ("RGBA, DWAB", Compression::Dwab),
-        ("RGBA, DWAA", Compression::Dwaa),
-        ("RGBA, ZIP", Compression::Zip),
-        ("RGBA, PIZ", Compression::Piz),
-        ("RGBA, B44A", Compression::B44a),
+    for (name, comp, grainy) in [
+        ("RGBA, NONE", Compression::None, false),
+        ("RGBA, RLE", Compression::Rle, false),
+        ("RGBA, ZIPS", Compression::Zips, false),
+        ("RGBA, ZIP", Compression::Zip, false),
+        ("RGBA, PIZ", Compression::Piz, false),
+        ("RGBA, PIZ, grainy", Compression::Piz, true),
+        ("RGBA, PXR24", Compression::Pxr24, false),
+        ("RGBA, B44", Compression::B44, false),
+        ("RGBA, B44A", Compression::B44a, false),
+        ("RGBA, DWAA", Compression::Dwaa, false),
+        ("RGBA, DWAB", Compression::Dwab, false),
+        ("RGBA, HTJ2K256", Compression::Htj2k256, false),
+        ("RGBA, HTJ2K32", Compression::Htj2k32, false),
+        ("RGBA, LJ2K", Compression::Lj2k, false),
+        ("RGBA, ZSTD", Compression::Zstd, false),
     ] {
         if name.contains(&only) {
-            show(name, &file(&rgba(""), comp, window)?, &main)?;
+            show(name, &file(&rgba(""), comp, window, grainy)?, &main)?;
         }
     }
     if !"64 channels, 21 color layers, DWAB".contains(&only) {
         return Ok(());
     }
-    let bytes = file(&keyed, Compression::Dwab, window)?;
+    let bytes = file(&keyed, Compression::Dwab, window, false)?;
     show("64 channels, DWAB", &bytes, &main)?;
     show("64 channels, DWAB", &bytes, &["key00.red"])?;
-    let bytes = file(&layers, Compression::Dwab, window)?;
+    let bytes = file(&layers, Compression::Dwab, window, false)?;
     show("21 color layers, DWAB", &bytes, &main)?;
     show("21 color layers, DWAB", &bytes, &last)
+}
+
+/// Frames a second of `n` readers at once, each reading its own (`read`, by its number) again
+/// and again into its own buffer of `len` values, for about a second and a half; `one` is what a
+/// frame takes alone, in milliseconds.
+fn many(n: usize, one: f64, len: usize, read: impl Fn(usize, &mut [u16]) + Sync) -> f64 {
+    let frames = ((1e3 * n as f64 / one) as usize).max(3 * n);
+    let next = AtomicUsize::new(0);
+    let gate = std::sync::Barrier::new(n + 1);
+    std::thread::scope(|s| {
+        for i in 0..n {
+            let (read, next, gate) = (&read, &next, &gate);
+            s.spawn(move || {
+                let mut out = vec![1u16; len];
+                gate.wait();
+                while next.fetch_add(1, Ordering::Relaxed) < frames {
+                    read(i, &mut out);
+                }
+                gate.wait();
+            });
+        }
+        gate.wait();
+        let start = Instant::now();
+        gate.wait();
+        frames as f64 / start.elapsed().as_secs_f64()
+    })
 }
