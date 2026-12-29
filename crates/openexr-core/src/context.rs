@@ -262,6 +262,7 @@ pub(crate) fn read_quietly(read: &ReadFn, buf: &mut [u8], offset: u64) -> usize 
         max_name_length: EXR_SHORTNAME_MAXLEN,
         silent: AtomicBool::new(true),
         id: 0,
+        default_stream: false,
         error_handler: Arc::new(|_| {}),
     });
     let got = read(&quiet.stream_errors(), buf, offset);
@@ -380,6 +381,9 @@ pub struct ContextCore {
     /// process, never 0 (but for the one no caller sees).
     pub(crate) id: u64,
     error_handler: ErrorHandler,
+    /// Whether the streams are Core's default file ones (upstream compares `destroy_fn` with
+    /// `&default_shutdown`).
+    pub(crate) default_stream: bool,
 }
 
 impl fmt::Debug for ContextCore {
@@ -543,9 +547,8 @@ pub struct Context {
     pub(crate) read_fn: Option<ReadFn>,
     pub(crate) write_fn: Option<WriteFn>,
     destroy_fn: Option<DestroyFn>,
-    /// Whether the streams are Core's default file ones (upstream compares `destroy_fn` with
-    /// `&default_shutdown`).
-    pub(crate) default_stream: bool,
+    /// Whether the stream only copies from memory ([`Context::set_in_memory`]).
+    pub(crate) in_memory: bool,
     /// `tmp_filename`: the temporary file written to with [`DefaultWriteMode::IntermediateTempFile`].
     pub(crate) tmp_filename: Option<String>,
     /// `output_file_offset`: where the next write goes.
@@ -673,6 +676,7 @@ impl Context {
                 max_name_length: EXR_SHORTNAME_MAXLEN,
                 silent: AtomicBool::new(false),
                 id: NEXT_CONTEXT_ID.fetch_add(1, Ordering::Relaxed),
+                default_stream: false,
                 error_handler: inits.error_handler,
             },
             version: 0,
@@ -694,7 +698,7 @@ impl Context {
             read_fn: inits.read_fn,
             write_fn: inits.write_fn,
             destroy_fn: inits.destroy_fn,
-            default_stream: false,
+            in_memory: false,
             tmp_filename: None,
             output_file_offset: 0,
             cur_output_part: 0,

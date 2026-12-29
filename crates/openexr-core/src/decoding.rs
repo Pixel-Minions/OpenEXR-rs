@@ -319,11 +319,13 @@ fn read_uncompressed_direct(
 
     // Upstream reads each line of each channel from the file: a call to the system for each, for
     // the bytes of one chunk (docs/improvements.md, I-46). Here the chunk is read once and its
-    // lines copied out; where that cannot be, they are read as upstream reads them.
+    // lines copied out; where that cannot be, or the file is in memory, they are read as upstream
+    // reads them.
     let size: u64 = (regions.iter())
         .map(|r| r.rows.map_or(0, |(a, b)| (b - a + 1) as u64) * (r.cols * r.elem).max(0) as u64)
         .sum();
     if let Some(read) = &ctxt.read_fn
+        && !ctxt.in_memory
         && size == decode.chunk.packed_size
         && regions.len() == decode.channels.iter().filter(|c| c.height != 0).count()
         && let Ok(n) = usize::try_from(size)

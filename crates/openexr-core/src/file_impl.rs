@@ -167,7 +167,7 @@ pub(crate) fn default_init_read_file(ctxt: &mut Context) -> Result<i64, Error> {
     ctxt.read_fn = Some(Box::new(move |cb, buf, off| {
         default_read_func(&file, cb, buf, off)
     }));
-    ctxt.default_stream = true;
+    ctxt.core.default_stream = true;
     Ok(size)
 }
 
@@ -252,7 +252,7 @@ pub(crate) fn default_init_write_file(ctxt: &mut Context) -> Result<(), Error> {
         .clone()
         .or_else(|| ctxt.core.filename.clone())
         .unwrap_or_default();
-    ctxt.default_stream = true;
+    ctxt.core.default_stream = true;
     let mut opts = std::fs::OpenOptions::new();
     opts.write(true).create(true).truncate(true);
     #[cfg(windows)]
@@ -331,7 +331,7 @@ pub(crate) fn make_temp_filename(ctxt: &mut Context) -> Result<(), Error> {
 /// renames it over the file name, and reports the rename's own error.
 pub(crate) fn finalize_write(ctxt: &mut Context, failed: bool) -> Result<(), Error> {
     // upstream: "Do we actually want to do this or leave the garbage file there"
-    if failed && ctxt.default_stream {
+    if failed && ctxt.core.default_stream {
         let target = ctxt
             .tmp_filename
             .clone()
@@ -346,7 +346,7 @@ pub(crate) fn finalize_write(ctxt: &mut Context, failed: bool) -> Result<(), Err
 
     if !failed && let Some(tmp) = ctxt.tmp_filename.clone() {
         // D-20: close the file (default_shutdown's job, after this upstream) before renaming
-        if ctxt.default_stream {
+        if ctxt.core.default_stream {
             ctxt.write_fn = None;
         }
         let dest = ctxt.core.filename.clone().unwrap_or_default();

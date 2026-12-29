@@ -79,6 +79,9 @@ pub(crate) fn with_bytes<R>(
     n: usize,
     f: impl FnOnce(&[u8]) -> R,
 ) -> Option<R> {
+    if !core.default_stream {
+        return None;
+    }
     let ahead = |a: &RefCell<Ahead>| {
         // (a stream's function that itself reads a file finds this borrowed: not ahead)
         let mut a = a.try_borrow_mut().ok()?;
@@ -111,6 +114,14 @@ pub(crate) fn with_bytes<R>(
 }
 
 impl Context {
+    /// Tells Core that the caller's read function only copies from memory, so that many small
+    /// reads cost no more than one: an uncompressed chunk is then read straight into the
+    /// caller's buffers, a line of a channel at a time as upstream reads it, and copied once
+    /// (docs/improvements.md, I-46). What the reads give, and their errors, are the same.
+    pub fn set_in_memory(&mut self, in_memory: bool) {
+        self.in_memory = in_memory;
+    }
+
     /// Tells Core that this thread is about to read chunks of flat part `part_index`, each given
     /// by its place in the chunk table and the most bytes it takes there, its leader among them:
     /// until what this returns is dropped, its reads of them are made ahead, up to 1 MiB at a
@@ -133,7 +144,7 @@ impl Context {
         part_index: i32,
         chunks: impl IntoIterator<Item = (usize, u64)>,
     ) -> Option<bool> {
-        let read = self.read_fn.as_ref().filter(|_| self.default_stream)?;
+        let read = self.read_fn.as_ref().filter(|_| self.core.default_stream)?;
         let table = self.loaded_chunk_table(part_index)?;
         let starts = self.chunk_starts(read);
         let size = u64::try_from(self.file_size).unwrap_or(u64::MAX);
@@ -236,7 +247,7 @@ mod tests {
             ..Initializer::default()
         };
         let mut ctxt = Context::start_read(Some("noted"), Some(init)).expect("start_read");
-        ctxt.default_stream = true;
+        ctxt.core.default_stream = true;
         (ctxt, reads)
     }
 

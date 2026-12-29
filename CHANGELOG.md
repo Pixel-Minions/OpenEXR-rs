@@ -10,7 +10,7 @@ Matches **OpenEXR 3.5.5**.
 
 - **Faster reads from files.** A file opened by its path is read up to 1 MiB of chunks at a time
   (D-32), and an uncompressed chunk in one read (D-31): most on several threads, and for files
-  without compression.
+  without compression. `Context::set_in_memory` says a caller's stream is only a copy from memory.
 - **`Image::read_from`** reads into an image already there and reuses its memory.
 - **Faster PIZ writes** (D-33), the same bytes.
 - **`WriteOptions::fast_zip`**, off by default: ZIP and ZIPS parts written about 3 times as fast on

@@ -728,7 +728,9 @@ section. An entry says:
   more so on several threads (I-47) and with small tiles (upstream's PR #2951, open).
 - **The port:** one read of the chunk, its lines copied out (`decoding.rs`, `copy_lines`), when the
   chunk's size is that of its channels' lines. If that read fails or comes up short, nothing is
-  reported and upstream's loop runs, which gives upstream's error.
+  reported and upstream's loop runs, which gives upstream's error. A file in memory
+  (`Context::set_in_memory`, `open_bytes`) keeps upstream's loop: there a read is only a copy, and
+  the buffer would add a second.
 - **How it is checked:** `crates/openexr/tests/files.rs` counts the reads; the pixels against the
   wheel's, and every kind of damage against Core, in the heavy tier.
 - **Status:** fixed in the port as deviation D-31 (speed only).

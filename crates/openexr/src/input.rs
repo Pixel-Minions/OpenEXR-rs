@@ -202,7 +202,9 @@ impl ReadOptions {
             n as i64
         }));
         init.size_fn = Some(Box::new(move || size));
-        MultiPartInputFile::start(name, init, self.threads)
+        let mut file = MultiPartInputFile::start(name, init, self.threads)?;
+        file.ctx.set_in_memory(true);
+        Ok(file)
     }
 }
 

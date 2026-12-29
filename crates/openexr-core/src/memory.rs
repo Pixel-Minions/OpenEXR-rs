@@ -107,7 +107,7 @@ impl Context {
         let described = sum(names.map(|n| 4 * n + 4 * size_of::<CodingChannelInfo>() as u64));
         let working = codec(part.comp_type, &planes, w, packed, unpacked);
         // (Core's own file stream, read ahead)
-        let ahead = if self.default_stream {
+        let ahead = if self.core.default_stream {
             crate::read_ahead::WINDOW
         } else {
             0
