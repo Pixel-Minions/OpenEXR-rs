@@ -478,6 +478,8 @@ pub(crate) struct Part {
     pub(crate) lineorder: LineOrder,
 
     pub(crate) zip_compression_level: i32,
+    /// [`Context::set_fast_zip`] (D-34).
+    pub(crate) fast_zip: bool,
     pub(crate) dwa_compression_level: f32,
     pub(crate) lossy_htj2k_quality: f32,
     pub(crate) zstd_compression_level: i32,
@@ -748,6 +750,7 @@ impl Context {
             comp_type: Compression::NONE,
             lineorder: LineOrder::INCREASING_Y,
             zip_compression_level: self.default_zip_level,
+            fast_zip: false,
             dwa_compression_level: self.default_dwa_quality,
             lossy_htj2k_quality: self.default_lossy_htj2k_quality,
             zstd_compression_level: self.default_zstd_level,

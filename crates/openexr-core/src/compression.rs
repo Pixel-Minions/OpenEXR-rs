@@ -82,6 +82,20 @@ pub fn compress_buffer(level: i32, input: &[u8], out: &mut [u8]) -> Result<usize
         }
     }
 
+    compress_with(level, input, out)
+}
+
+/// The zlib stream of `input` into `out` from libdeflate's fast compressor
+/// (`openexr_deflate::Compressor::new_fast`), which no level of [`compress_buffer`] gives (D-34);
+/// returns its size. A stream that does not fit is `EXR_ERR_OUT_OF_MEMORY`.
+pub fn compress_buffer_fast(input: &[u8], out: &mut [u8]) -> Result<usize, Error> {
+    compress_with(FAST_LEVEL, input, out)
+}
+
+/// The key of the fast compressor among the kept ones: no level.
+const FAST_LEVEL: i32 = i32::MIN;
+
+fn compress_with(level: i32, input: &[u8], out: &mut [u8]) -> Result<usize, Error> {
     if let Some(mut comp) = cached_compressor(level) {
         let outsz = comp.zlib_compress(input, out);
         keep_compressor(level, comp);
@@ -115,7 +129,10 @@ fn cached_compressor(level: i32) -> Option<openexr_deflate::Compressor> {
         })
         .ok()
         .flatten();
-    kept.or_else(|| openexr_deflate::Compressor::new(level))
+    kept.or_else(|| match level {
+        FAST_LEVEL => Some(openexr_deflate::Compressor::new_fast()),
+        _ => openexr_deflate::Compressor::new(level),
+    })
 }
 
 /// Keeps `comp` for the next stream of `level` (`libdeflate_free_compressor` otherwise).

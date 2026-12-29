@@ -34,6 +34,14 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+`crates/openexr-deflate/src/deflate_fast.rs` and `write_tokens_avx2.rs` translate the level 1
+compressor of libdeflate's pull request #501 (https://github.com/ebiggers/libdeflate/pull/501, at
+commit c1e6052572c0601e51510c8d6f24158055b84a0e), under the same license, with this notice too:
+
+```text
+Copyright 2026 Parker Loflin
+```
+
 ## zstd v1.5.7
 
 `crates/openexr-zstd/` is a Rust translation of zstd v1.5.7

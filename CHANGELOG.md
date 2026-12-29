@@ -4,6 +4,19 @@ Every crate's version is our own semver; its build metadata names the upstream r
 exact port of (`+openexr.3.5.5`, `+libdeflate.1.26`, `+zstd.1.5.7`, `+openjph.0.33.0`). The five
 crates are one port and are released together, each requiring the others' exact versions.
 
+## Unreleased
+
+Matches **OpenEXR 3.5.5**.
+
+- **Faster reads from files.** A file opened by its path is read up to 1 MiB of chunks at a time
+  (D-32), and an uncompressed chunk in one read (D-31): most on several threads, and for files
+  without compression.
+- **`Image::read_from`** reads into an image already there and reuses its memory.
+- **Faster PIZ writes** (D-33), the same bytes.
+- **`WriteOptions::fast_zip`**, off by default: ZIP and ZIPS parts compressed about five times as
+  fast, into files a few percent larger. Any EXR reader takes them, with the same pixels, but
+  their bytes are not the ones the official library writes (D-34).
+
 ## 0.1.0 (2026-12-28)
 
 Matches **OpenEXR 3.5.5**.

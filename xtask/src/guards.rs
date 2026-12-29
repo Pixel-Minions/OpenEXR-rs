@@ -52,6 +52,7 @@ const UNSAFE_ALLOWLIST: &[&str] = &[
     "crates/openexr-deflate/src/adler32_x86.rs",
     "crates/openexr-deflate/src/adler32_vnni.rs",
     "crates/openexr-deflate/src/decompress_bmi2.rs",
+    "crates/openexr-deflate/src/write_tokens_avx2.rs",
     // zstd's SSE2 row tag comparison (ZSTD_row_getSSEMask).
     "crates/openexr-zstd/src/zstd_lazy_sse2.rs",
     "crates/openexr-zstd/src/bmi2.rs",
@@ -87,6 +88,8 @@ const VENDORED_HEADERS: &[(&str, &str, &[&str])] = &[
             "// Copyright 2016 Eric Biggers",
             "// Copyright 2020 Eric Biggers",
             "// Copyright 2022 Eric Biggers",
+            // Pull request #501 (the fast compressor, D-34)
+            "// Copyright 2026 Parker Loflin",
         ],
     ),
     (

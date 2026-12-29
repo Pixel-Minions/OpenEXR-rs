@@ -87,6 +87,14 @@
 //! [`DeepFrameBuffer`]: their sample counts first, then the samples, into one buffer per
 //! channel sized from the counts.
 //!
+//! # Speed
+//!
+//! - To read one file after another, keep an [`Image`] and call [`Image::read_from`]: it reuses
+//!   the image's memory.
+//! - [`WriteOptions::fast_zip`] compresses ZIP and ZIPS parts about five times as fast, into
+//!   files a few percent larger. Any EXR reader takes them, but their bytes are not the C++
+//!   library's.
+//!
 //! # Threads
 //!
 //! Reads and writes run on the calling thread unless a file asks for more

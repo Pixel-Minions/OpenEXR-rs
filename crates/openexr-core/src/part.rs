@@ -353,6 +353,17 @@ impl Context {
         Err(self.report_error(ErrorCode::InvalidArgument, b"Invalid zip level specified"))
     }
 
+    /// Has a ZIP or ZIPS part compressed several times as fast, into chunks a few percent
+    /// larger, by the compressor `compress_buffer_fast` uses instead of its level's. The file
+    /// is an ordinary one, which any reader takes, but its bytes are not those OpenEXR writes
+    /// at any level: upstream has no such setting (docs/deviations.md, D-34). Parts of other
+    /// compressions ignore it.
+    pub fn set_fast_zip(&mut self, part_index: i32, fast: bool) -> Result<(), Error> {
+        self.part_for_write(part_index)?;
+        self.parts[part_index as usize].fast_zip = fast;
+        Ok(())
+    }
+
     /// Port of `exr_set_dwa_compression_level` (src/lib/OpenEXRCore/part.c:602-631 @ v3.5.5).
     pub fn set_dwa_compression_level(&mut self, part_index: i32, level: f32) -> Result<(), Error> {
         self.part_for_write(part_index)?;

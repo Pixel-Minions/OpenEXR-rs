@@ -50,6 +50,7 @@ fn invalid(msg: impl Into<String>) -> Error {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct WriteOptions {
     zip_level: Option<i32>,
+    fast_zip: bool,
     zstd_level: Option<i32>,
     /// The DWA quality's bits (an `f32`), so that the options compare and hash.
     dwa_quality: Option<u32>,
@@ -72,6 +73,16 @@ impl WriteOptions {
     /// The deflate level of ZIP and ZIPS parts (`zip_level`).
     pub fn zip_level(mut self, level: i32) -> WriteOptions {
         self.zip_level = Some(level);
+        self
+    }
+
+    /// Whether ZIP and ZIPS parts are compressed the fast way: about five times as fast as the
+    /// default level, into files a few percent larger (2 to 13% in our measurements). Any EXR
+    /// reader takes them, with the same pixels, but the files' bytes are not those the C++
+    /// library writes at any level, so this is off by default. It takes the place of
+    /// [`zip_level`](Self::zip_level); parts of other compressions ignore it.
+    pub fn fast_zip(mut self, fast: bool) -> WriteOptions {
+        self.fast_zip = fast;
         self
     }
 
@@ -530,6 +541,7 @@ impl<W: Write + Seek + Send + 'static> MultiPartOutputFile<W> {
             }
             let pname = h.name().map(|n| utf8(n, "The part's name")).transpose()?;
             let p = ctx.add_part(pname, storage).map_err(core)?;
+            ctx.set_fast_zip(p, opts.fast_zip).map_err(core)?;
             for (name, a) in h.iter() {
                 match name {
                     b"type" | b"name" | b"chunkCount" => continue,

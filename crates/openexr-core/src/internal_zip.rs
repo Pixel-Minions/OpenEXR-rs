@@ -181,7 +181,8 @@ pub(crate) fn internal_exr_undo_zip(
 
 /// Port of `apply_zip_impl` (src/lib/OpenEXRCore/internal_zip.c:366-417 @ v3.5.5): deflates the
 /// reordered and predicted packed bytes into the compressed buffer at the part's ZIP level;
-/// data deflate would not shrink is stored as it is.
+/// data deflate would not shrink is stored as it is. A part of [`Context::set_fast_zip`] has the
+/// fast compressor in place of a level (D-34).
 fn apply_zip_impl(encode: &mut EncodePipeline, ctxt: &Context) -> Result<(), Error> {
     let level = ctxt.get_zip_compression_level(encode.part_index)?;
 
@@ -205,7 +206,12 @@ fn apply_zip_impl(encode: &mut EncodePipeline, ctxt: &Context) -> Result<(), Err
 
     internal_zip_deconstruct_bytes(scratch, packed);
 
-    match crate::compression::compress_buffer(level, scratch, compressed) {
+    let r = if ctxt.part_ref(encode.part_index)?.fast_zip {
+        crate::compression::compress_buffer_fast(scratch, compressed)
+    } else {
+        crate::compression::compress_buffer(level, scratch, compressed)
+    };
+    match r {
         Ok(mut compbufsz) => {
             if compbufsz >= n {
                 compressed

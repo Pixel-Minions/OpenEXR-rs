@@ -765,6 +765,21 @@ section. An entry says:
   tier), whose builds fill a kept buffer with a pattern first.
 - **Status:** in the port as deviation D-33 (speed only).
 
+### I-49. No ZIP level is fast
+
+- **Upstream:** libdeflate 1.26's level 1 takes 0.69 to 0.95 of the time of level 4, the
+  default (`external/deflate/lib/deflate_compress.c:2451-2523` @ libdeflate v1.26), so no setting
+  makes ZIP writes much faster. libdeflate's pull request
+  [#501](https://github.com/ebiggers/libdeflate/pull/501) (open on 2026-12-29) rewrites level 1:
+  two positions hashed and compared at a time, a hash table never rebased, noise skipped, and
+  tokens written eight at a time with AVX2.
+- **Who notices:** whoever writes ZIP files and would rather wait less than have the smallest file.
+- **The port:** has it apart from the levels (`openexr_deflate::Compressor::new_fast`), used only
+  where a caller asks (`WriteOptions::fast_zip`): 4.4 to 5.9 times as fast as level 4 on the
+  streams of three images. The streams are #501's byte for byte (`tests/fast_streams.rs`), and the
+  wheel reads the files (`crates/openexr/tests/heavy_fast_zip.rs`).
+- **Status:** in the port as deviation D-34, off unless asked for.
+
 ## Undefined behaviour the port does not copy
 
 ### U-1. A string created from no data has an unset terminator

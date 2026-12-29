@@ -64,3 +64,7 @@ required-features = ["heavy"]
 [[test]]
 name = "heavy_files"
 required-features = ["heavy"]
+
+[[test]]
+name = "heavy_fast_zip"
+required-features = ["heavy"]

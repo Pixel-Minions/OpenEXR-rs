@@ -372,3 +372,80 @@ fn deep_parts_read_back_as_written() {
         }
     }
 }
+
+/// Files of `WriteOptions::fast_zip` (D-34) hold the pixels of the default ones, on any number
+/// of threads, whatever the level asked for; only ZIP's and ZIPS's bytes change. (That the
+/// official library reads them is the heavy tier's, `heavy_fast_zip.rs`.)
+#[test]
+fn fast_zip_files_hold_the_same_pixels() {
+    use openexr::{Image, LevelMode, RoundingMode, Storage, Threads, TileDescription};
+    let dw = window(300, 200);
+    let n = (dw.width() * dw.height()) as usize;
+    // Smooth values with a little noise, which deflate shrinks
+    let halves: Vec<u16> = (values(n, 1).iter().enumerate())
+        .map(|(i, v)| 0x3800 + (i % 300) as u16 + (v >> 30) as u16)
+        .collect();
+    let floats: Vec<f32> = halves.iter().map(|&v| f32::from(v) / 7.0).collect();
+    let ids: Vec<u32> = (0..n as u32).map(|i| i / 1000).collect();
+    for comp in [Compression::Zip, Compression::Zips, Compression::Piz] {
+        for tiled in [false, true] {
+            let mut h = header(dw, comp, LineOrder::IncreasingY);
+            if tiled {
+                h.set_storage(Storage::Tiled);
+                h.set_tiles(TileDescription {
+                    x_size: 64,
+                    y_size: 32,
+                    level_mode: LevelMode::One,
+                    rounding_mode: RoundingMode::Down,
+                });
+            }
+            let write = |options: WriteOptions| {
+                let mut out = options
+                    .create_writer("m", Cursor::new(Vec::new()), std::slice::from_ref(&h))
+                    .unwrap();
+                let mut fb = FrameBuffer::new();
+                fb.insert_plane("Y", &halves, dw).unwrap();
+                fb.insert_plane("Z", &floats, dw).unwrap();
+                fb.insert_plane("id", &ids, dw).unwrap();
+                let mut part = out.part(0).unwrap();
+                if tiled {
+                    let (nx, ny) = part.num_tiles((0, 0)).unwrap();
+                    part.write_tiles(&fb, (0, nx - 1), (0, ny - 1), (0, 0))
+                        .unwrap();
+                } else {
+                    part.write_pixels(&fb, 200).unwrap();
+                }
+                out.finish().unwrap().into_inner()
+            };
+            let what = format!("{comp:?}, tiled: {tiled}");
+            let default = write(WriteOptions::new());
+            let fast = write(WriteOptions::new().fast_zip(true));
+            let is_zip = comp != Compression::Piz;
+            assert_eq!(fast != default, is_zip, "{what}");
+            assert!(
+                write(WriteOptions::new().fast_zip(true).zip_level(9)) == fast,
+                "{what}: with a level"
+            );
+            assert!(
+                write(
+                    WriteOptions::new()
+                        .fast_zip(true)
+                        .threads(Threads::Count(4))
+                ) == fast,
+                "{what}: 4 threads"
+            );
+            assert!(
+                write(WriteOptions::new().fast_zip(true).fast_zip(false)) == default,
+                "{what}: off again"
+            );
+            let read = |bytes: Vec<u8>| {
+                let file = ReadOptions::new().open_bytes("m", bytes).unwrap();
+                let mut image = Image::from_file(&file).unwrap();
+                image.parts.remove(0).channels
+            };
+            let channels = read(fast);
+            assert_eq!(channels, read(default), "{what}");
+            assert_eq!(channels[0].pixels, openexr::Pixels::Half(halves.clone()));
+        }
+    }
+}

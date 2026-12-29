@@ -23,6 +23,10 @@ use crate::hc_matchfinder::{Base, HcMatchfinder, NextString};
 use crate::ht_matchfinder::{HT_MATCHFINDER_REQUIRED_NBYTES, HtMatchfinder};
 use crate::matchfinder_common::MATCHFINDER_WINDOW_SIZE;
 
+#[path = "deflate_fast.rs"]
+mod deflate_fast;
+use deflate_fast::Fast;
+
 /// `MATCHFINDER_WINDOW_SIZE`, as an index.
 const WINDOW_SIZE: usize = MATCHFINDER_WINDOW_SIZE as usize;
 
@@ -223,6 +227,8 @@ enum Strategy {
     Lazy2,
     Fastest,
     NearOptimal,
+    /// No level of libdeflate 1.26: [`Compressor::new_fast`].
+    Fast,
 }
 
 /// Port of `struct libdeflate_compressor` (external/deflate/lib/deflate_compress.c:454-662
@@ -258,11 +264,15 @@ pub struct Compressor {
     sequences: Vec<Sequence>,
     /// The near-optimal parser's data (`c->p.n`).
     n: Option<Box<NearOptimal>>,
+    /// The data of [`Compressor::new_fast`]'s parser.
+    fast: Option<Box<Fast>>,
 }
 
 /// What a block is output from: upstream's `sequences`, or, when they are NULL, the
 /// near-optimal parser's minimum-cost path (`c->p.n.optimum_nodes`).
 enum Items<'a> {
+    /// The tokens of [`Compressor::new_fast`]'s parser.
+    Tokens(&'a mut Fast),
     Sequences(&'a [Sequence]),
     Optimum(&'a NearOptimal),
 }
@@ -1050,6 +1060,7 @@ impl Compressor {
             ht_mf: None,
             sequences: Vec::new(),
             n: None,
+            fast: None,
         };
 
         let (strategy, depth, nice) = match compression_level {
@@ -1098,6 +1109,19 @@ impl Compressor {
 
         c.deflate_init_static_codes();
         Some(c)
+    }
+
+    /// A compressor several times as fast as level 1, whose streams any inflater reads, and
+    /// which are not those of any level of libdeflate 1.26: level 1 of libdeflate's pull
+    /// request #501 (see `deflate_fast.rs`). Its [`compression_level`](Self::compression_level)
+    /// is 1.
+    pub fn new_fast() -> Compressor {
+        let mut c = Compressor::new(0).expect("a level");
+        c.strategy = Strategy::Fast;
+        c.compression_level = 1;
+        c.max_passthrough_size = 55 - 4;
+        c.fast = Some(Fast::new());
+        c
     }
 
     /// Port of `libdeflate_get_compression_level` (external/deflate/lib/deflate_compress.c:4081-4085
@@ -1245,8 +1269,12 @@ impl Compressor {
         let mut static_cost: u32 = 3;
         let mut uncompressed_cost: u32 = 3;
 
-        // Precompute the precode items and build the precode.
-        self.deflate_precompute_huffman_header();
+        // Whether the block has no dynamic codes, only the fast parser's to choose.
+        let no_dynamic = matches!(&items, Items::Tokens(f) if f.no_dynamic);
+        if !no_dynamic {
+            // Precompute the precode items and build the precode.
+            self.deflate_precompute_huffman_header();
+        }
         let p = &*self.precode;
 
         // Account for the cost of encoding dynamic Huffman codes.
@@ -1304,6 +1332,9 @@ impl Compressor {
 
         // Choose and output the cheapest type of block. If there is a tie, prefer
         // uncompressed, then static, then dynamic.
+        if no_dynamic {
+            dynamic_cost = u32::MAX;
+        }
         let best_cost = dynamic_cost.min(static_cost.min(uncompressed_cost));
 
         // If the block isn't going to fit, then stop early.
@@ -1407,7 +1438,9 @@ impl Compressor {
         } else {
             &self.codes
         };
-        Self::deflate_compute_full_len_codewords(&mut self.length, codes);
+        if !matches!(items, Items::Tokens(_)) {
+            Self::deflate_compute_full_len_codewords(&mut self.length, codes);
+        }
         let length = &*self.length;
 
         let sequences = match items {
@@ -1447,6 +1480,10 @@ impl Compressor {
                 &[][..]
             }
             Items::Sequences(s) => s,
+            Items::Tokens(f) => {
+                f.write_tokens(os, out_fast_end, data, codes);
+                &[][..]
+            }
         };
 
         // Output the literals and matches from the sequences list.
@@ -1966,6 +2003,7 @@ impl Compressor {
             Strategy::Lazy2 => self.deflate_compress_lazy_generic::<true>(input, &mut os),
             Strategy::Fastest => self.deflate_compress_fastest(input, &mut os),
             Strategy::NearOptimal => self.deflate_compress_near_optimal(input, &mut os),
+            Strategy::Fast => self.deflate_compress_fast(input, &mut os),
         }
 
         // Return 0 if the output buffer is too small.
