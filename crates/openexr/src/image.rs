@@ -24,15 +24,55 @@ pub enum Pixels {
     Uint(Vec<u32>),
 }
 
-impl Pixels {
-    fn zeroed(t: PixelType, n: usize, what: &str) -> Result<Pixels> {
-        Ok(match t {
-            PixelType::Half => Pixels::Half(alloc(n, what)?),
-            PixelType::Float => Pixels::Float(alloc(n, what)?),
-            _ => Pixels::Uint(alloc(n, what)?),
-        })
+/// The memory of an image that is read into again: its channels' samples, by their type.
+#[derive(Default)]
+struct Spare {
+    half: Vec<Vec<u16>>,
+    float: Vec<Vec<f32>>,
+    uint: Vec<Vec<u32>>,
+}
+
+impl Spare {
+    fn of(parts: Vec<ImagePart>) -> Spare {
+        let mut spare = Spare::default();
+        for p in parts {
+            for c in p.channels {
+                match c.pixels {
+                    Pixels::Half(v) => spare.half.push(v),
+                    Pixels::Float(v) => spare.float.push(v),
+                    Pixels::Uint(v) => spare.uint.push(v),
+                }
+            }
+            spare.uint.extend(p.sample_counts);
+        }
+        spare
     }
 
+    /// `n` samples of type `t`, whose values are unspecified: a read that succeeds writes every
+    /// one, and what one that fails leaves is given to no one.
+    fn pixels(&mut self, t: PixelType, n: usize, what: &str) -> Result<Pixels> {
+        Ok(match t {
+            PixelType::Half => Pixels::Half(reuse(&mut self.half, n, what)?),
+            PixelType::Float => Pixels::Float(reuse(&mut self.float, n, what)?),
+            _ => Pixels::Uint(reuse(&mut self.uint, n, what)?),
+        })
+    }
+}
+
+/// `n` values in the smallest of `spare`'s buffers with room for them, or else in a new one.
+fn reuse<T: Clone + Default>(spare: &mut Vec<Vec<T>>, n: usize, what: &str) -> Result<Vec<T>> {
+    let fits = (spare.iter().enumerate())
+        .filter(|(_, v)| v.capacity() >= n)
+        .min_by_key(|(_, v)| v.capacity());
+    let Some((i, _)) = fits else {
+        return alloc(n, what);
+    };
+    let mut v = spare.swap_remove(i);
+    v.resize(n, T::default());
+    Ok(v)
+}
+
+impl Pixels {
     /// The type.
     pub fn pixel_type(&self) -> PixelType {
         match self {
@@ -106,10 +146,35 @@ impl Image {
     /// Reads every part of `file`. Where the wheel leaves out a part whose pixels it cannot
     /// read, this fails with the part's error.
     pub fn from_file(file: &MultiPartInputFile) -> Result<Image> {
-        let parts = (0..file.parts())
-            .map(|p| read_part(&file.part(p)?))
+        let mut image = Image { parts: Vec::new() };
+        image.read_from(file)?;
+        Ok(image)
+    }
+
+    /// Reads every part of `file` into this image, in place of what it holds: what
+    /// [`from_file`](Self::from_file) gives, in the memory of the image's channels where they
+    /// have room. For one file after another, a sequence's frames say: new memory for each
+    /// costs more than the decoding when many threads share that. After an error the image has
+    /// no parts.
+    ///
+    /// ```no_run
+    /// # fn main() -> openexr::Result<()> {
+    /// # use openexr::{Image, ReadOptions, Threads};
+    /// let options = ReadOptions::new().threads(Threads::Auto);
+    /// let mut image = Image { parts: Vec::new() };
+    /// for frame in 1001..1101 {
+    ///     image.read_from(&options.open(format!("shot.{frame}.exr"))?)?;
+    ///     // ...
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn read_from(&mut self, file: &MultiPartInputFile) -> Result<()> {
+        let mut spare = Spare::of(std::mem::take(&mut self.parts));
+        self.parts = (0..file.parts())
+            .map(|p| read_part(&file.part(p)?, &mut spare))
             .collect::<Result<_>>()?;
-        Ok(Image { parts })
+        Ok(())
     }
 
     /// Writes the image to the file at `path` ([`write_to`](Self::write_to)).
@@ -197,7 +262,7 @@ impl Image {
     }
 }
 
-fn read_part(part: &InputPart<'_>) -> Result<ImagePart> {
+fn read_part(part: &InputPart<'_>, spare: &mut Spare) -> Result<ImagePart> {
     let h = part.header();
     let dw = h.data_window();
     let storage = h.storage();
@@ -216,7 +281,7 @@ fn read_part(part: &InputPart<'_>) -> Result<ImagePart> {
     let mut sample_counts = None;
     if storage.is_deep() {
         let n = product(dw.width(), dw.height(), 1, "a deep part's sample counts")?;
-        let mut counts: Vec<u32> = alloc(n, "a deep part's sample counts")?;
+        let mut counts = reuse(&mut spare.uint, n, "a deep part's sample counts")?;
         let tiles = if storage == Storage::DeepTiled {
             Some(part.num_tiles((0, 0))?)
         } else {
@@ -236,7 +301,7 @@ fn read_part(part: &InputPart<'_>) -> Result<ImagePart> {
                     "A deep channel's samples are too many",
                 )
             })?;
-            ch.pixels = Pixels::zeroed(c.pixel_type, n, "a deep channel's samples")?;
+            ch.pixels = spare.pixels(c.pixel_type, n, "a deep channel's samples")?;
         }
         let mut fb = DeepFrameBuffer::new(&counts, dw)?;
         for ch in channels.iter_mut() {
@@ -255,7 +320,7 @@ fn read_part(part: &InputPart<'_>) -> Result<ImagePart> {
     } else {
         for (ch, c) in channels.iter_mut().zip(h.channels()) {
             let n = product(ch.width as u64, ch.height as u64, 1, "a channel's samples")?;
-            ch.pixels = Pixels::zeroed(c.pixel_type, n, "a channel's samples")?;
+            ch.pixels = spare.pixels(c.pixel_type, n, "a channel's samples")?;
         }
         let mut fb = FrameBuffer::new();
         for ch in channels.iter_mut() {

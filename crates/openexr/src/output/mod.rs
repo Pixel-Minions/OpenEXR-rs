@@ -410,11 +410,15 @@ fn compress_all(
     h: &Header,
     chunks: Vec<(ChunkAt, Source<'_, '_>)>,
 ) -> Vec<(ChunkAt, Result<Vec<u8>>)> {
-    pool.map_init(chunks, EncodeState::default, |state, (at, src)| {
-        let r =
-            write_info(ctx, p, at).and_then(|winfo| compress_flat(ctx, p, &winfo, h, &src, state));
-        (at, r)
-    })
+    pool.map_init(
+        chunks,
+        |_| EncodeState::default(),
+        |state, (at, src)| {
+            let r = write_info(ctx, p, at)
+                .and_then(|winfo| compress_flat(ctx, p, &winfo, h, &src, state));
+            (at, r)
+        },
+    )
 }
 
 /// Writes a compressed flat chunk: Core's write stage (`default_write_chunk`,

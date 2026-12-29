@@ -12,17 +12,21 @@
 //! ImfScanLineInputFile.cpp:663-721 @ v3.5.5, starts at row `fbY / ySampling` for the first
 //! sampled line after `fbY`), each fill sample goes where its slice says.
 
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use openexr_core::Context;
 use openexr_core::chunk_info::ChunkInfo;
 use openexr_core::coding::BufferRef;
 use openexr_core::decoding::DecodePipeline;
+use openexr_core::read_ahead::ReadAhead;
 
-use crate::attribute::{Box2i, LevelMode, PixelType, Storage, V2};
+use crate::attribute::{Box2i, Compression, LevelMode, PixelType, Storage, V2};
 use crate::error::{Error, ErrorCode, Result, alloc, product};
 use crate::frame_buffer::{FrameBuffer, Slice, first_multiple, sample_count};
 use crate::header::Header;
 use crate::input::MultiPartInputFile;
 use crate::parallel::Pool;
+use crate::report::Want;
 
 /// One part of a file open to read: the C++ library's `InputPart`.
 #[derive(Debug, Clone, Copy)]
@@ -242,34 +246,8 @@ impl<'f> InputPart<'f> {
     /// a unit, decoded on the file's threads (`LineBufferTask`, lines 522-545) or one after
     /// another.
     fn read_scanlines(&self, fb: &mut FrameBuffer<'_>, dw: Box2i, y1: i32, y2: i32) -> Result<()> {
-        let ctx = self.ctx();
-        let p = self.p();
         let fills = self.check_frame_buffer(fb, dw.min.x, dw.max.x, y1, y2)?;
-        let spc = ctx.get_scanlines_per_chunk(p).map_err(core)?;
-        let mut units = Vec::new();
-        let mut y = y1;
-        while y <= y2 {
-            let cinfo = ctx.read_scanline_chunk_info(p, y).map_err(core)?;
-            let end = i64::from(cinfo.start_y) + i64::from(cinfo.height) - 1;
-            let ignore = if i64::from(y2) < end {
-                (end - i64::from(y2)) as i32
-            } else {
-                0
-            };
-            let last = cinfo.start_y + cinfo.height - 1 - ignore;
-            units.push(Unit {
-                jobs: vec![Job {
-                    cinfo,
-                    at: (cinfo.start_x, y),
-                    skip: y - cinfo.start_y,
-                    ignore,
-                }],
-                cols: (dw.min.x, dw.max.x),
-                rows: (y, last),
-            });
-            y += spc - (y - cinfo.start_y);
-        }
-        self.decode_units(fb, &fills, units)
+        self.decode_units(fb, &fills, self.line_units(dw, y1, y2)?)
     }
 
     /// Lines `y1..=y2` of a tiled part's level 0: port of `InputFile::Data::
@@ -368,39 +346,12 @@ impl<'f> InputPart<'f> {
         dy: (i32, i32),
         level: (i32, i32),
     ) -> Result<()> {
-        let ctx = self.ctx();
-        let p = self.p();
         let first = self.data_window_for_tile(dx.0, dy.0, level)?;
         let last = self.data_window_for_tile(dx.1, dy.1, level)?;
         let fills =
             self.check_frame_buffer(fb, first.min.x, last.max.x, first.min.y, last.max.y)?;
         no_subsampling(fb)?;
-        let (tw, th) = self.tile_size(level)?;
-        let dw = self.header().data_window();
-        let mut units = Vec::new();
-        for ty in dy.0..=dy.1 {
-            let row = self.data_window_for_tile(dx.0, ty, level)?;
-            let mut jobs = Vec::new();
-            for tx in dx.0..=dx.1 {
-                let cinfo = ctx
-                    .read_tile_chunk_info(p, tx, ty, level.0, level.1)
-                    .map_err(core)?;
-                let x0 = dw.min.x + tw * cinfo.start_x;
-                let y0 = dw.min.y + th * cinfo.start_y;
-                jobs.push(Job {
-                    cinfo,
-                    at: (x0, y0),
-                    skip: 0,
-                    ignore: 0,
-                });
-            }
-            units.push(Unit {
-                jobs,
-                cols: (first.min.x, last.max.x),
-                rows: (row.min.y, row.max.y),
-            });
-        }
-        self.decode_units(fb, &fills, units)
+        self.decode_units(fb, &fills, self.tile_units(dx, dy, level)?)
     }
 
     /// The slices of `fb` the part lacks (to fill), after checking that every slice's samples
@@ -439,13 +390,34 @@ impl<'f> InputPart<'f> {
     /// Decodes `units` into `fb`: on the file's threads where it has several and each unit
     /// writes its own bytes of every buffer ([`bands`]), each unit into its share of the
     /// buffers; else one chunk after another. The bytes are the same either way, and so is
-    /// the error: the first unit's that fails.
+    /// the error: that of the first chunk whose leader is refused, or else of the first that
+    /// cannot be decoded, as when every leader is read before anything is decoded (which is how
+    /// the C++ library reads them, one after another: docs/improvements.md, I-47).
     fn decode_units(
         &self,
         fb: &mut FrameBuffer<'_>,
         fills: &[Vec<u8>],
-        units: Vec<Unit>,
+        units: Vec<Unit<Want>>,
     ) -> Result<()> {
+        let jobs = || units.iter().flat_map(|u| &u.jobs);
+        let Some(first) = jobs().next() else {
+            return Ok(());
+        };
+        // the chunk table, which every chunk needs, and a file known to lack chunks: found out
+        // before anything is decoded
+        self.chunk_info_asked(first)?;
+        let (table, _) = self.ctx().get_chunk_table(self.p()).map_err(core)?;
+        let size = u64::try_from(self.ctx().file_size()).unwrap_or(u64::MAX);
+        let found = |w: &Want| {
+            let at = table.get(w.index as usize);
+            at.is_some_and(|&at| at != 0 && at < size)
+        };
+        if !jobs().all(found) {
+            for w in jobs() {
+                self.chunk_info_asked(w)?;
+            }
+        }
+
         let slices: Vec<(Vec<u8>, Slice)> = fb.slices().map(|(n, s)| (n.to_vec(), *s)).collect();
         let fill_slices: Vec<Slice> = fills
             .iter()
@@ -453,53 +425,108 @@ impl<'f> InputPart<'f> {
             .collect();
         let nbuf = fb.buffer_count();
         let pool = self.pool();
-        if pool.is_parallel()
+        let refused = AtomicUsize::new(usize::MAX);
+        let run = |first: usize, jobs: &[Want], share: &mut Share<'_>, dec: &mut Option<_>| {
+            self.decode_jobs(&slices, &fill_slices, first, jobs, share, dec, &refused)
+        };
+        let results = if pool.is_parallel()
             && units.len() > 1
             && let Some(bands) = bands(&slices, &units, nbuf)
         {
             let mut outs = fb.outputs()?;
-            let work: Vec<_> = units.into_iter().zip(split(&mut outs, &bands)).collect();
+            let mut before = 0;
+            let numbered = units.into_iter().map(|u| {
+                let first = before;
+                before += u.jobs.len();
+                (first, u)
+            });
+            let work: Vec<_> = numbered.zip(split(&mut outs, &bands)).collect();
             // a decoder per thread, kept from unit to unit (`exr_decoding_update`)
-            let results = pool.map_init(
+            pool.map_init(
                 work,
-                || None,
-                |dec, (unit, Share { mut outs, bases })| {
-                    self.decode_jobs(&slices, &fill_slices, &unit.jobs, &mut outs, &bases, dec)
+                |run| {
+                    let jobs = run.iter().flat_map(|((_, u), _)| &u.jobs);
+                    (None, self.read_ahead(&slices, jobs))
                 },
-            );
-            return results.into_iter().collect::<Result<Vec<()>>>().map(drop);
+                |(dec, _), ((first, unit), mut share)| run(first, &unit.jobs, &mut share, dec),
+            )
+        } else {
+            let jobs: Vec<Want> = units.into_iter().flat_map(|u| u.jobs).collect();
+            let mut share = Share {
+                outs: fb.outputs()?,
+                bases: vec![0; nbuf],
+            };
+            let _ahead = self.read_ahead(&slices, &jobs);
+            vec![run(0, &jobs, &mut share, &mut None)]
+        };
+        let mut decoding = None;
+        for r in results {
+            match r {
+                Ok(()) => {}
+                Err(Failed::Leader(e)) => return Err(e),
+                Err(Failed::Decode(e)) => decoding = decoding.or(Some(e)),
+            }
         }
-        let jobs: Vec<Job> = units.into_iter().flat_map(|u| u.jobs).collect();
-        let mut outs = fb.outputs()?;
-        self.decode_jobs(
-            &slices,
-            &fill_slices,
-            &jobs,
-            &mut outs,
-            &vec![0; nbuf],
-            &mut None,
-        )
+        decoding.map_or(Ok(()), Err)
     }
 
-    /// Decodes `jobs` one after another with `dec`, one decoder kept from chunk to chunk as
-    /// one C++ process keeps it, into `outs`, buffer `b` holding the frame buffer's buffer
-    /// from byte `bases[b]`.
+    /// Tells Core that this thread reads `jobs` next ([`Context::read_ahead`]), but for those
+    /// the decoder reads in parts: a DWA chunk of which only some channels are wanted.
+    pub(crate) fn read_ahead<'w>(
+        &self,
+        slices: &[(Vec<u8>, Slice)],
+        jobs: impl IntoIterator<Item = &'w Want>,
+    ) -> ReadAhead<'f> {
+        let h = self.header();
+        let all = || (h.channels().iter()).all(|c| slices.iter().any(|(n, _)| *n == c.name));
+        let dwa = matches!(h.compression(), Compression::Dwaa | Compression::Dwab);
+        let in_parts = dwa && !all();
+        let lead = self.leader_size();
+        let chunk = |w: &Want| {
+            let most = self.pixel_bytes(w.window_of_chunk()).saturating_add(lead);
+            (w.index as usize, most)
+        };
+        let jobs = jobs.into_iter().filter(|_| !in_parts).map(chunk);
+        self.ctx().read_ahead(self.p(), jobs)
+    }
+
+    /// Decodes `jobs`, the read's chunks from number `first` on, one after another with `dec`,
+    /// one decoder kept from chunk to chunk as one C++ process keeps it, into `share`.
+    /// `refused` is the first chunk so far, of the whole read, whose leader is refused: its
+    /// error is the read's, so nothing more is decoded then, but the leaders before it are read.
+    #[allow(clippy::too_many_arguments)]
     fn decode_jobs<'c>(
         &self,
         slices: &[(Vec<u8>, Slice)],
         fills: &[Slice],
-        jobs: &[Job],
-        outs: &mut [&mut [u8]],
-        bases: &[usize],
+        first: usize,
+        jobs: &[Want],
+        share: &mut Share<'_>,
         dec: &mut Option<DecodePipeline<'c>>,
-    ) -> Result<()>
+        refused: &AtomicUsize,
+    ) -> std::result::Result<(), Failed>
     where
         'f: 'c,
     {
-        for job in jobs {
-            self.decode_chunk(slices, fills, job, outs, bases, dec, false)?;
+        let mut failed = None;
+        for (n, w) in (first..).zip(jobs) {
+            if refused.load(Ordering::Relaxed) < n {
+                break;
+            }
+            let cinfo = self.chunk_info_asked(w).map_err(|e| {
+                refused.fetch_min(n, Ordering::Relaxed);
+                Failed::Leader(e)
+            })?;
+            if failed.is_some() || refused.load(Ordering::Relaxed) != usize::MAX {
+                continue;
+            }
+            let Share { outs, bases } = share;
+            let job = w.job(cinfo);
+            failed = self
+                .decode_chunk(slices, fills, &job, outs, bases, dec, false)
+                .err();
         }
-        Ok(())
+        failed.map_or(Ok(()), |e| Err(Failed::Decode(e)))
     }
 
     /// Decodes one chunk into `outs`, its first kept line `skip` lines down and its last
@@ -586,21 +613,23 @@ pub(crate) struct Job {
     pub(crate) ignore: i32,
 }
 
+/// Why a chunk was not read.
+enum Failed {
+    /// Its leader is refused, or the chunk table's place for it.
+    Leader(Error),
+    /// Its data cannot be read or decoded.
+    Decode(Error),
+}
+
 /// A chunk of a [`Unit`]: where its first kept pixel is.
 pub(crate) trait Placed {
     fn at(&self) -> (i32, i32);
 }
 
-impl Placed for Job {
-    fn at(&self) -> (i32, i32) {
-        self.at
-    }
-}
-
 /// Chunks one task decodes, one after another, and the pixels they cover (columns and lines,
 /// inclusive): a scanline chunk, or a row of tiles (tiles side by side share their lines'
 /// bytes).
-pub(crate) struct Unit<J = Job> {
+pub(crate) struct Unit<J> {
     pub(crate) jobs: Vec<J>,
     pub(crate) cols: (i32, i32),
     pub(crate) rows: (i32, i32),

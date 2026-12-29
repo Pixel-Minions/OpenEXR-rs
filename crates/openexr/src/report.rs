@@ -107,6 +107,32 @@ enum Find {
     },
 }
 
+impl Want {
+    /// The chunk to decode, its leader read.
+    pub(crate) fn job(&self, cinfo: ChunkInfo) -> Job {
+        let (skip, ignore) = match self.find {
+            Find::Line { skip, ignore, .. } => (skip, ignore),
+            Find::Tile { .. } => (0, 0),
+        };
+        Job {
+            cinfo,
+            at: self.at(),
+            skip,
+            ignore,
+        }
+    }
+
+    /// All the chunk's pixels, wanted or not.
+    pub(crate) fn window_of_chunk(&self) -> Box2i {
+        let mut w = self.window;
+        if let Find::Line { skip, ignore, .. } = self.find {
+            w.min.y -= skip;
+            w.max.y += ignore;
+        }
+        w
+    }
+}
+
 impl Placed for Want {
     fn at(&self) -> (i32, i32) {
         (self.window.min.x, self.window.min.y)
@@ -424,8 +450,11 @@ impl InputPart<'_> {
             let work: Vec<_> = units.into_iter().zip(split(&mut outs, &bands)).collect();
             let done = pool.map_init(
                 work,
-                || None,
-                |dec, (unit, mut share)| {
+                |run| {
+                    let jobs = run.iter().flat_map(|(u, _)| &u.jobs);
+                    (None, self.read_ahead(&slices.all, jobs))
+                },
+                |(dec, _), (unit, mut share)| {
                     let one = |w: Want| {
                         let fate = self.chunk_report(&slices, &w, &mut share, dec, &stop);
                         (w, fate)
@@ -440,6 +469,7 @@ impl InputPart<'_> {
                 bases: vec![0; nbuf],
             };
             let mut dec = None;
+            let _ahead = self.read_ahead(&slices.all, units.iter().flat_map(|u| &u.jobs));
             for w in units.into_iter().flat_map(|u| u.jobs) {
                 let fate = self.chunk_report(&slices, &w, &mut share, &mut dec, &stop);
                 fates.push((w, fate));
@@ -499,6 +529,17 @@ impl InputPart<'_> {
         .map_err(core)
     }
 
+    /// [`Self::chunk_info`], whose errors name the first line asked for of the chunk, as the C++
+    /// library's do.
+    pub(crate) fn chunk_info_asked(&self, w: &Want) -> Result<ChunkInfo> {
+        match w.find {
+            Find::Line { .. } => (self.ctx())
+                .read_scanline_chunk_info(self.p(), w.window.min.y)
+                .map_err(core),
+            Find::Tile { .. } => self.chunk_info(w),
+        }
+    }
+
     /// Reads and decodes one chunk; where that fails, fills its samples.
     fn chunk_report<'c>(
         &'c self,
@@ -513,22 +554,13 @@ impl InputPart<'_> {
         }
         read_trouble::take();
         let info = self.chunk_info(w);
-        let (skip, ignore) = match w.find {
-            Find::Line { skip, ignore, .. } => (skip, ignore),
-            Find::Tile { .. } => (0, 0),
-        };
         // each chunk is decoded as if alone: what a decoder that remembers others makes of a
         // damaged one would depend on them, and so on the threads
         if !slices.keep {
             *dec = None;
         }
         let done = info.and_then(|cinfo| {
-            let job = Job {
-                cinfo,
-                at: w.at(),
-                skip,
-                ignore,
-            };
+            let job = w.job(cinfo);
             let Share { outs, bases } = share;
             self.decode_chunk(&slices.all, &slices.lacking, &job, outs, bases, dec, true)
         });

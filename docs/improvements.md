@@ -719,6 +719,52 @@ section. An entry says:
   (`internal_zip.rs`' unit test); the pixels against the wheel's in the heavy tier.
 - **Status:** fixed in the port as deviation D-30 (speed only).
 
+### I-46. An uncompressed chunk is read a channel's line at a time
+
+- **Upstream:** `read_uncompressed_direct` calls the stream's read function for each line of each
+  channel (src/lib/OpenEXRCore/decoding.c:92-150 @ v3.5.5): 17,520 system calls for an image of 20
+  channels and 876 lines, more than ten times the time of copying the pixels.
+- **Who notices:** no output differs; uncompressed files read into planes of their own types, the
+  more so on several threads (I-47) and with small tiles (upstream's PR #2951, open).
+- **The port:** one read of the chunk, its lines copied out (`decoding.rs`, `copy_lines`), when the
+  chunk's size is that of its channels' lines. If that read fails or comes up short, nothing is
+  reported and upstream's loop runs, which gives upstream's error.
+- **How it is checked:** `crates/openexr/tests/files.rs` counts the reads; the pixels against the
+  wheel's, and every kind of damage against Core, in the heavy tier.
+- **Status:** fixed in the port as deviation D-31 (speed only).
+
+### I-47. A file's chunks are read one at a time
+
+- **Upstream:** the C++ library reads every chunk's leader on the calling thread before it decodes
+  any (src/lib/OpenEXR/ImfScanLineInputFile.cpp:416-520 @ v3.5.5), then each chunk's bytes with a call
+  of their own. On Windows calls on one file handle wait for each other, whichever threads make them.
+- **Who notices:** no output differs; files of small chunks (NONE, RLE, ZIPS, ZSTD) read by several
+  threads.
+- **The port:** a thread says which chunks it decodes next (`read_ahead.rs`,
+  `Context::read_ahead`), and their bytes, leaders among them, are read up to 1 MiB at a time and
+  Core's reads copied from there. Only chunks one after another in the file are read together, so
+  no byte outside the read's own chunks is asked for, and none is read ahead twice. A read not held
+  whole is made as upstream makes it, with its result and its error. Leaders are then read as the
+  chunks are decoded: the read's error is still that of the first refused leader, whatever is wrong
+  with the data of the chunks before it. A caller's own stream is never read ahead, nor is a DWA
+  chunk of which only some channels are wanted (I-37).
+- **How it is checked:** every damaged file of `tests/common/damage.rs`, on disk against its bytes in
+  memory, which are not read ahead (`tests/files.rs`, `tests/heavy_files.rs`); chunks in any order in
+  the file; which bytes are read (`read_ahead.rs`' unit tests); the order of the errors against
+  Core's leaders. On 2026-12-29 the 440,424 outcomes of those files (pixels, reports, errors) were
+  also compared with the code before the change: all the same.
+- **Status:** fixed in the port as deviation D-32 (speed only).
+
+### I-48. PIZ's encoder allocates its tables for each chunk
+
+- **Upstream:** the C allocator hands the same blocks back from chunk to chunk; the port's tables
+  were new `Vec`s, several of 0.5 MB, which Windows gives and takes back page by page.
+- **Who notices:** no output differs; PIZ writes, and a little of DWA's.
+- **The port:** the thread keeps them (`buffer_pool.rs`, as the decoder's).
+- **How it is checked:** the codes against upstream's heap, the bytes against the wheel's (heavy
+  tier), whose builds fill a kept buffer with a pattern first.
+- **Status:** in the port as deviation D-33 (speed only).
+
 ## Undefined behaviour the port does not copy
 
 ### U-1. A string created from no data has an unset terminator

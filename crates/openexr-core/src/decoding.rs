@@ -14,16 +14,18 @@
 
 use std::any::Any;
 
+use crate::buffer_pool::Kept;
 use crate::cfmt::Arg;
 use crate::chunk_info::ChunkInfo;
 use crate::coding::{
     BufferRef, CodingChannelInfo, Region, check_regions, internal_coding_fill_channel_info,
     internal_coding_update_channel_info, out_bytes,
 };
-use crate::context::{Context, ContextMode, Error, ReadMode, dispatch_read};
+use crate::context::{Context, ContextMode, Error, ReadMode, dispatch_read, read_quietly};
 use crate::errors::ErrorCode;
 use crate::internal_xdr::one_to_native32;
 use crate::openexr_attr::{AttributeType, Compression, PixelType, Storage};
+use crate::read_ahead;
 
 /// Port of `EXR_DECODE_SAMPLE_COUNTS_AS_INDIVIDUAL` (src/lib/OpenEXRCore/openexr_decode.h:28 @ v3.5.5):
 /// decode the sample count table to individual counts, with the total at the end.
@@ -314,6 +316,31 @@ fn read_uncompressed_direct(
         });
     }
     check_regions(ctxt, &decode.channels, outs, &regions)?;
+
+    // Upstream reads each line of each channel from the file: a call to the system for each, for
+    // the bytes of one chunk (docs/improvements.md, I-46). Here the chunk is read once and its
+    // lines copied out; where that cannot be, they are read as upstream reads them.
+    let size: u64 = (regions.iter())
+        .map(|r| r.rows.map_or(0, |(a, b)| (b - a + 1) as u64) * (r.cols * r.elem).max(0) as u64)
+        .sum();
+    if let Some(read) = &ctxt.read_fn
+        && size == decode.chunk.packed_size
+        && regions.len() == decode.channels.iter().filter(|c| c.height != 0).count()
+        && let Ok(n) = usize::try_from(size)
+    {
+        let mut copied = |bytes: &[u8]| copy_lines(decode, outs, bytes).is_some();
+        if let Some(done) = read_ahead::with_bytes(&ctxt.core, read, dataoffset, n, &mut copied) {
+            if done {
+                return Ok(());
+            }
+        } else if n > 0 {
+            let mut bytes = Kept::<u8>::reused_of(n, chunk_bound(decode));
+            if read_quietly(read, &mut bytes, dataoffset) == n && copied(&bytes) {
+                return Ok(());
+            }
+        }
+    }
+
     for y in 0..height {
         for decc in &decode.channels {
             let toread = (decc.width as u64).wrapping_mul(decc.bytes_per_element as u64);
@@ -363,6 +390,38 @@ fn read_uncompressed_direct(
         }
     }
     Ok(())
+}
+
+/// [`read_uncompressed_direct`]'s loop over a chunk already read, `bytes`. None where a line has no
+/// place: that loop then finds it, and gives its error.
+fn copy_lines(decode: &DecodePipeline<'_>, outs: &mut [&mut [u8]], mut bytes: &[u8]) -> Option<()> {
+    let start_y = decode.chunk.start_y;
+    for y in 0..decode.chunk.height {
+        for c in decode.channels.iter().filter(|c| c.height != 0) {
+            let row = if c.y_samples > 1 {
+                if start_y.wrapping_add(y) % c.y_samples != 0 {
+                    continue;
+                }
+                y / c.y_samples
+            } else {
+                y
+            };
+            let to = c.data?;
+            let at = (to.offset as i64)
+                .checked_add(i64::from(row).checked_mul(i64::from(c.user_line_stride))?)?;
+            let n = usize::try_from(c.width).ok()? * usize::try_from(c.bytes_per_element).ok()?;
+            let line = bytes.split_off(..n)?;
+            let dst = outs.get_mut(to.buffer)?;
+            let dst = dst.get_mut(usize::try_from(at).ok()?..)?.get_mut(..n)?;
+            // (in the file's order of bytes, then the platform's)
+            dst.copy_from_slice(line);
+            if cfg!(target_endian = "big") {
+                dst.chunks_exact_mut(c.bytes_per_element as usize)
+                    .for_each(<[u8]>::reverse);
+            }
+        }
+    }
+    Some(())
 }
 
 /// Port of `default_read_chunk` (src/lib/OpenEXRCore/decoding.c:152-218 @ v3.5.5).

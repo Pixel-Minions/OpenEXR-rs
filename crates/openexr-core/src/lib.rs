@@ -76,6 +76,7 @@ pub mod part_attr;
 pub mod part_attr_copy;
 pub mod part_attr_set;
 pub mod preview;
+pub mod read_ahead;
 pub mod read_trouble;
 pub mod string;
 pub mod string_vector;

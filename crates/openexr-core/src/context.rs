@@ -231,6 +231,12 @@ pub(crate) fn dispatch_read(
         return Err(core.standard_error(ErrorCode::NotOpenRead));
     };
     let sz = buf.len() as i64;
+    let ahead = |bytes: &[u8]| buf.copy_from_slice(bytes);
+    if crate::read_ahead::with_bytes(core, read, *offsetp, sz as usize, ahead).is_some() {
+        *nread = sz;
+        *offsetp += sz as u64;
+        return Ok(());
+    }
     let rval = read(&core.stream_errors(), buf, *offsetp);
     *nread = rval;
     if rval > 0 {
@@ -244,6 +250,22 @@ pub(crate) fn dispatch_read(
     } else {
         Err(Error::bare(ErrorCode::ReadIo))
     }
+}
+
+/// How many bytes `read` gives of those at `offset`, reporting nothing where it fails: for a
+/// read whose failure is no error, since what it was for is then read as upstream reads it.
+pub(crate) fn read_quietly(read: &ReadFn, buf: &mut [u8], offset: u64) -> usize {
+    static QUIET: std::sync::OnceLock<ContextCore> = std::sync::OnceLock::new();
+    let quiet = QUIET.get_or_init(|| ContextCore {
+        mode: ContextMode::Read,
+        filename: None,
+        max_name_length: EXR_SHORTNAME_MAXLEN,
+        silent: AtomicBool::new(true),
+        id: 0,
+        error_handler: Arc::new(|_| {}),
+    });
+    let got = read(&quiet.stream_errors(), buf, offset);
+    usize::try_from(got).unwrap_or(0).min(buf.len())
 }
 
 /// Port of `dispatch_write` (src/lib/OpenEXRCore/context.c:68-93 @ v3.5.5): writes `buf` at
@@ -353,6 +375,10 @@ pub struct ContextCore {
     /// swaps the three error functions for ones that return the code and report nothing
     /// (`silent_error` and friends, src/lib/OpenEXRCore/parse_header.c:25-48 @ v3.5.5).
     pub(crate) silent: AtomicBool,
+    /// Which context this is, for the encode pipeline to know its own (upstream compares
+    /// `encode->context` with the context pointer) and for the reads ahead: unique in the
+    /// process, never 0 (but for the one no caller sees).
+    pub(crate) id: u64,
     error_handler: ErrorHandler,
 }
 
@@ -530,12 +556,11 @@ pub struct Context {
     pub(crate) is_multipart: bool,
     pub(crate) orig_version_and_flags: u32,
     pub(crate) parts: Vec<Part>,
+    /// Where the chunks of every part start (`read_ahead.rs`).
+    pub(crate) chunk_starts: std::sync::OnceLock<Vec<u64>>,
     /// The registered opaque attribute handlers (`custom_handlers`).
     pub(crate) custom_handlers: AttributeList,
     finished: bool,
-    /// Which context this is, for the encode pipeline to know its own (upstream compares
-    /// `encode->context` with the context pointer): unique in the process, never 0.
-    pub(crate) id: u64,
 }
 
 impl fmt::Debug for Context {
@@ -645,6 +670,7 @@ impl Context {
                 filename: None,
                 max_name_length: EXR_SHORTNAME_MAXLEN,
                 silent: AtomicBool::new(false),
+                id: NEXT_CONTEXT_ID.fetch_add(1, Ordering::Relaxed),
                 error_handler: inits.error_handler,
             },
             version: 0,
@@ -677,9 +703,9 @@ impl Context {
             is_multipart: false,
             orig_version_and_flags: 0,
             parts: Vec::new(),
+            chunk_starts: std::sync::OnceLock::new(),
             custom_handlers: AttributeList::default(),
             finished: false,
-            id: NEXT_CONTEXT_ID.fetch_add(1, Ordering::Relaxed),
         };
         // if we are reading the file, go ahead and set up the first part to make parsing
         // logic easier

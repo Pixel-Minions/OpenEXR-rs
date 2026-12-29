@@ -204,7 +204,7 @@ impl InputPart<'_> {
 
     /// The bytes of a flat chunk's leader: the part number of a multipart file, the line or the
     /// tile and level, the size.
-    fn leader_size(&self) -> u64 {
+    pub(crate) fn leader_size(&self) -> u64 {
         let multipart = self.ctx().get_file_version_and_flags() & 0x1000 != 0;
         let place = match self.header().storage() {
             Storage::Tiled => 16,
@@ -260,7 +260,7 @@ impl InputPart<'_> {
                 trouble,
             })
         };
-        let all = self.pool().map_init(wants, || (), |(), w| one(w));
+        let all = self.pool().map_init(wants, |_| (), |(), w| one(w));
         all.into_iter().collect()
     }
 }

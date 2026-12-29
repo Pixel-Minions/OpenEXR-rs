@@ -60,3 +60,7 @@ required-features = ["heavy"]
 [[test]]
 name = "heavy_chunks"
 required-features = ["heavy"]
+
+[[test]]
+name = "heavy_files"
+required-features = ["heavy"]

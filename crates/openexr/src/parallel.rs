@@ -64,16 +64,16 @@ impl Pool {
     }
 
     /// `f` of each item, in the items' order, on the pool's threads: the items in about four
-    /// runs a thread, each run one after another with one state `init` makes (a decoder or
-    /// encoder whose buffers then serve the run's chunks).
+    /// runs a thread, each run one after another with one state `init` makes for its items (a
+    /// decoder or encoder whose buffers then serve the run's chunks).
     pub(crate) fn map_init<I: Send, O: Send, S>(
         &self,
         items: Vec<I>,
-        init: impl Fn() -> S + Sync + Send,
+        init: impl Fn(&[I]) -> S + Sync + Send,
         f: impl Fn(&mut S, I) -> O + Sync + Send,
     ) -> Vec<O> {
         let run_all = |items: Vec<I>| {
-            let mut state = init();
+            let mut state = init(&items);
             items
                 .into_iter()
                 .map(|i| f(&mut state, i))

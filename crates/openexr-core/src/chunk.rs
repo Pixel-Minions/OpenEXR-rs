@@ -555,6 +555,15 @@ impl Context {
         }
     }
 
+    /// The part's chunk table, if it was read and is not one Core refuses. Reads nothing.
+    pub(crate) fn loaded_chunk_table(&self, part_index: i32) -> Option<&[u64]> {
+        let part = self.parts.get(usize::try_from(part_index).ok()?)?;
+        match part.chunk_table.get() {
+            Some(ChunkTable::Table(t)) => Some(t),
+            _ => None,
+        }
+    }
+
     /// The place of tile `(tilex, tiley)` of level `(levelx, levely)` in the part's chunk
     /// table (no upstream counterpart: upstream gives it only with the chunk's leader, read
     /// from the file).

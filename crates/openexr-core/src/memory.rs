@@ -106,9 +106,15 @@ impl Context {
         // the pipeline's description of the channels, and the codec's own copies of it
         let described = sum(names.map(|n| 4 * n + 4 * size_of::<CodingChannelInfo>() as u64));
         let working = codec(part.comp_type, &planes, w, packed, unpacked);
+        // (Core's own file stream, read ahead)
+        let ahead = if self.default_stream {
+            crate::read_ahead::WINDOW
+        } else {
+            0
+        };
         Ok(DecodeMemory {
             packed: held(packed),
-            working: sum([working, described, 32 << 10]).saturating_sub(held(packed)),
+            working: sum([working, described, 32 << 10, ahead]).saturating_sub(held(packed)),
         })
     }
 }

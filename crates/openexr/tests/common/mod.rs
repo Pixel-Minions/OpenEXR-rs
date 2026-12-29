@@ -6,6 +6,7 @@
 #![allow(dead_code)]
 
 pub(crate) mod damage;
+pub(crate) mod files;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
