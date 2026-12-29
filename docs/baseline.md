@@ -784,3 +784,18 @@ search for read-ahead at each line; a file in memory now has neither.
 `scripts/sde.sh` ran at nhm and hsw on Windows on `dea2617`: Core's DWA unit tests, `dwa_direct`,
 `heavy_decode`, `fast_streams`, `compress_round_trip`, and the API's `files` and `heavy_fast_zip` all
 pass. What changed since has no SIMD.
+
+## Release 0.1.1 (2026-12-29)
+
+On `9168d22`, the release commit; the tag adds only this record. Its code is that of the section
+above, whose checks ran the heavy tier.
+
+| Check | Windows | Rocky Linux 9 |
+|---|---|---|
+| `cargo xtask gate` | pass | |
+| `cargo package` of the five crates, each compiled from its package | pass | pass |
+| `scripts/sde.sh` at nhm, snb, ivb, hsw and skx: `dwa_direct` (5 tests) and `heavy_decode` (4) | pass, all five | pass, all five |
+| The same, `fast_streams` (1), `compress_round_trip` (2), the API's `files` (4) and `heavy_fast_zip` (4) | pass, all five | pass, all five |
+| The same, Core's unit tests | pass: nhm 129, snb 130, ivb, hsw and skx 134 | the same |
+
+Left out of the unit tests are the ones 0.1.0's run left out, at nhm and snb. None ignored.
