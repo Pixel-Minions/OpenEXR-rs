@@ -4,9 +4,12 @@ Every crate's version is our own semver; its build metadata names the upstream r
 exact port of (`+openexr.3.5.5`, `+libdeflate.1.26`, `+zstd.1.5.7`, `+openjph.0.33.0`). The five
 crates are one port and are released together, each requiring the others' exact versions.
 
-## Unreleased
+## 0.1.1 (2026-12-29)
 
 Matches **OpenEXR 3.5.5**.
+
+Faster, with the same pixels and the same file bytes. The API only grew: what compiles with 0.1.0
+compiles with 0.1.1.
 
 - **Faster reads from files.** A file opened by its path is read up to 1 MiB of chunks at a time
   (D-32), and an uncompressed chunk in one read (D-31): most on several threads, and for files
@@ -16,6 +19,13 @@ Matches **OpenEXR 3.5.5**.
 - **`WriteOptions::fast_zip`**, off by default: ZIP and ZIPS parts written about 3 times as fast on
   one thread, into files a few percent larger. Any EXR reader takes them, with the same pixels,
   but their bytes are not the ones the official library writes (D-34).
+- **Speed.** On Windows, against the C++ library, each compression reads as fast or faster, on one
+  thread and on 32, and writes likewise (ZIP and PXR24 on one thread take the same time): PIZ reads
+  in 0.59 of its time and writes in 0.32. Every table is in `docs/baseline.md`.
+- **Known limits.** Those of 0.1.0, but that uncompressed files now read faster than with GCC's
+  OpenEXRCore on Linux too. It is still faster in ZSTD (the port takes 1.17 of its time to read and
+  1.22 to write), in writing ZIPS, ZIP and PXR24 (1.06 to 1.09) and in reading HTJ2K and LJ2K (1.04
+  to 1.07).
 
 ## 0.1.0 (2026-12-28)
 

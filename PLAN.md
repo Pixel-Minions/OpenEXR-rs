@@ -598,6 +598,8 @@ to 3.5.5".
 
 **2026-12-28: 0.1.0**, the first release (O13; `CHANGELOG.md`).
 
+**2026-12-29: 0.1.1**: faster file reads and PIZ writes, optional fast ZIP (`CHANGELOG.md`).
+
 **Now:** the owner's next decision: M5 (the C++ library, as far as wanted).
 
 ---
