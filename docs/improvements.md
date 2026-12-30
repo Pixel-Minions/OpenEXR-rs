@@ -660,10 +660,11 @@ section. An entry says:
 - **The port:**
   - the code lengths come from two sorted queues (`build_enc_table`, which says why they are
     the heap's), and the codes go out in 64-bit words;
-  - a stream is read by `internal_huf_quick.rs`: up to two values a table lookup, and no branch
-    on a code's length, as the next code's place follows from lengths in one small table. As soon
-    as anything is not as it should be (a bit left at the end included), the port of upstream's
-    decoder starts the stream again, so what is refused, and the error, are upstream's;
+  - a stream is read by `internal_huf_quick.rs`, with no branch on a code's length, as the next
+    code's place follows from lengths in one small table (until 0.1.1 up to two values a table
+    lookup; since then at four places of the stream at once: I-50). As soon as anything is not as
+    it should be (a bit left at the end included), the port of upstream's decoder starts the
+    stream again, so what is refused, and the error, are upstream's;
   - the tables are filled by ranges, and the code lengths read four bytes at a time.
 - **How it is checked:** the codes against the ported heap, the bits against the ported loop, and
   the values and refusals against the ported decoder, whole and in parts, for good and damaged
@@ -704,6 +705,8 @@ section. An entry says:
 - **How it is checked:** `tests/dwa_direct.rs` compares it with the ported stages on random files,
   layouts and damage (the same bytes, the same refusals, none unseen, the buffers as the stages
   leave them); the pixels against the wheel's in the heavy tier.
+- **Since 0.1.1:** each channel's wavelet is undone as soon as its values are decoded (I-50), and
+  halves asked for as R, G, B and A side by side are stored once; 0.1.1 stored them twice.
 - **Status:** in the port as deviation D-29.
 
 ### I-45. ZIP undoes its predictor and its reordering one after the other
@@ -1089,3 +1092,36 @@ section. An entry says:
   (0x00020001 MEL, 0x00020002 VLC, 0x00020005 MagSgn) (`block_encoder_avx512.rs`,
   `block_encoder_avx2.rs`).
 - **Status:** the port's choice, as U-9.
+
+### I-50. PIZ's Huffman stream is read from one place, a whole chunk before the next stage
+
+- **Upstream:** `fasthuf_decode` goes from code to code, each waiting for the one before
+  (src/lib/OpenEXRCore/internal_huf.c:1597-1819 @ v3.5.5); `fasthuf_initialize` reads the code
+  lengths twice, once to count them and once to place the symbols (:1132-1551); and
+  `internal_exr_undo_piz` starts the wavelets once all of a chunk's values are there
+  (src/lib/OpenEXRCore/internal_piz.c:625-790 @ v3.5.5).
+- **Who notices:** no output differs. A PIZ read takes about twice the time it need take on one thread,
+  and DWA's AC values with it. With many readers at once it is the memory a chunk goes through
+  that counts: the values of a chunk (2 MB at 4096 pixels by 4 channels) are written, left, and
+  read back by the wavelets, and by then two readers a core, or sixteen of them over 32 MB of
+  third-level cache, have pushed each other's out. That, not the size of the Huffman tables, is
+  why more readers stopped helping: smaller tables changed nothing.
+- **The port:**
+  - `internal_huf_quick.rs` cuts the stream into segments and reads four at once, three or four
+    codes of each between refills, with their lookups interleaved. All but the first start at a
+    guessed bit. The codes are then followed from the true place at the start of the stream, into
+    each segment as far as a place its reading has been at too; the values from there on are
+    taken over. Where there is none, the segment is read from the true place. A run repeats the
+    value before it, so readings never meet before a run. The codes with a run, those longer than
+    24 bits, and the stream's last ones, are read one at a time;
+  - it does so in rounds of about 65,536 values, so that what it writes first and copies stays in
+    the second-level cache;
+  - as soon as a channel's values are there, its wavelets are undone (`internal_piz.rs`,
+    `read_values`). Should the stream turn out to be damaged further on, everything is decoded
+    again by the port of upstream's decoder, which gives upstream's error;
+  - the code lengths are read once, into a list the symbols are placed from.
+- **How it is checked:** the values and refusals against the ported decoder's, whole, in parts and
+  as they are told to be ready, for good and damaged streams of up to 250,000 values
+  (`internal_huf.rs`' unit tests); `tests/dwa_direct.rs` against the ported stages; the files
+  against the wheel's, and damaged ones, in the heavy tier.
+- **Status:** in the port as deviation D-35 (speed only).

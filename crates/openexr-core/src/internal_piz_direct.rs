@@ -17,7 +17,7 @@
 use crate::buffer_pool::Kept;
 use crate::decoding::{Aliased, DecodePipeline, chunk_bound};
 use crate::internal_dwa_direct::{Dest, Out, Places, places, store_rgb};
-use crate::internal_piz::read_values;
+use crate::internal_piz::{Wavelet, read_values};
 use crate::openexr_attr::{Compression, PixelType};
 
 const HALF: u16 = PixelType::HALF.0 as u16;
@@ -80,10 +80,16 @@ fn run(decode: &DecodePipeline<'_>, outs: &mut [&mut [u8]], read: bool) -> Optio
         decode.packed_buffer.as_deref()?.get(..size)?
     };
     // (a damaged chunk's error is the stages' to report)
-    let mut values = read_values(None, packed, chunk.unpacked_size).ok()?;
-    for (_, &(at, words)) in dests.iter().zip(&at).filter(|(to, _)| to.is_some()) {
-        values.undo_wavelet(at, chunk.width, chunk.height, words as i32)?;
-    }
+    let wavelets: Vec<Wavelet> = (dests.iter().zip(&at))
+        .filter(|(to, _)| to.is_some())
+        .map(|(_, &(at, words))| Wavelet {
+            at,
+            nx: chunk.width,
+            ny: chunk.height,
+            words: words as i32,
+        })
+        .collect();
+    let values = read_values(None, packed, chunk.unpacked_size, &wavelets).ok()?;
 
     let mut out = Out::new(decode, outs, w, rows)?;
     let table = values.table();
@@ -99,6 +105,10 @@ fn run(decode: &DecodePipeline<'_>, outs: &mut [&mut [u8]], read: bool) -> Optio
             continue;
         };
         let beside = |by: i64| half_at(decode, &dests, &to, by);
+        // (the first of them: from the second on, they are stored with it)
+        if beside(-2).is_some() {
+            continue;
+        }
         let (Some(_), Some(g), Some(b)) = (beside(0), beside(2), beside(4)) else {
             continue;
         };

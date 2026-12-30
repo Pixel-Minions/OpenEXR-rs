@@ -18,7 +18,7 @@ use crate::encoding::{
 use crate::errors::ErrorCode;
 use crate::internal_huf::{
     internal_exr_huf_compress_spare_bytes, internal_exr_huf_decompress_spare_bytes,
-    internal_huf_compress, internal_huf_decompress,
+    internal_huf_compress, internal_huf_decompress_with,
 };
 use crate::internal_piz_simd::{self, Level};
 
@@ -586,9 +586,32 @@ pub(crate) struct Values {
     max_value: u16,
 }
 
+/// A channel's values: where they start, their lines and columns, and how many a pixel has.
+pub(crate) struct Wavelet {
+    pub(crate) at: usize,
+    pub(crate) nx: i32,
+    pub(crate) ny: i32,
+    pub(crate) words: i32,
+}
+
+impl Wavelet {
+    fn len(&self) -> usize {
+        self.nx.max(0) as usize * self.ny.max(0) as usize * self.words as usize
+    }
+}
+
 /// The first half of `internal_exr_undo_piz` (src/lib/OpenEXRCore/internal_piz.c:625-731
 /// @ v3.5.5): the `outsz / 2` values of `src`.
-pub(crate) fn read_values(ctxt: Option<&Context>, src: &[u8], outsz: u64) -> Result<Values, Error> {
+///
+/// The channels of `wavelets` (where each starts, its size and its values a pixel, in their
+/// order) are as they were before the wavelet: each as soon as it is decoded, while it is still
+/// in the processor's caches.
+pub(crate) fn read_values(
+    ctxt: Option<&Context>,
+    src: &[u8],
+    outsz: u64,
+    wavelets: &[Wavelet],
+) -> Result<Values, Error> {
     let packsz = src.len() as u64;
     let huf_spare_bytes = internal_exr_huf_decompress_spare_bytes();
     let corrupt = || Error::bare(ErrorCode::CorruptChunk);
@@ -639,12 +662,28 @@ pub(crate) fn read_values(ctxt: Option<&Context>, src: &[u8], outsz: u64) -> Res
         return Err(corrupt());
     }
 
-    internal_huf_decompress(
+    let mut next = 0;
+    let mut undo = |words: &mut [u16], have: usize| {
+        if have == 0 {
+            next = 0;
+        }
+        while let Some(w) = wavelets.get(next).filter(|w| w.at + w.len() < have) {
+            decode_channel(&mut words[w.at..], w.nx, w.ny, w.words, max_value);
+            next += 1;
+        }
+    };
+    internal_huf_decompress_with(
         ctxt,
         &src[n_bytes as usize..(n_bytes + u64::from(hufbytes)) as usize],
         &mut words,
         huf_spare_bytes,
+        &mut undo,
     )?;
+    // (the last ones)
+    for w in &wavelets[next..] {
+        let words = words.get_mut(w.at..).filter(|b| b.len() >= w.len());
+        decode_channel(words.ok_or_else(corrupt)?, w.nx, w.ny, w.words, max_value);
+    }
 
     Ok(Values {
         words,
@@ -676,7 +715,7 @@ pub(crate) fn internal_exr_undo_piz(
 ) -> Result<(), Error> {
     let outsz = out.len() as u64;
     let corrupt = || Error::bare(ErrorCode::CorruptChunk);
-    let mut values = read_values(decode.context, src, outsz)?;
+    let mut values = read_values(decode.context, src, outsz, &[])?;
 
     // Wavelet decoding
     let mut wavbuf = 0usize;
