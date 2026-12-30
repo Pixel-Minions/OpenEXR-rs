@@ -962,3 +962,21 @@ of them are PIZ files, of which a whole read refuses 1,469, and 12,000 DWA files
 | The heavy tier, in parts | 263 tests pass, none ignored | the same |
 
 `scripts/sde.sh` was not run: no file of SIMD code changed.
+
+## Release 0.1.2 (2026-12-30)
+
+On `e7c6366`, the release commit; the tag adds only this record. The whole heavy tier ran on `e8754cd`,
+whose library code is the same: all of it passed on both platforms (264 tests) but
+`every_chunk_is_read_or_reported`, which allowed D-37's unseen damage for DWA only. The owner approved
+the same for HTJ2K and LJ2K, and that test, with the others that read, ran again on the release commit.
+
+| Check | Windows | Rocky Linux 9 |
+|---|---|---|
+| `cargo xtask gate`, and clippy with the heavy features | pass | on `e8754cd`: pass |
+| `cargo package` of the five crates, each compiled from its package | pass | pass |
+| `heavy_chunks`, `heavy_read`, `heavy_levels` and `heavy_deep` | pass | pass |
+| `scripts/sde.sh` at nhm, snb, ivb, hsw and skx: `dwa_direct` (7 tests) and `heavy_decode` (4) | pass, all five | pass, all five |
+| The same, `fast_streams` (1), `compress_round_trip` (2), the API's `files` (4), `held` (3) and `heavy_fast_zip` (4) | pass, all five | pass, all five |
+| The same, Core's unit tests | pass: nhm 129, snb 130, ivb, hsw and skx 134 | the same |
+
+Left out of the unit tests are the ones 0.1.0's run left out, at nhm and snb. None ignored.
