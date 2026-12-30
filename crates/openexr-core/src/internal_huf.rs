@@ -1145,7 +1145,32 @@ impl FastHufDecoder {
 
         // Count the number of codes, the min/max code lengths, the number of codes with each
         // length, and record symbols with non-zero code length as we find them.
+        // (upstream reads the lengths a second time to place the symbols; here the symbols that
+        // have one are kept with it, the length below: docs/improvements.md, I-50)
         let mut symbol = u64::from(min_symbol);
+        let mut coded = Kept::<u32>::reused(CODED + 1);
+        let mut count = 0;
+        // (far from the end, as many at once as nothing can be wrong with but a run too long)
+        let end = usize::try_from(top_byte).map_or(input.len(), |t| t.min(input.len()));
+        let list: &mut [u32; CODED + 1] = coded.first_chunk_mut().expect("as many");
+        while symbol <= u64::from(max_symbol) && code_lens.next + 8 <= end {
+            let code_len = code_lens.read_bits(6);
+            list[count.min(CODED)] = (symbol as u32) << 8 | code_len as u32;
+            count += usize::from((1..SHORT_ZEROCODE_RUN).contains(&code_len));
+            symbol += if code_len < SHORT_ZEROCODE_RUN {
+                1
+            } else if code_len < LONG_ZEROCODE_RUN {
+                code_len - SHORT_ZEROCODE_RUN + 2
+            } else {
+                code_lens.read_bits(8) + SHORTEST_LONG_RUN
+            };
+        }
+        if symbol > u64::from(max_symbol) + 1 {
+            return Err(corrupt(
+                ctxt,
+                "Error decoding Huffman table (Run beyond end of table).",
+            ));
+        }
         while symbol <= u64::from(max_symbol) {
             if code_lens.curr_byte() as u64 >= top_byte {
                 return Err(corrupt(ctxt, truncated));
@@ -1162,13 +1187,8 @@ impl FastHufDecoder {
                     symbol += 1;
                     continue;
                 }
-                if code_len < u64::from(self.min_code_length) {
-                    self.min_code_length = code_len as u8;
-                }
-                if code_len > u64::from(self.max_code_length) {
-                    self.max_code_length = code_len as u8;
-                }
-                code_count[code_len as usize] += 1;
+                list[count.min(CODED)] = (symbol as u32) << 8 | code_len as u32;
+                count += 1;
             } else if code_len == LONG_ZEROCODE_RUN {
                 if code_lens.curr_byte() as u64 >= top_byte {
                     return Err(corrupt(ctxt, truncated));
@@ -1185,6 +1205,16 @@ impl FastHufDecoder {
                 ));
             }
             symbol += 1;
+        }
+
+        // (no more than one a symbol)
+        let coded = &coded[..count];
+        for &c in coded {
+            code_count[(c & 63) as usize] += 1;
+        }
+        for len in (1..=MAX_CODE_LEN).filter(|&l| code_count[l] > 0) {
+            self.min_code_length = self.min_code_length.min(len as u8);
+            self.max_code_length = len as u8;
         }
 
         // (upstream leaves the codes of length MAX_CODE_LEN out of this count, which only
@@ -1242,34 +1272,16 @@ impl FastHufDecoder {
             mapping[i] = offset[i];
         }
 
-        let mut code_lens = CodeLens::new(input, *table);
-
-        // Although we could have created an uncompressed list of symbols in our decoding loop
-        // above, it's faster to decode the compressed data again
-        let mut symbol = u64::from(min_symbol);
-        while symbol <= u64::from(max_symbol) {
-            let code_len = code_lens.read_bits(6);
-
-            if code_len < SHORT_ZEROCODE_RUN {
-                if code_len == 0 {
-                    symbol += 1;
-                    continue;
-                }
-                let m = &mut mapping[code_len as usize];
-                if *m >= u64::from(self.num_symbols) {
-                    return Err(corrupt(
-                        ctxt,
-                        "Huffman decode error (Invalid symbol in header)",
-                    ));
-                }
-                self.id_to_symbol[*m as usize] = symbol as u32;
-                *m += 1;
-            } else if code_len == LONG_ZEROCODE_RUN {
-                symbol += code_lens.read_bits(8) + SHORTEST_LONG_RUN - 1;
-            } else {
-                symbol += code_len - SHORT_ZEROCODE_RUN + 1;
+        for &c in coded {
+            let m = &mut mapping[(c & 63) as usize];
+            if *m >= u64::from(self.num_symbols) {
+                return Err(corrupt(
+                    ctxt,
+                    "Huffman decode error (Invalid symbol in header)",
+                ));
             }
-            symbol += 1;
+            self.id_to_symbol[*m as usize] = c >> 8;
+            *m += 1;
         }
 
         *table = code_lens.curr_byte();
@@ -1286,14 +1298,17 @@ impl FastHufDecoder {
         src: usize,
         num_src_bits: u64,
         dst: &mut [u16],
+        ready: Ready<'_>,
     ) -> Result<(), Error> {
         let all = dst.len();
-        // the same values sooner, unless there is anything wrong (docs/improvements.md, I-42)
+        // the same values sooner, unless there is anything wrong (docs/improvements.md, I-42 and
+        // I-50)
         if let Some(mut quick) = QuickHuf::new(self, src, num_src_bits)
-            && quick.decode_until(self, input, dst, all).is_some()
+            && (quick.decode_until(self, input, dst, all, ready)).is_some()
         {
             return Ok(());
         }
+        ready(dst, 0);
         let mut at = FastHufPosition::new(input, src, num_src_bits);
         self.decode_until(ctxt, input, &mut at, dst, all)?;
         at.finish(ctxt)
@@ -1597,8 +1612,9 @@ impl<'a> HufValues<'a> {
             && let Some((fhd, at)) = &mut self.fast
         {
             if let Some(quick) = &mut self.quick {
-                if let Some(()) = quick.decode_until(fhd, self.input, &mut self.values, n) {
-                    self.have = quick.have;
+                let ready = &mut |_: &mut [u16], _| ();
+                if let Some(()) = quick.decode_until(fhd, self.input, &mut self.values, n, ready) {
+                    self.have = quick.have();
                     if self.have == self.values.len() {
                         self.fast = None;
                     }
@@ -1681,6 +1697,12 @@ fn fast_huf_decoder_refill(
         }
     }
 }
+
+/// What is told of the values decoded so far ([`internal_huf_decompress_with`]).
+pub(crate) type Ready<'r> = &'r mut dyn FnMut(&mut [u16], usize);
+
+/// The symbols that may have a code.
+const CODED: usize = 65536 + 1;
 
 /// The bits of a code table, and the place in them: `fasthuf_read_bits`'s arguments
 /// (src/lib/OpenEXRCore/internal_huf.c:1313-1325 @ v3.5.5), many bytes at a time where upstream
@@ -1816,6 +1838,19 @@ pub(crate) fn internal_huf_decompress(
     raw: &mut [u16],
     sparebytes: u64,
 ) -> Result<(), Error> {
+    internal_huf_decompress_with(ctxt, compressed, raw, sparebytes, &mut |_, _| ())
+}
+
+/// [`internal_huf_decompress`], telling `ready` now and then how many of the values are there:
+/// it may change those before the last, which are not read again. When it is told of 0, they are
+/// all decoded again (docs/improvements.md, I-50).
+pub(crate) fn internal_huf_decompress_with(
+    ctxt: Option<&Context>,
+    compressed: &[u8],
+    raw: &mut [u16],
+    sparebytes: u64,
+    ready: Ready<'_>,
+) -> Result<(), Error> {
     let n_compressed = compressed.len() as u64;
     let huf_info_block_size: u64 = 5 * 4;
 
@@ -1868,7 +1903,7 @@ pub(crate) fn internal_huf_decompress(
         if ptr as u64 + n_bytes > n_compressed {
             return Err(bare(ErrorCode::OutOfMemory));
         }
-        fhd.decode(ctxt, compressed, ptr, u64::from(n_bits), raw)
+        fhd.decode(ctxt, compressed, ptr, u64::from(n_bits), raw, ready)
     } else {
         let mut freq = vec![0u64; HUF_ENCSIZE];
         let mut hdec = vec![HufDec::default(); HUF_DECSIZE];
@@ -2042,9 +2077,13 @@ mod tests {
     #[test]
     fn the_quick_decoder_gives_upstreams_values() {
         let mut rng = openexr_testkit::probe::Rng::new(13);
-        let (mut good, mut refused, mut other) = (0, 0, 0);
-        for shape in 0..160 {
-            let n = [300, 1500, 9000, 40_000][shape / 8 % 4];
+        let (mut good, mut refused, mut other, mut rounds) = (0, 0, 0, 0);
+        for shape in 0..168 {
+            // (the last ones take several rounds)
+            let n = match shape {
+                0..160 => [300, 1500, 9000, 40_000][shape / 8 % 4],
+                _ => 250_000,
+            };
             let input = values(&mut rng, shape, n);
             let mut out = vec![0u8; n * 4 + 65536 * 2];
             let size = internal_huf_compress(&mut out, &input, u64::MAX).unwrap() as usize;
@@ -2083,7 +2122,7 @@ mod tests {
                     .map_err(|e| e.code);
                 let mut got = vec![0u16; n];
                 let quick = QuickHuf::new(&fhd, ptr, bits.into())
-                    .and_then(|mut q| q.decode_until(&fhd, &stream, &mut got, n));
+                    .and_then(|mut q| q.decode_until(&fhd, &stream, &mut got, n, &mut |_, _| ()));
                 match (&ported, quick) {
                     (Ok(()), Some(())) => assert!(got == want, "shape {shape}, {damage}"),
                     (Err(_), None) => refused += 1,
@@ -2097,6 +2136,25 @@ mod tests {
                 let mut got = vec![0u16; n];
                 let all = internal_huf_decompress(None, &stream, &mut got, u64::MAX);
                 assert_eq!(all.map_err(|e| e.code), ported);
+
+                // what is told to be there is, and may be changed at once
+                let (mut told, mut calls) = (0, 0);
+                let mut ready = |v: &mut [u16], have: usize| {
+                    told = if have == 0 { 0 } else { told };
+                    for (v, w) in v[..have].iter_mut().zip(&want).skip(told) {
+                        assert!(v == w || ported.is_err(), "shape {shape}, {damage}");
+                    }
+                    let to = have.saturating_sub(1).max(told);
+                    v[told..to].fill(7);
+                    (told, calls) = (to, calls + 1);
+                };
+                let all =
+                    internal_huf_decompress_with(None, &stream, &mut got, u64::MAX, &mut ready);
+                assert_eq!(all.map_err(|e| e.code), ported);
+                if ported.is_ok() {
+                    assert!(got[..told].iter().all(|&v| v == 7) && got[told..] == want[told..]);
+                    rounds = rounds.max(calls);
+                }
 
                 // in parts, as far as each is decoded
                 let mut at = FastHufPosition::new(&stream, ptr, bits.into());
@@ -2123,8 +2181,8 @@ mod tests {
         }
         // (how often each case came up, so that a change to the test can't empty it)
         assert!(
-            good > 400 && refused > 200 && other > 200,
-            "{good} {refused} {other}"
+            good > 400 && refused > 200 && other > 200 && rounds > 2,
+            "{good} {refused} {other} {rounds}"
         );
     }
 }

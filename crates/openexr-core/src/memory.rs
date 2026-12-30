@@ -190,11 +190,13 @@ fn codec(c: Compression, planes: &[Plane], width: u64, packed: u64, unpacked: u6
 
 /// The Huffman decoder's tables.
 fn huffman_tables() -> u64 {
-    // (and the quick decoder's: steps by 12 and by 16 bits, and pairs)
+    // (and the quick decoder's, with its scratch buffer)
     sum([
-        pooled(&[4 * 65537]),
+        pooled(&[4 * 65537, 4 * 65538]),
         pooled(&[4 << 12]),
-        (4 << 10) + (64 << 10) + (16 << 10),
+        4 << 10,
+        pooled(&crate::internal_huf_quick::MEMORY),
+        32 << 10,
     ])
 }
 
