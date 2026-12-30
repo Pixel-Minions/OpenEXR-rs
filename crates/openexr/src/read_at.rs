@@ -18,6 +18,17 @@ pub trait ReadAt: Send + Sync {
 
     /// The file's size in bytes: asked for once, when it is opened.
     fn size(&self) -> io::Result<u64>;
+
+    /// The `len` bytes of the file at `offset`, when all of them are in memory already, in one
+    /// piece: a compressed chunk is then decoded from there, not copied by [`ReadAt::read_at`]
+    /// first. They must be the bytes `read_at` gives. `None`, which is always right, when any of
+    /// them is not (and by default): `read_at` is asked for them, and its result and its error
+    /// are the read's. Called from several threads at once; not called for everything a read
+    /// takes.
+    fn bytes_at(&self, offset: u64, len: usize) -> Option<&[u8]> {
+        let _ = (offset, len);
+        None
+    }
 }
 
 impl ReadAt for File {
@@ -46,6 +57,10 @@ impl ReadAt for Vec<u8> {
     fn size(&self) -> io::Result<u64> {
         Ok(self.len() as u64)
     }
+
+    fn bytes_at(&self, offset: u64, len: usize) -> Option<&[u8]> {
+        held(self, offset, len)
+    }
 }
 
 impl<T: ReadAt + ?Sized> ReadAt for Arc<T> {
@@ -55,6 +70,10 @@ impl<T: ReadAt + ?Sized> ReadAt for Arc<T> {
 
     fn size(&self) -> io::Result<u64> {
         (**self).size()
+    }
+
+    fn bytes_at(&self, offset: u64, len: usize) -> Option<&[u8]> {
+        (**self).bytes_at(offset, len)
     }
 }
 
@@ -66,4 +85,13 @@ impl<T: ReadAt + ?Sized> ReadAt for Box<T> {
     fn size(&self) -> io::Result<u64> {
         (**self).size()
     }
+
+    fn bytes_at(&self, offset: u64, len: usize) -> Option<&[u8]> {
+        (**self).bytes_at(offset, len)
+    }
+}
+
+/// `len` bytes of `all` at `offset`, if they are there.
+pub(crate) fn held(all: &[u8], offset: u64, len: usize) -> Option<&[u8]> {
+    all.get(usize::try_from(offset).ok()?..)?.get(..len)
 }

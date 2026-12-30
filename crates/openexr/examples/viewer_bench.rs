@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! How fast a viewer gets a frame: a few channels of a file in memory, as halves side by side,
-//! read by one thread, by all of them, and by many readers at once (a player filling its
-//! cache), each with its own copy of the file and one thread. The files are made here, so the
-//! numbers of two versions of the library compare.
+//! How fast a viewer gets a frame: a few channels of a file in memory, as halves side by side
+//! (or each in a plane of its own: the file whose name says so), read by one thread, by all of
+//! them, and by many readers at once (a player filling its cache), each with its own copy of the
+//! file and one thread. The files are made here, so the numbers of two versions of the library
+//! compare.
 //!
 //!   cargo run --release -p openexr-rs --example viewer_bench -- \
 //!       [threads] [width] [height] [only] [readers] [routes]
@@ -37,6 +38,12 @@ impl ReadAt for Frame {
 
     fn size(&self) -> io::Result<u64> {
         Ok(self.0.len() as u64)
+    }
+
+    // (0.1.2 on)
+    fn bytes_at(&self, offset: u64, len: usize) -> Option<&[u8]> {
+        let from = usize::try_from(offset).ok()?;
+        self.0.get(from..from.checked_add(len)?)
     }
 }
 
@@ -104,6 +111,7 @@ fn read(
     bytes: &Arc<[u8]>,
     route: Route,
     names: &[&str],
+    planes: bool,
     out: &mut [u16],
     threads: Threads,
 ) -> Result<()> {
@@ -114,7 +122,14 @@ fn read(
     };
     let window = file.part(0)?.header().data_window();
     let mut fb = FrameBuffer::new();
-    fb.insert_interleaved(names, out, window)?;
+    if planes {
+        let size = out.len() / names.len();
+        for (name, plane) in names.iter().zip(out.chunks_exact_mut(size)) {
+            fb.insert_plane(name, plane, window)?;
+        }
+    } else {
+        fb.insert_interleaved(names, out, window)?;
+    }
     file.part(0)?
         .read_pixels(&mut fb, window.min.y, window.max.y)
 }
@@ -175,15 +190,18 @@ fn main() -> Result<()> {
         "---:|".repeat(readers.len())
     );
     let show = |name: &str, bytes: &Arc<[u8]>, wanted: &[&str]| -> Result<()> {
+        let planes = name.contains("planes");
         let len = w * h * wanted.len();
         let most = readers.iter().copied().max().unwrap_or(0);
         // (every reader's own: a player's readers do not share a file, or what the caches hold)
         let own: Vec<Arc<[u8]>> = (0..most).map(|_| Arc::from(&bytes[..])).collect();
         for &route in &routes {
             let mut out = vec![0u16; len];
-            let one = time(7, || read(bytes, route, wanted, &mut out, Threads::Serial))?;
+            let one = time(7, || {
+                read(bytes, route, wanted, planes, &mut out, Threads::Serial)
+            })?;
             let all = time(9, || {
-                read(bytes, route, wanted, &mut out, Threads::Count(n))
+                read(bytes, route, wanted, planes, &mut out, Threads::Count(n))
             })?;
             black_box(&out);
             let mb = bytes.len() as f64 / 1e6;
@@ -200,7 +218,8 @@ fn main() -> Result<()> {
                 print!(
                     " {:.1} |",
                     many(r, one, len, |i, out| {
-                        read(&own[i], route, wanted, out, Threads::Serial).expect("a frame");
+                        read(&own[i], route, wanted, planes, out, Threads::Serial)
+                            .expect("a frame");
                     })
                 );
             }
@@ -210,6 +229,7 @@ fn main() -> Result<()> {
     };
     for (name, comp, grainy) in [
         ("RGBA, NONE", Compression::None, false),
+        ("RGBA, NONE, planes", Compression::None, false),
         ("RGBA, RLE", Compression::Rle, false),
         ("RGBA, ZIPS", Compression::Zips, false),
         ("RGBA, ZIP", Compression::Zip, false),

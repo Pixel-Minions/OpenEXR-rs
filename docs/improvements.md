@@ -1125,3 +1125,28 @@ section. An entry says:
   (`internal_huf.rs`' unit tests); `tests/dwa_direct.rs` against the ported stages; the files
   against the wheel's, and damaged ones, in the heavy tier.
 - **Status:** in the port as deviation D-35 (speed only).
+
+### I-51. A chunk of a file in memory is copied before it is decoded
+
+- **Upstream:** a stream is a function that copies bytes to a buffer of Core's
+  (`exr_read_func_ptr_t`, src/lib/OpenEXRCore/openexr_context.h:132-138 @ v3.5.5), so a program
+  that holds the file has each chunk copied to `packed_buffer` before it is decoded, and nothing
+  can tell Core where the bytes are. (OpenEXR's C++ library can, for its own streams:
+  `IStream::isMemoryMapped`.)
+- **Who notices:** no output differs; a reader with files in memory pays for the copy and for the
+  room it takes in the caches, more so with many readers at once.
+- **The port:** `Context::set_held` takes a trait, `Held`, whose `bytes_at` lends the bytes of a
+  range if they are all in memory in one piece, and compressed chunks are decoded from there. The
+  safe API asks the caller's reader (`ReadAt::bytes_at`, whose default lends nothing) and lends
+  the bytes of `open_bytes`. A chunk that is not lent, or whose place in the file `read_chunk`
+  would refuse, is read as before, with the read function's result and errors. Chunk leaders,
+  headers, tables and deep data are still copied, and `packed_buffer` is not filled for a chunk
+  that was lent.
+- **Not for uncompressed chunks,** which are read as before (I-46): copied once, straight from the
+  caller's bytes, they were read 6 to 15% faster by one reader at a time but 1 to 10% slower by
+  eight or more at once, on Windows and on Linux (`docs/baseline.md`). So many readers fill the
+  memory bus, and there the copy through the cache costs nothing.
+- **How it is checked:** `tests/held.rs`, readers that lend all, some or too few bytes against one
+  that lends none: whole and damaged files of every compression, the reads that go on past
+  damage, and what is asked of a reader that fails; `tests/files.rs` against files on disk.
+- **Status:** in the port as deviation D-36 (speed only).

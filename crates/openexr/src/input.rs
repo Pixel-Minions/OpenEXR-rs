@@ -13,7 +13,7 @@ use openexr_core::context::{
     EXR_CONTEXT_FLAG_STRICT_HEADER, StreamErrors,
 };
 use openexr_core::part_attr::AttrListAccessMode;
-use openexr_core::{Context, ErrorCode, Initializer};
+use openexr_core::{Context, ErrorCode, Held, Initializer};
 
 use crate::attribute::{Attribute, Storage};
 use crate::error::{Error, Result};
@@ -174,6 +174,8 @@ impl ReadOptions {
         })?;
         let size = i64::try_from(size)
             .map_err(|_| Error::new(ErrorCode::FileAccess, "The file is too large"))?;
+        let reader = Arc::new(reader);
+        let held = HeldBy(Arc::clone(&reader));
         let mut init = self.initializer();
         init.read_fn = Some(Box::new(move |errs, buf, offset| {
             fill(errs, buf, |rest, done| {
@@ -181,7 +183,9 @@ impl ReadOptions {
             })
         }));
         init.size_fn = Some(Box::new(move || size));
-        MultiPartInputFile::start(name, init, self.threads)
+        let mut file = MultiPartInputFile::start(name, init, self.threads)?;
+        file.ctx.set_held(Box::new(held));
+        Ok(file)
     }
 
     /// Opens the file `bytes` holds, without copying it; `name` is the file name Core's
@@ -193,6 +197,7 @@ impl ReadOptions {
     ) -> Result<MultiPartInputFile> {
         let bytes = Arc::new(bytes);
         let size = bytes.as_ref().as_ref().len() as i64;
+        let held = HeldBytes(Arc::clone(&bytes));
         let mut init = self.initializer();
         init.read_fn = Some(Box::new(move |_, buf, offset| {
             let data: &[u8] = bytes.as_ref().as_ref();
@@ -204,7 +209,26 @@ impl ReadOptions {
         init.size_fn = Some(Box::new(move || size));
         let mut file = MultiPartInputFile::start(name, init, self.threads)?;
         file.ctx.set_in_memory(true);
+        file.ctx.set_held(Box::new(held));
         Ok(file)
+    }
+}
+
+/// A caller's [`ReadAt`], for Core to ask what it has in memory.
+struct HeldBy<R>(Arc<R>);
+
+impl<R: ReadAt> Held for HeldBy<R> {
+    fn bytes_at(&self, offset: u64, len: usize) -> Option<&[u8]> {
+        self.0.bytes_at(offset, len)
+    }
+}
+
+/// A file in memory, all of it.
+struct HeldBytes<B>(Arc<B>);
+
+impl<B: AsRef<[u8]> + Send + Sync> Held for HeldBytes<B> {
+    fn bytes_at(&self, offset: u64, len: usize) -> Option<&[u8]> {
+        crate::read_at::held((*self.0).as_ref(), offset, len)
     }
 }
 

@@ -88,17 +88,24 @@ fn planes<R>(
 /// Reads the file at `path`, which holds `bytes`, and the bytes, in several ways each; returns
 /// how many reads of pixels succeeded and how many were refused.
 pub(crate) fn same_reads(what: &str, path: &Path, bytes: &[u8]) -> (usize, usize) {
-    let (mut good, mut refused) = (0, 0);
     let name = path.to_str().unwrap();
+    let in_memory = |options: ReadOptions| options.open_bytes(name, bytes.to_vec());
+    same_ways(what, in_memory, |options| options.open(path))
+}
+
+/// [`same_reads`] of what two ways to open a file give.
+pub(crate) fn same_ways(
+    what: &str,
+    one: impl Fn(ReadOptions) -> openexr::Result<MultiPartInputFile>,
+    other: impl Fn(ReadOptions) -> openexr::Result<MultiPartInputFile>,
+) -> (usize, usize) {
+    let (mut good, mut refused) = (0, 0);
     for rebuild in [false, true] {
         let options = ReadOptions::new().reconstruct_chunk_table(rebuild);
-        let in_memory = |threads| {
-            let options = options.threads(threads);
-            options.open_bytes(name, bytes.to_vec())
-        };
-        let on_disk = |threads| options.threads(threads).open(path);
-        let want = in_memory(Threads::Serial);
-        let got = on_disk(Threads::Serial);
+        let one = |threads| one(options.threads(threads));
+        let other = |threads| other(options.threads(threads));
+        let want = one(Threads::Serial);
+        let got = other(Threads::Serial);
         let (want, got) = match (want, got) {
             (Ok(w), Ok(g)) => (w, g),
             (Err(w), Err(g)) => {
@@ -108,8 +115,8 @@ pub(crate) fn same_reads(what: &str, path: &Path, bytes: &[u8]) -> (usize, usize
             (w, g) => panic!("{what}: {:?} and {:?}", w.err(), g.err()),
         };
         let many = (
-            in_memory(Threads::Count(4)).unwrap(),
-            on_disk(Threads::Count(4)).unwrap(),
+            one(Threads::Count(4)).unwrap(),
+            other(Threads::Count(4)).unwrap(),
         );
         for p in 0..want.parts() {
             let part = |f| MultiPartInputFile::part(f, p).unwrap();
