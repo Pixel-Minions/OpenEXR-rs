@@ -1,7 +1,7 @@
 [package]
 name = "openexr-rs-deflate"
 description = "An exact Rust port of libdeflate 1.26, as OpenEXR 3.5.5 bundles it"
-version = "0.1.1+libdeflate.1.26"
+version = "0.1.2+libdeflate.1.26"
 edition.workspace = true
 rust-version.workspace = true
 license = "MIT"

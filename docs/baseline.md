@@ -900,6 +900,10 @@ the API (`api_bench`) it takes 0.97 to 1.01 of v0.1.1's time.
 | DWAA | 74.5 | 32.3 | 0.43 |
 | DWAB | 71.4 | 26.2 | 0.37 |
 
+The README's figures are of `scripts/bench.py`'s method (the best run; ms): Windows PIZ 97.8 and 30.4 (0.31),
+DWAA 71.9 and 31.7 (0.44), DWAB 68.4 and 25.5 (0.37); Linux, from files inside the container, PIZ 89.3 and
+29.6 (0.33), DWAA 41.1 and 32.7 (0.80), DWAB 36.7 and 26.6 (0.72).
+
 **PIZ by path** (`ReadOptions::open`, a whole file from the page cache, ms, the median of 15): Blobbies 24.4 to
 13.2 on one thread and 4.3 to 3.7 on 32; Ocean 10.5 to 6.5 and 3.1 to 2.6; singlepart.0001 20.3 to 17.8 and
 6.2 to 6.2.

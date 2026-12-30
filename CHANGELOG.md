@@ -4,7 +4,7 @@ Every crate's version is our own semver; its build metadata names the upstream r
 exact port of (`+openexr.3.5.5`, `+libdeflate.1.26`, `+zstd.1.5.7`, `+openjph.0.33.0`). The five
 crates are one port and are released together, each requiring the others' exact versions.
 
-## 0.1.2 (not released)
+## 0.1.2 (2026-12-30)
 
 Matches **OpenEXR 3.5.5**.
 
@@ -24,7 +24,8 @@ bytes; the API only grew. All figures: RGBA halves at 4096 x 2160 on Windows, a 
   a change. Files without compression are read as in 0.1.1.
 - **By path** nothing else changes, nor do writes.
 - **Against the C++ library** (OpenEXRCore 3.5.5, decoding alone, one thread, three images): PIZ
-  takes 0.31 of its time, DWAA 0.43, DWAB 0.37.
+  takes 0.31 of its time on Windows and 0.33 on Linux, DWAA 0.44 and 0.80, DWAB 0.37 and 0.72.
+- **Known limits.** Those of 0.1.1.
 
 ## 0.1.1 (2026-12-29)
 

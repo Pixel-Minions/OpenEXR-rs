@@ -600,6 +600,9 @@ to 3.5.5".
 
 **2026-12-29: 0.1.1**: faster file reads and PIZ writes, optional fast ZIP (`CHANGELOG.md`).
 
+**2026-12-30: 0.1.2**: PIZ decoded in half the time, and frames decoded straight from a caller's
+memory (`CHANGELOG.md`).
+
 **Now:** the owner's next decision: M5 (the C++ library, as far as wanted).
 
 ---

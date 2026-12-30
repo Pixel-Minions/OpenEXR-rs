@@ -5,7 +5,7 @@ members = ["crates/openexr", "crates/openexr-core", "crates/openexr-deflate", "c
 [workspace.package]
 # Our own semver, with the matched OpenEXR release as build metadata (PLAN.md §2; owner,
 # 2026-11-09, O13: 0.1.0 first). The codec crates carry their own upstream's version instead.
-version = "0.1.1+openexr.3.5.5"
+version = "0.1.2+openexr.3.5.5"
 edition = "2024"
 # PLAN.md O5: recon's toolchain.
 rust-version = "1.99.1"
@@ -17,10 +17,10 @@ categories = ["graphics", "multimedia::images"]
 
 [workspace.dependencies]
 # Our crates require each other exactly: they are one port, released together (O13).
-openexr-core = { path = "crates/openexr-core", package = "openexr-rs-core", version = "=0.1.1" }
-openexr-deflate = { path = "crates/openexr-deflate", package = "openexr-rs-deflate", version = "=0.1.1" }
-openexr-openjph = { path = "crates/openexr-openjph", package = "openexr-rs-openjph", version = "=0.1.1" }
-openexr-zstd = { path = "crates/openexr-zstd", package = "openexr-rs-zstd", version = "=0.1.1" }
+openexr-core = { path = "crates/openexr-core", package = "openexr-rs-core", version = "=0.1.2" }
+openexr-deflate = { path = "crates/openexr-deflate", package = "openexr-rs-deflate", version = "=0.1.2" }
+openexr-openjph = { path = "crates/openexr-openjph", package = "openexr-rs-openjph", version = "=0.1.2" }
+openexr-zstd = { path = "crates/openexr-zstd", package = "openexr-rs-zstd", version = "=0.1.2" }
 openexr-testkit = { path = "crates/openexr-testkit" }
 # Third-party dependencies are pinned to exact versions (`=x.y.z`), each with a reason and the
 # owner's OK (CLAUDE.md).
