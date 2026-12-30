@@ -71,7 +71,9 @@ fn run(decode: &DecodePipeline<'_>, outs: &mut [&mut [u8]], read: bool) -> Optio
 
     let size = usize::try_from(chunk.packed_size).ok()?;
     let mut own;
-    let packed = if read {
+    let packed = if let Some(held) = decode.held {
+        held.get(..size)?
+    } else if read {
         own = Kept::<u8>::reused_of(size, chunk_bound(decode));
         ctxt.read_chunk_bytes(decode.part_index, chunk, 0, &mut own)
             .ok()?;

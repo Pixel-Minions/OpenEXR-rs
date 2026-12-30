@@ -19,7 +19,9 @@
 use std::cell::RefCell;
 use std::marker::PhantomData;
 
-use crate::context::{Context, ContextCore, ReadFn, read_quietly};
+use crate::chunk_info::ChunkInfo;
+use crate::context::{Context, ContextCore, Held, ReadFn, read_quietly};
+use crate::openexr_attr::Compression;
 
 /// The most bytes read at once.
 pub(crate) const WINDOW: u64 = 1 << 20;
@@ -120,6 +122,40 @@ impl Context {
     /// (docs/improvements.md, I-46). What the reads give, and their errors, are the same.
     pub fn set_in_memory(&mut self, in_memory: bool) {
         self.in_memory = in_memory;
+    }
+
+    /// Gives Core the file's bytes where they are in memory, all or some: a compressed chunk
+    /// whose data is there is decoded from it, without the copy that the read function would make
+    /// for each (docs/improvements.md, I-51). Everything else is read as ever: chunks that are
+    /// not there, headers, chunk tables and leaders, deep data and parts without compression.
+    /// What a read gives, and its errors, are the same; but where the data is not copied,
+    /// [`crate::decoding::DecodePipeline::packed_buffer`] is not filled.
+    pub fn set_held(&mut self, held: Box<dyn Held>) {
+        self.held = Some(held);
+    }
+
+    /// The data of compressed chunk `cinfo`, if it is in memory and nothing is wrong with the
+    /// chunk that [`Self::read_chunk`] would find.
+    ///
+    /// Not of an uncompressed one: copied once, from where it is to the caller's buffers, it was
+    /// read faster by one reader but slower by many at once, which the memory's speed limits
+    /// (docs/improvements.md, I-51).
+    pub(crate) fn held_chunk(&self, part_index: i32, cinfo: &ChunkInfo) -> Option<&[u8]> {
+        let held = self.held.as_ref()?;
+        let part = self.part_read_only(part_index).ok()?;
+        let size = usize::try_from(cinfo.packed_size).ok()?;
+        if size == 0
+            || part.comp_type == Compression::NONE
+            || (cinfo.idx < 0 || cinfo.idx >= part.chunk_count)
+            || cinfo.type_ != part.storage_mode.0 as u8
+            || cinfo.compression != part.comp_type.0 as u8
+            || (self.file_size > 0
+                && cinfo.data_offset.checked_add(cinfo.packed_size)? > self.file_size as u64)
+        {
+            return None;
+        }
+        let bytes = held.bytes_at(cinfo.data_offset, size)?;
+        (bytes.len() == size).then_some(bytes)
     }
 
     /// Tells Core that this thread is about to read chunks of flat part `part_index`, each given

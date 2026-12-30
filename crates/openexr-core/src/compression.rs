@@ -377,7 +377,11 @@ fn run_codec(
         }
     };
     let (p, u) = (packsz as usize, unpacksz as usize);
-    match (&src, dst) {
+    let bytes = match target {
+        Target::SampleTable => src.as_deref(),
+        Target::Image => decode.held.or(src.as_deref()),
+    };
+    match (bytes, dst) {
         (Some(s), Aliased::Own(mut d)) if s.len() >= p && d.len() >= u => {
             let rv = undo(decode, &s[..p], &mut d[..u]);
             restore(decode, src, Aliased::Own(d));
@@ -414,8 +418,12 @@ fn decompress_data(
             ),
             Target::Image => (&decode.packed_buffer, &mut decode.unpacked_buffer),
         };
+        let src = match target {
+            Target::SampleTable => src.as_deref(),
+            Target::Image => decode.held.or(src.as_deref()),
+        };
         if let Aliased::Own(dst) = dst {
-            let src = src.as_deref().unwrap_or(&[]);
+            let src = src.unwrap_or(&[]);
             let n = unpacksz as usize;
             if src.len() < n || dst.len() < n {
                 // the buffers hold the chunk's sizes (docs/improvements.md, U-9)

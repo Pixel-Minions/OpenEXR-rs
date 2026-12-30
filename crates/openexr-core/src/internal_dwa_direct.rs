@@ -254,7 +254,9 @@ fn run(decode: &DecodePipeline<'_>, outs: &mut [&mut [u8]], read: bool) -> Optio
     let chunk = &decode.chunk;
 
     // the counters, rules, classes and sizes, checked as upstream checks them
-    let mut packed = if read {
+    let mut packed = if let Some(held) = decode.held {
+        Packed::Whole(held)
+    } else if read {
         // the front alone, if there may be data to leave unread
         let some = dests.iter().any(Option::is_none) && worth_parting(chunk);
         let n = usize::try_from(chunk.packed_size).ok()?;

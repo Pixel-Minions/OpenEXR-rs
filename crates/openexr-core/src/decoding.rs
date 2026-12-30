@@ -75,6 +75,9 @@ pub struct DecodePipeline<'c> {
     pub decoding_user_data: Option<Box<dyn Any + Send>>,
     /// The (compressed) buffer.
     pub packed_buffer: Option<Vec<u8>>,
+    /// The chunk's data where the caller holds it, in place of the packed buffer
+    /// ([`Context::set_held`]).
+    pub(crate) held: Option<&'c [u8]>,
     /// The decompressed buffer, still packed into storage order.
     pub unpacked_buffer: Aliased,
     /// For deep data: the packed sample table (compressed, raw on-disk representation).
@@ -105,11 +108,16 @@ impl std::fmt::Debug for DecodePipeline<'_> {
 }
 
 impl<'c> DecodePipeline<'c> {
+    /// The chunk's packed bytes: the packed buffer's, or those the caller holds.
+    pub(crate) fn packed(&self) -> Option<&[u8]> {
+        self.held.or(self.packed_buffer.as_deref())
+    }
+
     /// The unpacked buffer's bytes (the packed buffer's when they are the same).
     pub fn unpacked(&self) -> &[u8] {
         match &self.unpacked_buffer {
             Aliased::None => &[],
-            Aliased::Packed => self.packed_buffer.as_deref().unwrap_or(&[]),
+            Aliased::Packed => self.packed().unwrap_or(&[]),
             Aliased::Own(b) => b,
         }
     }
@@ -119,7 +127,7 @@ impl<'c> DecodePipeline<'c> {
     pub fn unpacked_is_null(&self) -> bool {
         match self.unpacked_buffer {
             Aliased::None => true,
-            Aliased::Packed => self.packed_buffer.is_none(),
+            Aliased::Packed => self.packed().is_none(),
             Aliased::Own(_) => false,
         }
     }
@@ -468,6 +476,14 @@ pub(crate) fn default_read_chunk(
             )
         }
     } else if cinfo.packed_size > 0 {
+        // (a stage of the caller's finds the data in the packed buffer)
+        let ours = decode.decompress_fn.is_none_or(|f| {
+            std::ptr::fn_addr_eq(f, crate::compression::uncompress_chunk as DecodeFn)
+        });
+        decode.held = ctxt.held_chunk(decode.part_index, &cinfo).filter(|_| ours);
+        if decode.held.is_some() {
+            return Ok(());
+        }
         let bound = chunk_bound(decode);
         internal_decode_alloc_buffer(&mut decode.packed_buffer, cinfo.packed_size as usize, bound);
         ctxt.read_chunk(
@@ -886,6 +902,7 @@ impl Context {
                 b"Decode pipeline has no read_fn declared",
             ));
         };
+        decode.held = None;
         crate::buffer_pool::allow(match part.comp_type {
             Compression::DWAA | Compression::DWAB => chunk_bound(decode),
             _ => 0,
@@ -899,9 +916,18 @@ impl Context {
             _ => |_: &mut DecodePipeline<'_>, _: &mut [&mut [u8]], _: bool| false,
         };
         let reads = std::ptr::fn_addr_eq(read_fn, default_read_chunk as DecodeFn);
+        if reads
+            && matches!(
+                part.comp_type,
+                Compression::DWAA | Compression::DWAB | Compression::PIZ
+            )
+        {
+            decode.held = (decode.context).and_then(|c| c.held_chunk(part_index, &decode.chunk));
+        }
         if reads && direct(decode, outs, true) {
             return Ok(());
         }
+        decode.held = None;
         if let Err(e) = read_fn(decode, outs) {
             return Err(self.report_error(e.code, b"Unable to read pixel data block from context"));
         }

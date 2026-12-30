@@ -110,6 +110,14 @@ impl StreamErrors<'_> {
 /// Port of `exr_read_func_ptr_t` (src/lib/OpenEXRCore/openexr_context.h:132-138 @ v3.5.5): reads `buf.len()` bytes
 /// at `offset`; returns the count read, or -1 on error.
 pub type ReadFn = Box<dyn Fn(&StreamErrors<'_>, &mut [u8], u64) -> i64 + Send + Sync>;
+/// A file whose bytes are in memory, all or some ([`Context::set_held`]; no upstream
+/// counterpart).
+pub trait Held: Send + Sync {
+    /// The `len` bytes of the file at `offset`, the same the read function gives; `None` when
+    /// they are not all there in one piece, and then the read function is asked.
+    fn bytes_at(&self, offset: u64, len: usize) -> Option<&[u8]>;
+}
+
 /// Port of `exr_query_size_func_ptr_t` (src/lib/OpenEXRCore/openexr_context.h:101-102 @ v3.5.5).
 pub type QuerySizeFn = Box<dyn Fn() -> i64 + Send + Sync>;
 /// Port of `exr_write_func_ptr_t` (src/lib/OpenEXRCore/openexr_context.h:164-170 @ v3.5.5).
@@ -549,6 +557,8 @@ pub struct Context {
     destroy_fn: Option<DestroyFn>,
     /// Whether the stream only copies from memory ([`Context::set_in_memory`]).
     pub(crate) in_memory: bool,
+    /// The file's bytes in memory, to decode from where they are ([`Context::set_held`]).
+    pub(crate) held: Option<Box<dyn Held>>,
     /// `tmp_filename`: the temporary file written to with [`DefaultWriteMode::IntermediateTempFile`].
     pub(crate) tmp_filename: Option<String>,
     /// `output_file_offset`: where the next write goes.
@@ -699,6 +709,7 @@ impl Context {
             write_fn: inits.write_fn,
             destroy_fn: inits.destroy_fn,
             in_memory: false,
+            held: None,
             tmp_filename: None,
             output_file_offset: 0,
             cur_output_part: 0,
