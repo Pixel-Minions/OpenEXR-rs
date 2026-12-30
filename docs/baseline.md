@@ -799,3 +799,153 @@ above, whose checks ran the heavy tier.
 | The same, Core's unit tests | pass: nhm 129, snb 130, ivb, hsw and skx 134 | the same |
 
 Left out of the unit tests are the ones 0.1.0's run left out, at nhm and snb. None ignored.
+
+## Decoding from memory (2026-12-29)
+
+For a viewer that loads each frame into memory and gives it to the library through
+`ReadOptions::open_read_at` (D-35 and D-36). Windows, Ryzen 9 9950X3D, `viewer_bench` at 4096 x 2160,
+RGBA halves, v0.1.1 against `d5d660e`, both built in release and run in turn: the median of 5 runs
+and, in brackets, the least and the most. The caller's reader lends its bytes (`ReadAt::bytes_at`),
+which v0.1.1 cannot be told. Ratios of times under 1 and of frames over 1 are gains.
+
+| | 1 thread, ms, v0.1.1 | branch | ratio | 16 readers, frames/s, v0.1.1 | branch | ratio | 24 readers, frames/s, v0.1.1 | branch | ratio |
+|---|---|---|---|---|---|---|---|---|---|
+| NONE | 11.8 (11.8-11.8) | 11.9 (11.7-19.4) | 1.01 | 314.8 (313.8-315.7) | 318.2 (308.5-319.9) | 1.01 | 305.4 (302.9-306.4) | 305.6 (304.8-306.7) | 1.00 |
+| NONE, planes | 3.3 (3.1-3.4) | 3.1 (3.1-3.3) | 0.94 | 321.4 (315.1-322.4) | 321.7 (318.7-322.9) | 1.00 | 303.4 (303.1-304.9) | 303.7 (302.7-304.8) | 1.00 |
+| RLE | 60.8 (60.3-61.6) | 59.3 (58.9-70.1) | 0.98 | 161.6 (160.8-163.2) | 168.8 (165.0-170.9) | 1.04 | 234.5 (233.6-236.9) | 243.1 (241.6-244.7) | 1.04 |
+| ZIPS | 65.6 (65.2-66.2) | 65.1 (65.0-65.5) | 0.99 | 173.2 (172.8-176.9) | 176.1 (174.9-178.8) | 1.02 | 250.7 (248.2-252.1) | 256.2 (253.5-258.5) | 1.02 |
+| ZIP | 61.7 (61.1-62.2) | 61.2 (61.1-62.0) | 0.99 | 187.4 (183.9-187.8) | 186.3 (184.6-189.3) | 0.99 | 264.8 (264.5-268.2) | 272.5 (269.3-274.6) | 1.03 |
+| PIZ | 71.7 (70.9-72.0) | 38.9 (38.7-39.6) | 0.54 | 150.9 (148.7-152.1) | 226.5 (225.9-227.2) | 1.50 | 212.2 (209.1-213.0) | 295.2 (294.8-295.6) | 1.39 |
+| PIZ, grainy | 140.4 (139.4-141.1) | 48.3 (47.6-48.9) | 0.34 | 74.8 (73.1-78.8) | 193.2 (191.0-194.4) | 2.58 | 107.3 (106.6-108.6) | 254.9 (254.6-255.4) | 2.38 |
+| PXR24 | 63.1 (62.9-63.5) | 62.7 (62.6-63.7) | 0.99 | 176.5 (176.0-177.5) | 179.7 (178.6-180.7) | 1.02 | 250.0 (245.7-252.1) | 260.6 (257.9-262.5) | 1.04 |
+| B44 | 31.9 (31.7-34.1) | 31.2 (31.0-31.3) | 0.98 | 243.0 (236.2-244.7) | 259.4 (259.1-265.0) | 1.07 | 302.9 (295.8-307.2) | 332.4 (330.1-335.3) | 1.10 |
+| B44A | 30.6 (30.2-30.9) | 30.2 (30.1-30.7) | 0.99 | 256.5 (251.9-259.1) | 269.9 (268.3-272.8) | 1.05 | 321.5 (308.8-322.2) | 345.5 (337.3-346.9) | 1.07 |
+| DWAA | 64.2 (64.0-65.0) | 58.7 (58.3-59.1) | 0.91 | 167.5 (164.4-168.0) | 174.5 (173.2-177.1) | 1.04 | 238.6 (237.4-239.7) | 247.0 (245.5-250.3) | 1.04 |
+| DWAB | 63.3 (62.8-63.8) | 57.9 (57.7-58.3) | 0.91 | 155.8 (154.5-156.3) | 163.5 (161.8-164.5) | 1.05 | 191.8 (190.9-192.9) | 208.9 (205.2-209.8) | 1.09 |
+| HTJ2K256 | 77.9 (77.7-77.9) | 77.1 (76.3-77.8) | 0.99 | 82.8 (81.2-82.9) | 87.9 (87.7-89.0) | 1.06 | 82.6 (81.6-83.1) | 89.3 (86.6-90.0) | 1.08 |
+| HTJ2K32 | 82.8 (82.3-83.4) | 82.4 (82.3-82.7) | 1.00 | 87.5 (85.1-87.9) | 91.7 (90.4-91.7) | 1.05 | 114.2 (112.7-115.0) | 121.3 (120.6-122.1) | 1.06 |
+| LJ2K | 80.4 (80.1-80.8) | 79.6 (79.1-79.7) | 0.99 | 88.5 (87.5-89.7) | 92.3 (91.4-92.5) | 1.04 | 92.8 (92.5-93.8) | 97.8 (96.8-98.0) | 1.05 |
+| ZSTD | 52.0 (51.3-54.6) | 51.5 (51.0-51.8) | 0.99 | 191.3 (187.1-193.2) | 191.3 (189.5-194.1) | 1.00 | 270.9 (266.3-273.1) | 270.3 (267.6-272.9) | 1.00 |
+
+**PIZ, frames a second by readers at once** (another 5 runs):
+
+| | 1 reader, v0.1.1 | branch | ratio | 8, v0.1.1 | branch | ratio | 12, v0.1.1 | branch | ratio | 16, v0.1.1 | branch | ratio | 24, v0.1.1 | branch | ratio |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| PIZ | 14.0 (14.0-14.1) | 25.2 (23.7-25.7) | 1.80 | 80.1 (78.8-82.9) | 127.2 (125.6-129.0) | 1.59 | 118.7 (116.8-119.5) | 181.5 (180.2-185.6) | 1.53 | 150.3 (150.0-152.5) | 228.5 (227.0-231.0) | 1.52 | 212.1 (211.3-212.7) | 296.0 (295.3-296.2) | 1.40 |
+| PIZ, grainy | 7.1 (7.1-7.2) | 20.4 (20.1-20.8) | 2.87 | 41.2 (40.8-41.6) | 106.5 (104.1-107.7) | 2.58 | 58.7 (58.3-60.9) | 152.8 (152.0-153.7) | 2.60 | 76.0 (74.0-78.7) | 192.6 (190.3-193.3) | 2.53 | 108.9 (106.5-113.9) | 254.8 (251.5-256.5) | 2.34 |
+
+"Grainy" is a frame in which nearly every value differs from the one before. 295 to 330 frames a second is
+about what this machine's memory lets through: uncompressed files, which are only copied, get no
+more.
+
+**Why more PIZ readers stopped helping.** Not the size of the Huffman tables: smaller ones changed
+nothing. Each reader wrote a chunk's values out (2 MB), then read them back for the wavelets, and
+many readers pushed each other's out of the third-level cache. On the half of this processor with
+32 MB of it (8 cores; the other half has 96), frames a second for 8 and 16 readers:
+
+| | v0.1.1 | Four places at once, a chunk at a time | About 65,536 values at a time | And from the caller's bytes |
+|---|---|---|---|---|
+| PIZ | 75, 139 | 108, 112 | 108, 162 | 106, 181 |
+| PIZ, grainy | 37, 70 | 85, 87 | 85, 117 | 87, 149 |
+
+**What lending the bytes gives** (the same build, with and without it, medians of 3 runs):
+
+| | 1 thread, ms | 16 readers | 24 readers |
+|---|---|---|---|
+| RLE, ZIPS, ZIP, PXR24, DWAA, ZSTD | 0.99 to 1.02 | 1.00 to 1.02 | 0.99 to 1.05 |
+| B44, B44A | 0.98 | 1.06 to 1.07 | 1.07 to 1.09 |
+| PIZ; grainy | 1.01; 0.98 | 0.99; 1.05 | 1.00; 1.13 |
+| DWAB | 0.98 | 1.06 | 1.11 |
+| HTJ2K256, HTJ2K32, LJ2K | 0.99 to 1.00 | 1.04 to 1.06 | 1.05 to 1.08 |
+| NONE, had it been kept | 0.93 | 0.97 | 0.97 |
+
+Uncompressed chunks are therefore read as in 0.1.1 (I-51). Copied straight from the caller's bytes,
+their frames a second against the two copies of 0.1.1:
+
+| | 1 reader | 8 readers | 16 | 24 |
+|---|---|---|---|---|
+| Windows, side by side | 1.06 | 0.98 | 0.94 | 0.96 |
+| Windows, planes | 1.08 | 0.91 | 0.93 | 0.98 |
+| Linux, side by side | 1.14 | 0.96 | 0.98 | 0.98 |
+| Linux, planes | 1.14 | 0.98 | 0.98 | 0.99 |
+
+**Core alone** (the `bench` example, one thread, ms summed over the three images of `scripts/bench.py`,
+5 rounds in turn): decoding, and the ratio of the encoding, which has not changed.
+
+| | v0.1.1 | branch | ratio | encode |
+|---|---|---|---|---|
+| NONE | 7.1 (6.8-7.6) | 7.1 (6.8-9.0) | 1.00 | 1.01 |
+| RLE | 37.4 (37.2-38.6) | 38.3 (38.3-38.5) | 1.02 | 1.11 |
+| ZIPS | 38.5 (38.0-38.9) | 38.2 (38.2-38.3) | 0.99 | 0.99 |
+| ZIP | 31.0 (30.9-31.4) | 31.3 (31.1-31.4) | 1.01 | 0.98 |
+| PIZ | 49.3 (49.0-49.5) | 31.5 (31.4-31.7) | 0.64 | 1.00 |
+| PXR24 | 31.4 (31.2-31.5) | 31.6 (31.3-32.4) | 1.00 | 0.98 |
+| B44 | 16.8 (16.7-16.9) | 16.8 (16.7-16.8) | 1.00 | 1.00 |
+| B44A | 11.7 (11.7-11.8) | 11.8 (11.8-11.9) | 1.01 | 1.00 |
+| DWAA | 33.6 (33.5-33.7) | 33.2 (33.1-34.6) | 0.99 | 1.00 |
+| DWAB | 29.3 (29.1-29.4) | 26.8 (26.7-26.8) | 0.92 | 1.00 |
+| HTJ2K256 | 58.3 (58.2-58.5) | 58.0 (57.6-58.2) | 0.99 | 0.99 |
+| HTJ2K32 | 64.3 (64.3-64.9) | 64.2 (64.2-64.3) | 1.00 | 0.99 |
+| LJ2K | 69.6 (69.4-75.0) | 69.4 (69.3-69.6) | 1.00 | 0.99 |
+| ZSTD | 33.2 (33.1-33.4) | 33.5 (33.4-33.8) | 1.01 | 1.01 |
+
+RLE's encoding, of which no line changed, differs with where the compiler puts it in this program: through
+the API (`api_bench`) it takes 0.97 to 1.01 of v0.1.1's time.
+
+**Against OpenEXRCore 3.5.5** (`core_harness bench`, the same three images, one thread, Windows, 5 rounds in turn):
+
+| | C++, ms | branch, ms | ratio |
+|---|---|---|---|
+| PIZ | 105.4 (102.1-106.4) | 32.2 (31.4-33.1) | 0.31 |
+| DWAA | 74.5 | 32.3 | 0.43 |
+| DWAB | 71.4 | 26.2 | 0.37 |
+
+**PIZ by path** (`ReadOptions::open`, a whole file from the page cache, ms, the median of 15): Blobbies 24.4 to
+13.2 on one thread and 4.3 to 3.7 on 32; Ocean 10.5 to 6.5 and 3.1 to 2.6; singlepart.0001 20.3 to 17.8 and
+6.2 to 6.2.
+
+**Linux** (Rocky Linux 9 in a container on the same machine, 5 runs in turn; its many-reader numbers vary
+more from run to run):
+
+| | 1 thread, ms, v0.1.1 | branch | ratio | 16 readers, frames/s, v0.1.1 | branch | ratio | 24 readers, frames/s, v0.1.1 | branch | ratio |
+|---|---|---|---|---|---|---|---|---|---|
+| NONE | 12.5 (12.3-12.7) | 12.8 (12.5-12.9) | 1.02 | 296.2 (286.6-304.5) | 296.7 (287.6-298.8) | 1.00 | 291.5 (287.2-296.6) | 286.3 (284.9-292.5) | 0.98 |
+| NONE, planes | 6.0 (5.8-6.2) | 6.4 (6.2-6.6) | 1.07 | 295.4 (287.3-302.7) | 285.3 (278.5-291.1) | 0.97 | 293.3 (285.7-299.9) | 289.3 (280.1-293.5) | 0.99 |
+| RLE | 68.6 (68.5-68.8) | 68.4 (67.8-69.3) | 1.00 | 180.8 (177.7-187.9) | 180.6 (172.3-184.9) | 1.00 | 222.8 (218.3-229.2) | 225.4 (218.8-230.7) | 1.01 |
+| ZIPS | 65.4 (64.3-66.7) | 64.8 (64.6-66.7) | 0.99 | 201.2 (194.9-202.8) | 203.2 (194.2-205.2) | 1.01 | 257.0 (255.1-264.9) | 262.0 (258.4-263.8) | 1.02 |
+| ZIP | 61.1 (60.2-61.8) | 61.1 (60.5-61.2) | 1.00 | 212.2 (205.3-218.9) | 211.8 (207.5-219.6) | 1.00 | 269.6 (256.7-273.9) | 266.8 (260.5-279.0) | 0.99 |
+| PIZ | 76.8 (73.6-79.4) | 41.4 (40.5-44.1) | 0.54 | 163.4 (159.7-173.4) | 263.5 (243.0-270.3) | 1.61 | 191.9 (188.7-210.6) | 287.2 (251.0-299.1) | 1.50 |
+| PIZ, grainy | 157.3 (146.3-159.3) | 52.2 (50.0-54.0) | 0.33 | 82.2 (78.2-90.1) | 223.4 (213.2-234.8) | 2.72 | 107.8 (100.6-112.4) | 245.3 (230.4-258.5) | 2.28 |
+| PXR24 | 63.2 (62.4-67.0) | 62.7 (62.3-63.1) | 0.99 | 201.6 (199.3-211.7) | 208.5 (197.7-211.2) | 1.03 | 253.9 (249.3-261.9) | 261.2 (251.7-264.1) | 1.03 |
+| B44 | 31.8 (31.0-32.1) | 30.5 (30.3-30.7) | 0.96 | 309.1 (293.7-330.5) | 328.1 (311.6-331.3) | 1.06 | 321.9 (306.0-336.4) | 332.2 (319.1-345.7) | 1.03 |
+| B44A | 30.4 (29.7-30.6) | 29.4 (29.2-29.9) | 0.97 | 317.0 (307.6-340.6) | 336.5 (320.2-339.7) | 1.06 | 326.7 (321.6-341.3) | 336.2 (326.1-353.6) | 1.03 |
+| DWAA | 70.5 (69.5-71.8) | 64.2 (63.8-67.9) | 0.91 | 182.3 (174.6-188.6) | 199.0 (190.8-200.7) | 1.09 | 226.4 (217.0-235.0) | 244.2 (238.8-245.9) | 1.08 |
+| DWAB | 68.2 (66.9-70.3) | 64.0 (63.0-67.2) | 0.94 | 166.8 (159.3-179.6) | 184.8 (176.0-188.8) | 1.11 | 173.5 (165.7-198.0) | 199.7 (196.4-209.6) | 1.15 |
+| HTJ2K256 | 80.0 (77.0-84.9) | 79.8 (77.6-82.5) | 1.00 | 84.9 (80.0-91.4) | 96.1 (86.2-96.9) | 1.13 | 72.6 (68.0-80.9) | 82.3 (72.4-88.9) | 1.13 |
+| HTJ2K32 | 80.8 (79.3-82.8) | 81.7 (80.7-84.1) | 1.01 | 109.4 (103.7-123.9) | 110.5 (88.1-125.1) | 1.01 | 112.1 (98.0-125.6) | 113.8 (94.3-122.3) | 1.02 |
+| LJ2K | 80.6 (78.9-88.9) | 86.9 (82.2-97.8) | 1.08 | 97.8 (86.8-103.1) | 92.7 (71.0-106.5) | 0.95 | 87.6 (79.3-94.1) | 85.6 (68.7-98.2) | 0.98 |
+| ZSTD | 50.2 (49.8-50.6) | 50.6 (50.2-53.8) | 1.01 | 242.2 (230.1-256.7) | 239.6 (191.8-255.8) | 0.99 | 291.7 (281.4-295.5) | 287.2 (264.7-294.4) | 0.98 |
+
+The two that look slower there on one thread, NONE into planes and LJ2K, were read again, 8 runs each in
+turn: 5.8 to 5.9 ms and 83.7 to 81.8.
+
+**Frames a second for PIZ on Linux** (3 runs):
+
+| | 1 reader, v0.1.1 | branch | ratio | 8, v0.1.1 | branch | ratio | 12, v0.1.1 | branch | ratio | 16, v0.1.1 | branch | ratio | 24, v0.1.1 | branch | ratio |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| PIZ | 13.5 (13.0-13.5) | 24.0 (23.6-24.1) | 1.78 | 95.5 (90.9-96.4) | 162.0 (159.6-165.0) | 1.70 | 136.7 (129.0-137.4) | 220.9 (206.5-233.8) | 1.62 | 161.1 (157.1-174.8) | 246.2 (237.3-266.6) | 1.53 | 195.5 (185.8-211.1) | 265.5 (264.2-290.5) | 1.36 |
+| PIZ, grainy | 6.4 (6.4-6.9) | 18.8 (18.5-19.7) | 2.94 | 44.7 (44.4-45.5) | 132.2 (126.3-135.4) | 2.96 | 68.3 (65.5-70.9) | 186.7 (184.3-202.4) | 2.73 | 84.7 (78.7-85.0) | 212.7 (203.9-232.3) | 2.51 | 108.6 (103.2-112.9) | 231.1 (216.8-257.4) | 2.13 |
+
+**Damaged files, against v0.1.1.** 48,000 cases (160 files, each damaged at random in 299 ways, a ninth of them
+cut short as well; images of `oracle/write_images.py` and small ones of the corpus): every error's code and
+text, every report of `read_pixels_report` on one thread and on three, and every pixel are the same. 6,000
+of them are PIZ files, of which a whole read refuses 1,469, and 12,000 DWA files (4,499).
+
+**Checks**, on `d5d660e` (what follows it is documents only):
+
+| Check | Windows | Rocky Linux 9 |
+|---|---|---|
+| `cargo xtask gate`, and clippy with the heavy features | pass | pass |
+| The heavy tier, in parts | 263 tests pass, none ignored | the same |
+
+`scripts/sde.sh` was not run: no file of SIMD code changed.

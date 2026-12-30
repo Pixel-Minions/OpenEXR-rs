@@ -4,6 +4,28 @@ Every crate's version is our own semver; its build metadata names the upstream r
 exact port of (`+openexr.3.5.5`, `+libdeflate.1.26`, `+zstd.1.5.7`, `+openjph.0.33.0`). The five
 crates are one port and are released together, each requiring the others' exact versions.
 
+## 0.1.2 (not released)
+
+Matches **OpenEXR 3.5.5**.
+
+Faster decoding, most of all for a viewer that reads from memory. The same pixels, errors and file
+bytes; the API only grew. All figures: RGBA halves at 4096 x 2160 on Windows, a 16-core processor.
+
+- **PIZ reads, against 0.1.1**, by path or from memory: about half the time on one thread (72 ms to
+  39; a very grainy frame 140 to 48), and with 16 readers at once 1.5 times the frames (grainy 2.6),
+  with 24 readers 1.4 times (grainy 2.4) (D-35). Until now more than about 12 readers gained little.
+- **DWAA and DWAB reads, against 0.1.1**, by path or from memory: 0.91 of the time on one thread,
+  from the same change.
+- **From memory only: `ReadAt::bytes_at`.** A caller's reader can lend the bytes it already holds,
+  and compressed chunks are decoded from there instead of being copied first (D-36). Existing
+  readers compile and work as before; those that implement it get up to 13% more frames with 16 or
+  24 readers at once (B44, B44A, DWAB, HTJ2K, LJ2K and grainy PIZ; the others about nothing), and
+  about nothing on one thread. `open_bytes` and `Vec<u8>` lend theirs already, so they gain without
+  a change. Files without compression are read as in 0.1.1.
+- **By path** nothing else changes, nor do writes.
+- **Against the C++ library** (OpenEXRCore 3.5.5, decoding alone, one thread, three images): PIZ
+  takes 0.31 of its time, DWAA 0.43, DWAB 0.37.
+
 ## 0.1.1 (2026-12-29)
 
 Matches **OpenEXR 3.5.5**.

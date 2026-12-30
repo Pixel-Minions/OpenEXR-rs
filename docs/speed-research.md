@@ -129,6 +129,17 @@ images, 8,253 wrong starts:
   implementation for PIZ was found.
 - Building the tables is another 17 to 18% of a read on two of the images, and worth a separate look.
 
+**Done after 0.1.1** (D-35, I-50), otherwise than suggested here:
+
+- What held one cursor back was the number of instructions, not only the wait for each lookup. With
+  fewer of them, four places read at once beat two, on every image and at every length of stream from
+  4,096 bits up, so there is no choice to make per chunk.
+- Two values a lookup gave nothing with several cursors: a lookup held 1.28 values on most images
+  (1.8 on singlepart.0001) for 1.4 times the instructions. Dropped, for DWA too.
+- Also without gain: five or six places, five or six codes a refill, places read one after another
+  instead of interleaved, and BMI2 shifts.
+- Building the tables takes about a third less: the code lengths are read once, not twice.
+
 ### 6 and 7. libdeflate
 
 The port is of 1.26. Built with one compiler (clang through zig) and run on the actual streams,
