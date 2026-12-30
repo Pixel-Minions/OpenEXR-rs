@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: BSD-3-Clause
 // Copyright Contributors to the OpenEXR Project.
 
-//! DWA and PIZ decoded straight into the caller's buffers (docs/improvements.md, I-37 and I-44)
-//! against the port of upstream's stages, which a pipeline whose decompress stage is not the default one takes:
+//! DWA and PIZ decoded straight into the caller's buffers (docs/improvements.md, I-37 and I-44),
+//! and only the wanted channels of HTJ2K and LJ2K (I-52), against the port of upstream's stages, which a pipeline whose decompress stage is not the default one takes:
 //! the same bytes for any channels, types, layouts and lines, and the same refusals.
 
 use std::sync::{Arc, Mutex};
@@ -102,6 +102,11 @@ fn memory_writer(dwa_quality: f32) -> (Memory, Initializer) {
 
 const DWA: [Compression; 2] = [Compression::DWAA, Compression::DWAB];
 const PIZ: [Compression; 2] = [Compression::PIZ; 2];
+/// (not straight to the caller's buffers, but only the channels wanted)
+const HT: [[Compression; 2]; 2] = [
+    [Compression::HTJ2K256, Compression::HTJ2K32],
+    [Compression::LJ2K; 2],
+];
 
 /// A file of one of two compressions, of random size, window, channels and pixels.
 fn random_file(rng: &mut Rng, comps: [Compression; 2]) -> Vec<u8> {
@@ -408,7 +413,8 @@ fn any_layout(comps: [Compression; 2], seed: u64, files: usize) {
                 assert!(bytes == staged, "{}", what());
                 // sampled channels (any in the file, for PIZ), one place for two and chunks
                 // stored raw take the stages
-                let ours = cinfo.packed_size != cinfo.unpacked_size
+                let ours = !HT.contains(&comps)
+                    && cinfo.packed_size != cinfo.unpacked_size
                     && !l.clash
                     && chans
                         .iter()
@@ -421,7 +427,7 @@ fn any_layout(comps: [Compression; 2], seed: u64, files: usize) {
         }
     }
     assert!(
-        direct > 1000,
+        direct > 1000 || (direct == 0 && all > 1000 && HT.contains(&comps)),
         "{direct} of {all} went straight to the buffers"
     );
 }
@@ -498,6 +504,25 @@ fn damage_to_piz_is_refused_as_the_stages_refuse_it() {
         refused > 100 && unseen == 0,
         "{refused} refused, {unseen} unseen"
     );
+}
+
+#[test]
+fn the_wanted_channels_of_htj2k_decode_as_the_stages_do() {
+    any_layout(HT[0], 0x6874_6a32_0001, 120);
+    any_layout(HT[1], 0x6c6a_326b_0001, 120);
+}
+
+/// The same refusals always when every channel is wanted; without it, damage to the code blocks
+/// of unwanted channels goes unseen (docs/deviations.md, D-37).
+#[test]
+fn damage_to_htj2k_is_refused_as_the_stages_refuse_it() {
+    for (comps, seed) in HT.into_iter().zip([0x6874_6a32_0002, 0x6c6a_326b_0002]) {
+        let (refused, unseen) = damage(comps, seed, 60);
+        assert!(
+            refused > 100 && unseen > 0,
+            "{refused} refused, {unseen} unseen"
+        );
+    }
 }
 
 /// A DWAB file of `n` channels no rule names, noise in each, and a color set.

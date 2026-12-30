@@ -1150,3 +1150,24 @@ section. An entry says:
   that lends none: whole and damaged files of every compression, the reads that go on past
   damage, and what is asked of a reader that fails; `tests/files.rs` against files on disk.
 - **Status:** in the port as deviation D-36 (speed only).
+
+### I-52. HTJ2K and LJ2K decode every channel of a chunk to read any of them
+
+- **Upstream:** `ht_undo_impl` pulls every line of every component from OpenJPH, which decodes all
+  their code blocks (src/lib/OpenEXRCore/internal_ht.cpp:568-660 @ v3.5.5;
+  external/OpenJPH/src/core/codestream/ojph_tile.cpp:457-576 @ OpenJPH 0.33.0); the unpack stage
+  then copies the channels the caller gave a buffer for.
+- **Who notices:** whoever reads some channels of many: RGBA of 64 channels costs as much as all.
+- **The port:** where the decompress and unpack stages are Core's own, the components of the
+  channels that have no buffer keep their place in the codestream (its headers and every packet are
+  read and checked as before) but their code blocks are not decoded and their lines not
+  transformed (`Codestream::skip_unwanted`). The three components of a colour transform are decoded
+  together when any of them is wanted.
+- **What goes unseen:** damage inside the code blocks of a channel that was not asked for. Upstream
+  refuses the whole chunk for it, every channel with it. Damage to the chunk's or the codestream's
+  headers, to any packet's header, or to a file cut short is refused as before, and so is any
+  damage when every channel is asked for.
+- **How it is checked:** `tests/dwa_direct.rs`, random files, layouts and damage against the ported
+  stages: the same bytes, the same refusals but those above, and none missed when every channel is
+  wanted.
+- **Status:** waiting for the owner's answer (D-37), on a branch of its own.
