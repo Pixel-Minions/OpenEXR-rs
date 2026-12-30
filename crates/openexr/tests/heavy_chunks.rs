@@ -379,11 +379,17 @@ fn check(w: &Whole, d: &Damaged, core: &CoreFile, whole: &CoreFile, rebuild: boo
                         ChunkState::Decoded => {
                             t.decoded.fetch_add(1, Ordering::Relaxed);
                             if good.is_none() {
-                                // damage to what only the other channels need (D-24)
-                                let dwa = [Compression::Dwaa, Compression::Dwab];
+                                // damage to what only the other channels need (D-24, D-37)
+                                let apart = [
+                                    Compression::Dwaa,
+                                    Compression::Dwab,
+                                    Compression::Htj2k256,
+                                    Compression::Htj2k32,
+                                    Compression::Lj2k,
+                                ];
                                 let some = l.slices.len() < part.header().channels().len();
                                 assert!(
-                                    dwa.contains(&w.compression) && some && !gone,
+                                    apart.contains(&w.compression) && some && !gone,
                                     "{what}: decoded, Core: {}",
                                     c.message
                                 );

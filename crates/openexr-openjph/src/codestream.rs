@@ -921,6 +921,16 @@ impl Codestream {
         self.planar != 0
     }
 
+    /// Does not decode the components that are not `wanted`, by their numbers: [`Self::pull`]
+    /// gives their lines in their turn, but their samples mean nothing, and what is wrong with
+    /// their code blocks is not found. For a codestream just made by [`Self::create`]
+    /// (no upstream counterpart: docs/improvements.md, I-52).
+    pub fn skip_unwanted(&mut self, wanted: &[bool]) {
+        for t in &mut self.tiles {
+            t.skip(wanted);
+        }
+    }
+
     /// Port of `codestream::pull`
     /// (external/OpenJPH/src/core/codestream/ojph_codestream_local.cpp:1238-1283 @ OpenJPH 0.33.0): the next line's samples, of component `comp_num`; `None`
     /// past the last.

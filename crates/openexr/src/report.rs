@@ -16,8 +16,9 @@
 //! message). A bad chunk is never an `Err`.
 //!
 //! Damage that decodes to pixels without an error is not seen: PIZ, for one, stores no
-//! checksum, and OpenEXR gives its pixels as they come (as `read_pixels` does). In a DWA chunk,
-//! damage to data only other channels need is not looked for (docs/deviations.md, D-24).
+//! checksum, and OpenEXR gives its pixels as they come (as `read_pixels` does). In a DWA,
+//! HTJ2K or LJ2K chunk, damage to data only other channels need is not looked for
+//! (docs/deviations.md, D-24 and D-37).
 
 use std::sync::atomic::{AtomicBool, Ordering};
 

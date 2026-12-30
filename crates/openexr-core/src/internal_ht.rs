@@ -9,9 +9,9 @@ use std::sync::OnceLock;
 
 use openexr_openjph::{Codestream, CommentExchange, MemInfile, OjphError, Outfile, Point, Seek};
 
+use crate::compression::uncompress_chunk;
 use crate::context::{Context, Error};
-use crate::decoding::Aliased;
-use crate::decoding::DecodePipeline;
+use crate::decoding::{Aliased, DecodeFn, DecodePipeline};
 use crate::encoding::EncodePipeline;
 use crate::errors::ErrorCode;
 use crate::internal_ht_common::{
@@ -26,6 +26,7 @@ use crate::internal_ht_quality::is_lossy_htj2k_quality;
 const NLT_BINARY_COMPLEMENT_NLT: u8 = 3;
 const NLT_BINARY_COMPLEMENT_PLUS_LUT: u8 = 4;
 use crate::openexr_attr::{Compression, PixelType, Storage};
+use crate::unpack::is_default_unpack;
 
 /// Port of `ht_context_cache` (src/lib/OpenEXRCore/internal_ht.cpp:274-280 @ v3.5.5).
 struct HtContextCache {
@@ -281,6 +282,20 @@ fn ht_undo_ctxt(
 
     cs.create(&mut infile).map_err(|_| corrupt())?;
 
+    // the channels the caller asked for, by their components, where nothing else looks at the
+    // others' lines (docs/improvements.md, I-52)
+    let wanted: Vec<bool> = (cs_to_file_ch.iter())
+        .map(|c| decode.channels[c.file_index as usize].data.is_some())
+        .collect();
+    let some = decode.unpack_and_convert_fn.is_some_and(is_default_unpack)
+        && (decode.decompress_fn)
+            .is_some_and(|f| std::ptr::fn_addr_eq(f, uncompress_chunk as DecodeFn))
+        && wanted.contains(&true)
+        && wanted.contains(&false);
+    if some {
+        cs.skip_unwanted(&wanted);
+    }
+
     // v3.5.0/v3.5.1 LJ2K files (HeaderMagic::V1) have the transfer function applied outside
     // the codestream, so it is undone after decoding on their lossy components
     let mut is_ch_legacy_lossy = vec![false; channel_count as usize];
@@ -324,6 +339,10 @@ fn ht_undo_ctxt(
                             .pull(&mut next_comp)
                             .map_err(|_| corrupt())?
                             .ok_or_else(corrupt)?;
+                        if some && !wanted[c] {
+                            line_pixels += n;
+                            continue;
+                        }
                         let r = span(line_pixels, n, uncompressed.len())?;
                         decode_line(
                             &mut uncompressed[r],
@@ -350,7 +369,7 @@ fn ht_undo_ctxt(
                     .pull(&mut next_comp)
                     .map_err(|_| corrupt())?
                     .ok_or_else(corrupt)?;
-                if y >= out_height {
+                if y >= out_height || (some && !wanted[c]) {
                     continue;
                 }
                 let ch = &decode.channels[file_c];

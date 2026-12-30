@@ -249,6 +249,15 @@ fn main() -> Result<()> {
             show(name, &file(&rgba(""), comp, window, grainy)?, &main)?;
         }
     }
+    for (name, comp) in [
+        ("64 channels, HTJ2K256", Compression::Htj2k256),
+        ("64 channels, HTJ2K32", Compression::Htj2k32),
+        ("64 channels, LJ2K", Compression::Lj2k),
+    ] {
+        if name.contains(&only) {
+            show(name, &file(&keyed, comp, window, false)?, &main)?;
+        }
+    }
     if !"64 channels, 21 color layers, DWAB".contains(&only) {
         return Ok(());
     }

@@ -57,8 +57,8 @@ files and chunks byte for byte, messages character for character.
   Skylake-SP on both platforms.
 
 Where upstream has a bug that changes outputs, the port copies it and logs it, unless the owner
-approved a deviation (`docs/improvements.md`: 51 `I-` entries for upstream's bugs and slow paths,
-22 `U-` entries for its undefined behaviour). The 36 deviations (`docs/deviations.md`, one closed
+approved a deviation (`docs/improvements.md`: 52 `I-` entries for upstream's bugs and slow paths,
+22 `U-` entries for its undefined behaviour). The 37 deviations (`docs/deviations.md`, one closed
 since) are mostly corrected error text, writer bugs and faster code, with 18 waivers for the
 outputs they change (`docs/waivers.md`, one closed since). Pixels stay bit-exact, and so do files,
 except where Core's own writer has a bug: there the port writes the C++ library's file.

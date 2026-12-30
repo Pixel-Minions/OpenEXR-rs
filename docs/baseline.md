@@ -869,6 +869,15 @@ their frames a second against the two copies of 0.1.1:
 | Linux, side by side | 1.14 | 0.96 | 0.98 | 0.98 |
 | Linux, planes | 1.14 | 0.98 | 0.98 | 0.99 |
 
+**Some channels of HTJ2K and LJ2K** (D-37): R, G, B and A of a file of 64 channels, the same frame size and
+route, with and without it, medians of 3 runs. Files of RGBA alone take the same time.
+
+| | 1 thread, ms, before | after | ratio | 16 readers, frames/s, before | after | ratio | 24 readers, before | after | ratio |
+|---|---|---|---|---|---|---|---|---|---|
+| HTJ2K256 | 1279.9 | 107.9 | 0.08 | 2.7 | 27.3 | 10.11 | 1.7 | 7.4 | 4.35 |
+| HTJ2K32 | 1296.8 | 150.5 | 0.12 | 2.6 | 21.9 | 8.42 | 1.6 | 5.8 | 3.62 |
+| LJ2K | 1483.2 | 116.5 | 0.08 | 2.3 | 22.2 | 9.65 | 0.8 | 2.3 | 2.87 |
+
 **Core alone** (the `bench` example, one thread, ms summed over the three images of `scripts/bench.py`,
 5 rounds in turn): decoding, and the ratio of the encoding, which has not changed.
 

@@ -162,6 +162,8 @@ pub(crate) struct Tile {
     num_bits: Vec<u32>,
     is_signed: Vec<bool>,
     cur_line: Vec<u32>,
+    /// The components not to decode, or none ([`Self::skip`]).
+    skipped: Vec<bool>,
     nlt: Vec<Option<NltRec>>,
     prog_order: u8,
     sot: ParamSot,
@@ -332,6 +334,19 @@ impl Tile {
         }
     }
 
+    /// Leaves out the components that are not `wanted` (docs/improvements.md, I-52): their code
+    /// blocks are not decoded, and [`Self::pull`] counts their lines but writes nothing. With a
+    /// colour transform the first three are wanted together.
+    pub(crate) fn skip(&mut self, wanted: &[bool]) {
+        self.skipped = wanted.iter().map(|w| !w).collect();
+        if self.employ_color_transform
+            && let Some(colour) = self.skipped.get_mut(..3)
+        {
+            let none = colour.iter().all(|&s| s);
+            colour.fill(none);
+        }
+    }
+
     /// Port of `tile::pull` (external/OpenJPH/src/core/codestream/ojph_tile.cpp:457-576
     /// @ OpenJPH 0.33.0): the next line of component `comp_num` into `tgt_line`; `false` when
     /// the tile has no more.
@@ -342,6 +357,9 @@ impl Tile {
         }
 
         self.cur_line[c] += 1;
+        if self.skipped.get(c) == Some(&true) {
+            return Ok(true);
+        }
 
         let comp_width = self.recon_comp_rects[c].siz.w;
         if comp_width == 0 {

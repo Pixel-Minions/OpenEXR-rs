@@ -8,8 +8,9 @@ crates are one port and are released together, each requiring the others' exact 
 
 Matches **OpenEXR 3.5.5**.
 
-Faster decoding, most of all for a viewer that reads from memory. The same pixels, errors and file
-bytes; the API only grew. All figures: RGBA halves at 4096 x 2160 on Windows, a 16-core processor.
+Faster decoding, most of all for a viewer that reads from memory. The same pixels and file bytes,
+and the same errors but for one case (HTJ2K and LJ2K, below); the API only grew. All figures: RGBA
+halves at 4096 x 2160 on Windows, a 16-core processor.
 
 - **PIZ reads, against 0.1.1**, by path or from memory: about half the time on one thread (72 ms to
   39; a very grainy frame 140 to 48), and with 16 readers at once 1.5 times the frames (grainy 2.6),
@@ -22,6 +23,12 @@ bytes; the API only grew. All figures: RGBA halves at 4096 x 2160 on Windows, a 
   24 readers at once (B44, B44A, DWAB, HTJ2K, LJ2K and grainy PIZ; the others about nothing), and
   about nothing on one thread. `open_bytes` and `Vec<u8>` lend theirs already, so they gain without
   a change. Files without compression are read as in 0.1.1.
+- **Some channels of an HTJ2K or LJ2K file**, by path or from memory: only the channels asked for
+  are decoded (D-37). RGBA of 64 channels takes 0.08 to 0.12 of 0.1.1's time on one thread (HTJ2K256
+  1,280 ms to 108); a file that holds only what is read takes the same time as before.
+  **What changes:** damage inside the compressed data of a channel that was not asked for is no
+  longer seen, where 0.1.1 refused the whole chunk (as with DWAA and DWAB since 0.1.0). Damaged
+  headers and files cut short are still refused, and so is any damage when every channel is read.
 - **By path** nothing else changes, nor do writes.
 - **Against the C++ library** (OpenEXRCore 3.5.5, decoding alone, one thread, three images): PIZ
   takes 0.31 of its time on Windows and 0.33 on Linux, DWAA 0.44 and 0.80, DWAB 0.37 and 0.72.
